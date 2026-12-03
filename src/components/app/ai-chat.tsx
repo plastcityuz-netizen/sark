@@ -152,14 +152,14 @@ const BLOCK_TONE: Record<string, 'info' | 'warning' | 'success' | 'brand'> = { F
 
 function ActionLink({ action }: { action: AiAction }) {
   const p = action.params ?? {};
-  let href = '/app';
+  let href = '/dashboard';
   if (action.type === 'report') {
     const qs = new URLSearchParams({ report: String(p.report ?? '') });
-    for (const k of ['from', 'to', 'asOf', 'accountId']) if (p[k]) qs.set(k, String(p[k]));
-    href = `/app/reports?${qs.toString()}`;
-  } else if (action.type === 'payment_request') href = '/app/payments?new=1';
-  else if (action.type === 'purchase_request') href = '/app/orders?type=purchase&new=1';
-  else if (action.type === 'reminder') href = '/app/invoices?type=sales&status=overdue';
+    for (const k of ['from', 'to', 'asOf', 'accountId', 'type']) if (p[k]) qs.set(k, String(p[k]));
+    href = `/reports?${qs.toString()}`;
+  } else if (action.type === 'payment_request') href = '/payments?new=1';
+  else if (action.type === 'purchase_request') href = '/orders?type=purchase&new=1';
+  else if (action.type === 'reminder') href = '/invoices?type=sales&status=overdue';
   else if (typeof p.link === 'string') href = p.link;
   return (
     <Link href={href} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-xs transition hover:border-brand/40 hover:bg-brand-soft/40">
@@ -384,7 +384,7 @@ export function VoiceAssistant() {
           </div>
           <div className="border-t border-border p-2">
             <ChatComposer onSend={send} loading={loading} autoSpeak />
-            <button onClick={() => router.push('/app/ai')} className="mt-1.5 flex w-full items-center justify-center gap-1 text-[11px] font-medium text-brand hover:underline">
+            <button onClick={() => router.push('/ai-cfo')} className="mt-1.5 flex w-full items-center justify-center gap-1 text-[11px] font-medium text-brand hover:underline">
               <Sparkles className="h-3 w-3" /> To‘liq AI CFO sahifasini ochish
             </button>
           </div>

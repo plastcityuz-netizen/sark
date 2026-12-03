@@ -493,7 +493,7 @@ export function paymentCalendar(db: DB, companyId: string, from: string, to: str
       amount: round2(inv.outstanding),
       status: status(inv.due_date),
       days: diffDays(today, inv.due_date),
-      link: `/app/invoices?type=${inv.type}`,
+      link: `/invoices?type=${inv.type}`,
     });
   }
 
@@ -512,7 +512,7 @@ export function paymentCalendar(db: DB, companyId: string, from: string, to: str
       amount: round2(t.outstanding),
       status: status(t.due_date),
       days: diffDays(today, t.due_date),
-      link: `/app/taxes?tab=calendar`,
+      link: `/taxes?tab=calendar`,
     });
   }
 
@@ -530,7 +530,7 @@ export function paymentCalendar(db: DB, companyId: string, from: string, to: str
       amount: round2(r.total_net),
       status: status(payDate),
       days: diffDays(today, payDate),
-      link: `/app/hr?tab=payroll`,
+      link: `/hr?tab=payroll`,
     });
   }
 

@@ -89,7 +89,7 @@ export function DocumentForm({
       setOpen(false);
       const id = res.invoice?.id ?? res.order?.id ?? res.id;
       router.refresh();
-      if (id && mode === 'invoice') router.push(`/app/invoices/${id}`);
+      if (id && mode === 'invoice') router.push(`/invoices/${id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Xatolik yuz berdi');
     } finally {
