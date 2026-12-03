@@ -1,7 +1,7 @@
 /**
  * Authentication routes: login, logout, registration, company switching.
  */
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
 import { newId } from '@/lib/core/ids';
@@ -11,7 +11,7 @@ import { hashPassword, validatePasswordStrength, verifyPassword } from '@/lib/au
 import { isRole } from '@/lib/auth/permissions';
 import { createSession, destroySession, getSessionInfo, LOGGED_OUT_COOKIE, SESSION_COOKIE, SESSION_DAYS, signSessionToken } from '@/lib/auth/session';
 import { createCompany } from '@/lib/services/settings';
-import type { RouteTable } from '@/lib/api/http';
+import type { PublicApiHandler, PublicRouteTable, RouteTable } from '@/lib/api/http';
 
 const loginSchema = z.object({ email: z.string().email('Email noto‘g‘ri'), password: z.string().min(1, 'Parolni kiriting') });
 const registerSchema = z.object({
@@ -23,11 +23,11 @@ const registerSchema = z.object({
   phone: z.string().optional(),
 });
 
-function withSession(res: NextResponse, token: string): NextResponse {
+function withSession(res: NextResponse, token: string, req: NextRequest): NextResponse {
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: req.nextUrl.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https',
     path: '/',
     maxAge: 60 * 60 * 24 * SESSION_DAYS,
   });
@@ -36,9 +36,29 @@ function withSession(res: NextResponse, token: string): NextResponse {
 }
 
 export const authRoutes: RouteTable = {
-  'POST /auth/login': {
-    noAudit: true,
-    handler: async ({ req, body }) => {
+  'POST /auth/company': {
+    handler: async ({ info, body, req }) => {
+      const companyId = String(body.companyId ?? '');
+      const membership = info.companies.find((c) => c.id === companyId);
+      if (!membership) throw notFound('Kompaniya topilmadi yoki ruxsat yo‘q', 'NO_MEMBERSHIP');
+      const db = getDb();
+      let token: string;
+      if (info.sessionId === 'demo') {
+        token = await signSessionToken({ sid: 'demo', uid: info.user.id, cid: companyId, role: membership.role });
+      } else {
+        db.prepare('UPDATE sessions SET company_id = ? WHERE id = ?').run(companyId, info.sessionId);
+        token = await signSessionToken({ sid: info.sessionId, uid: info.user.id, cid: companyId, role: membership.role });
+      }
+      return withSession(NextResponse.json({ data: { ok: true, companyId } }), token, req);
+    },
+  },
+
+  'GET /auth/me': {
+    handler: ({ info }) => info,
+  },
+};
+
+const login: PublicApiHandler = async ({ req, body }) => {
       const input = loginSchema.parse(body);
       const db = getDb();
       const user = db
@@ -60,25 +80,19 @@ export const authRoutes: RouteTable = {
         userAgent: req.headers.get('user-agent'),
         ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
       });
-      return withSession(NextResponse.json({ data: { ok: true, companyId: membership.company_id } }), await session.token);
-    },
-  },
+      return withSession(NextResponse.json({ data: { ok: true, companyId: membership.company_id } }), await session.token, req);
+    };
 
-  'POST /auth/logout': {
-    noAudit: true,
-    handler: async () => {
+const logout: PublicApiHandler = async () => {
       const info = await getSessionInfo();
       if (info && info.sessionId !== 'demo') destroySession(info.sessionId);
       const res = NextResponse.json({ data: { ok: true } });
       res.cookies.delete(SESSION_COOKIE);
       res.cookies.set(LOGGED_OUT_COOKIE, '1', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
       return res;
-    },
-  },
+    };
 
-  'POST /auth/register': {
-    noAudit: true,
-    handler: async ({ req, body }) => {
+const register: PublicApiHandler = async ({ req, body }) => {
       const input = registerSchema.parse(body);
       const weak = validatePasswordStrength(input.password);
       if (weak) throw badRequest(weak, 'WEAK_PASSWORD');
@@ -106,28 +120,12 @@ export const authRoutes: RouteTable = {
       const session = createSession(userId, (db.prepare('SELECT company_id FROM memberships WHERE user_id = ? LIMIT 1').get(userId) as { company_id: string }).company_id, 'director', {
         userAgent: req.headers.get('user-agent'),
       });
-      return withSession(NextResponse.json({ data: { ok: true } }), await session.token);
-    },
-  },
+      return withSession(NextResponse.json({ data: { ok: true } }), await session.token, req);
+    };
 
-  'POST /auth/company': {
-    handler: async ({ info, body }) => {
-      const companyId = String(body.companyId ?? '');
-      const membership = info.companies.find((c) => c.id === companyId);
-      if (!membership) throw notFound('Kompaniya topilmadi yoki ruxsat yo‘q', 'NO_MEMBERSHIP');
-      const db = getDb();
-      let token: string;
-      if (info.sessionId === 'demo') {
-        token = await signSessionToken({ sid: 'demo', uid: info.user.id, cid: companyId, role: membership.role });
-      } else {
-        db.prepare('UPDATE sessions SET company_id = ? WHERE id = ?').run(companyId, info.sessionId);
-        token = await signSessionToken({ sid: info.sessionId, uid: info.user.id, cid: companyId, role: membership.role });
-      }
-      return withSession(NextResponse.json({ data: { ok: true, companyId } }), token);
-    },
-  },
-
-  'GET /auth/me': {
-    handler: ({ info }) => info,
-  },
+/** Routes that must work without a session (the dispatcher skips RBAC for these). */
+export const publicAuthRoutes: PublicRouteTable = {
+  'POST /auth/login': login,
+  'POST /auth/logout': logout,
+  'POST /auth/register': register,
 };

@@ -79,13 +79,13 @@ export function AppShell({
 
   const isActive = (item: NavItem) => {
     const base = item.href.split('?')[0];
-    return base === '/app' ? pathname === '/app' : pathname === base || pathname.startsWith(`${base}/`);
+    return base === '/dashboard' ? pathname === '/dashboard' : pathname === base || pathname.startsWith(`${base}/`);
   };
 
   const sidebar = (
     <nav className="flex h-full flex-col">
       <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
-        <Link href="/app" className="flex items-center gap-2.5">
+        <Link href="/dashboard" className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand text-sm font-bold text-white shadow-sm">B</span>
           <span className="text-sm font-semibold tracking-tight text-fg">
             Balans <span className="text-brand">AI</span>
@@ -129,7 +129,7 @@ export function AppShell({
       </div>
       <div className="shrink-0 border-t border-border p-3">
         <Link
-          href="/app/ai"
+          href="/ai-cfo"
           className="flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-brand-soft to-surface-2 px-3 py-2.5 text-xs transition hover:opacity-90"
         >
           <Sparkles className="h-4 w-4 shrink-0 text-brand" />
@@ -170,13 +170,13 @@ export function AppShell({
               <div className="truncate text-sm font-semibold text-fg">{title}</div>
             </div>
             <CompanySwitcher company={company} companies={companies} />
-            <Link href="/app/ai" className="hidden items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-fg-muted transition hover:bg-surface-2 hover:text-fg sm:inline-flex" title="AI CFO">
+            <Link href="/ai-cfo" className="hidden items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-fg-muted transition hover:bg-surface-2 hover:text-fg sm:inline-flex" title="AI CFO">
               <Search className="h-3.5 w-3.5" />
               <span className="hidden xl:inline">Savol berish…</span>
             </Link>
             <NotificationBell count={badges.notifications} />
             <ThemeToggle />
-            <UserMenu user={user} />
+            <UserMenu user={user} canViewSettings={permissions.includes('settings.view')} />
           </header>
           <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6">
             <div className="mx-auto w-full max-w-[1440px]">{children}</div>
@@ -198,7 +198,7 @@ function ThemeToggle() {
 
 function NotificationBell({ count }: { count: number }) {
   return (
-    <Link href="/app/notifications" className="relative rounded-lg p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Bildirishnomalar" title="Bildirishnomalar">
+    <Link href="/notifications" className="relative rounded-lg p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Bildirishnomalar" title="Bildirishnomalar">
       <Bell className="h-4 w-4" />
       {count > 0 && (
         <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">
@@ -222,7 +222,7 @@ function CompanySwitcher({ company, companies }: { company: ShellCompany; compan
     try {
       await api.post('/auth/company', { companyId: id });
       toast('Kompaniya almashtirildi');
-      router.push('/app');
+      router.push('/dashboard');
       router.refresh();
     } catch (err) {
       toast(err instanceof ApiError ? err.message : 'Xatolik', 'danger');
@@ -273,16 +273,15 @@ function CompanySwitcher({ company, companies }: { company: ShellCompany; compan
   );
 }
 
-function UserMenu({ user }: { user: ShellUser }) {
-  const router = useRouter();
+function UserMenu({ user, canViewSettings }: { user: ShellUser; canViewSettings: boolean }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
 
   const logout = async () => {
     try {
       await api.post('/auth/logout');
-      router.push('/login');
-      router.refresh();
+      // full navigation: clears the client router cache of authenticated pages
+      window.location.assign('/login');
     } catch {
       toast('Chiqishda xatolik', 'danger');
     }
@@ -302,9 +301,11 @@ function UserMenu({ user }: { user: ShellUser }) {
               <div className="truncate text-[11px] text-fg-muted">{user.email}</div>
               <div className="mt-1 inline-block rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">{user.roleLabel}</div>
             </div>
-            <Link href="/app/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs text-fg-muted hover:bg-surface-2 hover:text-fg">
-              <Settings className="h-3.5 w-3.5" /> Sozlamalar
-            </Link>
+            {canViewSettings && (
+              <Link href="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs text-fg-muted hover:bg-surface-2 hover:text-fg">
+                <Settings className="h-3.5 w-3.5" /> Sozlamalar
+              </Link>
+            )}
             <button onClick={logout} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-danger hover:bg-danger-soft">
               <LogOut className="h-3.5 w-3.5" /> Chiqish
             </button>

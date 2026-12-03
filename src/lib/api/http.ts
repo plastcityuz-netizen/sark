@@ -36,6 +36,39 @@ export interface RouteDef {
 
 export type RouteTable = Record<string, RouteDef>;
 
+/** Context of a route that must be reachable without a session (login, register, logout). */
+export interface PublicApiContext {
+  req: NextRequest;
+  body: Record<string, unknown>;
+}
+export type PublicApiHandler = (c: PublicApiContext) => unknown | Promise<unknown>;
+export type PublicRouteTable = Record<string, PublicApiHandler>;
+
+export async function readJsonBody(req: NextRequest): Promise<Record<string, unknown>> {
+  const method = req.method.toUpperCase();
+  if (method === 'GET' || method === 'HEAD') return {};
+  const type = req.headers.get('content-type') ?? '';
+  if (!type.includes('application/json')) return {};
+  const text = await req.text();
+  return text.trim() ? (JSON.parse(text) as Record<string, unknown>) : {};
+}
+
+/**
+ * Runs a public route when the request targets one; returns `null` otherwise so
+ * the caller can continue with the session-protected table.
+ */
+export async function dispatchPublic(table: PublicRouteTable, req: NextRequest, segments: string[]): Promise<NextResponse | null> {
+  const handler = table[`${req.method.toUpperCase()} /${segments.join('/')}`];
+  if (!handler) return null;
+  try {
+    const body = await readJsonBody(req);
+    const result = await handler({ req, body });
+    return result instanceof NextResponse ? result : NextResponse.json({ data: result ?? null });
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
+
 interface Match {
   key: string;
   def: RouteDef;
@@ -106,14 +139,7 @@ export async function dispatch(table: RouteTable, req: NextRequest, segments: st
       return errorResponse(forbidden(`Ruxsat etilmagan: ${match.def.permission}`, 'FORBIDDEN'));
     }
 
-    let body: Record<string, unknown> = {};
-    if (method !== 'GET' && method !== 'HEAD') {
-      const type = req.headers.get('content-type') ?? '';
-      if (type.includes('application/json')) {
-        const text = await req.text();
-        if (text.trim()) body = JSON.parse(text) as Record<string, unknown>;
-      }
-    }
+    const body = await readJsonBody(req);
 
     const db = getDb();
     const ctx = ctxFrom(info);

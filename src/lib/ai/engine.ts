@@ -221,7 +221,7 @@ function handleProfit(c: Ctx, focus: 'profit' | 'revenue') {
     const products = salesByProduct(c, from, to).slice(0, 3);
     if (products.length) fact(c, 'Eng ko‘p sotilgan mahsulotlar', products.map((p) => `${p.name} — ${money(p.revenue)}`).join('; ') + '.');
     addInvoiceEvidence(c, topInvoices(c, from, to, 'sales'), 'sales');
-    c.actions.push({ type: 'report', label: 'Sotuv hisobotini ochish', description: 'Sotuv hisoboti (davr filtri bilan)', permission: 'reports.view', params: { report: 'sales', from, to } });
+    c.actions.push({ type: 'report', label: 'Sotuv hisobotini ochish', description: 'Sotuv hisoboti (davr filtri bilan)', permission: 'reports.view', params: { report: 'invoices', type: 'sales', from, to } });
     advice(c, 'Keyingi qadam', revenue < prevRevenue ? 'Tushum pasaygan: eng katta mijozlar bilan ishlashni kuchaytiring va yangi buyurtmalar oqimini ko‘rib chiqing.' : 'Tushum o‘sgan: o‘sish sur’atini saqlash uchun eng talabgir mahsulotlarga zaxira yetarli bo‘lishini tekshiring.');
     return `Sotuv tushumi ${money(revenue)}ni tashkil etdi (${c.period.label}).`;
   }
@@ -258,7 +258,7 @@ function handleProfit(c: Ctx, focus: 'profit' | 'revenue') {
   }
   c.actions.push(
     { type: 'report', label: 'Foyda va zarar hisobotini ochish', description: `P&L — ${from} … ${to}`, permission: 'reports.view', params: { report: 'pnl', from, to } },
-    { type: 'open', label: 'Xarajatlar tahliliga o‘tish', description: 'Analitika → xarajatlar', permission: 'analytics.view', params: { path: '/app/analytics' } },
+    { type: 'open', label: 'Xarajatlar tahliliga o‘tish', description: 'Analitika → xarajatlar', permission: 'analytics.view', params: { path: '/analytics' } },
   );
   return `${c.period.label} davomida sof foyda ${money(pnl.netProfit)}ni tashkil etdi (tushum ${money(revenue)}, xarajatlar ${money(expenses)}).`;
 }
@@ -370,7 +370,7 @@ function handleTodayRevenue(c: Ctx) {
     .all(c.companyId, today) as Array<{ id: string; number: string; date: string; amount: number; cp_name: string }>;
   for (const r of rows) c.evidence.push({ type: 'payment', ref: r.number, date: r.date, amount: r.amount, description: `To‘lov — ${r.cp_name}` });
   advice(c, 'Keyingi qadam', pay.total > yesterday.total ? 'Tushum kechagidan yuqori — bugungi rejani bajarishga e’tibor qarating.' : 'Bugungi to‘lovlar kechagidan kam — muddati kelgan hisob-fakturalar bo‘yicha mijozlar bilan bog‘laning.');
-  c.actions.push({ type: 'open', label: 'To‘lovlarni ko‘rish', description: 'Moliya → kirim/chqim', permission: 'finance.view', params: { path: '/app/payments' } });
+  c.actions.push({ type: 'open', label: 'To‘lovlarni ko‘rish', description: 'Moliya → kirim/chqim', permission: 'finance.view', params: { path: '/payments' } });
   return `Bugungi qayd etilgan tushumingiz ${money(pay.total)}ni tashkil qiladi (${pay.n} ta to‘lov).`;
 }
 
@@ -416,7 +416,7 @@ function handleDebtors(c: Ctx) {
       permission: 'sales.manage', params: { customerId: worst.id },
     });
   }
-  c.actions.push({ type: 'report', label: 'Mijozlar qarzlari hisoboti', description: 'Qarzdorlik hisoboti', permission: 'reports.view', params: { report: 'customer_debt' } });
+  c.actions.push({ type: 'report', label: 'Mijozlar qarzlari hisoboti', description: 'Qarzdorlik hisoboti', permission: 'reports.view', params: { report: 'invoices', type: 'sales' } });
   return `Jami debitorlik ${money(total)}. Eng ko‘p qarzdor: ${top[0]?.name ?? '—'} — ${money(top[0]?.outstanding ?? 0)}.`;
 }
 
@@ -444,7 +444,7 @@ function handleTopProducts(c: Ctx) {
   } else {
     advice(c, 'Keyingi qadam', `“${top1.name}” uchun ombor zaxirasini tekshiring va ishlab chiqarish rejasini sotuv sur’atiga moslang.`);
   }
-  c.actions.push({ type: 'open', label: 'Mahsulotlar tahliliga o‘tish', description: 'Analitika → mahsulotlar', permission: 'analytics.view', params: { path: '/app/products' } });
+  c.actions.push({ type: 'open', label: 'Mahsulotlar tahliliga o‘tish', description: 'Analitika → mahsulotlar', permission: 'analytics.view', params: { path: '/products' } });
   return `Eng ko‘p sotilayotgan mahsulot — “${top1.name}”: ${money(top1.revenue)} (${top1.qty.toLocaleString('ru-RU')} ${top1.unit}).`;
 }
 
@@ -474,8 +474,8 @@ function handleCash(c: Ctx) {
     advice(c, 'Keyingi qadam', 'To‘lov kalendarini ko‘rib chiqing va bo‘sh turgan mablag‘ni qisqa muddatli depozitga yo‘naltirish imkonini baholang.');
   }
   c.actions.push(
-    { type: 'open', label: 'Pul oqimi hisoboti', description: 'Moliya → pul oqimi', permission: 'finance.view', params: { path: '/app/reports?report=cash_flow' } },
-    { type: 'open', label: 'To‘lov kalendari', description: 'Moliya → to‘lov kalendari', permission: 'finance.view', params: { path: '/app/finance?tab=calendar' } },
+    { type: 'open', label: 'Pul oqimi hisoboti', description: 'Moliya → pul oqimi', permission: 'finance.view', params: { path: '/reports?report=cash-flow' } },
+    { type: 'open', label: 'To‘lov kalendari', description: 'Moliya → to‘lov kalendari', permission: 'finance.view', params: { path: '/finance?tab=calendar' } },
   );
   return `Korxonada hozir jami ${money(total)} pul bor (kassa ${money(cash)}, bank ${money(bank)}).`;
 }
@@ -514,7 +514,7 @@ function handleUpcomingPayments(c: Ctx) {
     fact(c, 'Mablag‘ yetarli', `Hozirgi pul qoldig‘i ${money(cashNow)} rejalashtirilgan to‘lovlarni (${money(total)}) qoplaydi.`);
     advice(c, 'Keyingi qadam', 'To‘lovlarni muddatida amalga oshiring — kechikish penya va obro‘ga ta’sir qiladi.');
   }
-  c.actions.push({ type: 'open', label: 'To‘lov kalendarini ochish', description: 'Moliya → to‘lov kalendari', permission: 'finance.view', params: { path: '/app/finance?tab=calendar' } });
+  c.actions.push({ type: 'open', label: 'To‘lov kalendarini ochish', description: 'Moliya → to‘lov kalendari', permission: 'finance.view', params: { path: '/finance?tab=calendar' } });
   return `${from} — ${to} davrida jami ${money(total)} to‘lov qilish kerak (${outflows.length} ta).`;
 }
 
@@ -583,7 +583,7 @@ function handleExpenses(c: Ctx) {
   }
   advice(c, 'Nima qilish kerak', increased.length ? `${increased.slice(0, 2).map((d) => d.name).join(' va ')} bo‘yicha byudjet chegaralarini qayta ko‘rib chiqing va yirik yozuvlarni tekshiring.` : 'Xarajatlar barqaror — byudjet nazoratini davom ettiring.');
   c.actions.push(
-    { type: 'open', label: 'Xarajatlar tahliliga o‘tish', description: 'Analitika → xarajatlar', permission: 'analytics.view', params: { path: '/app/analytics' } },
+    { type: 'open', label: 'Xarajatlar tahliliga o‘tish', description: 'Analitika → xarajatlar', permission: 'analytics.view', params: { path: '/analytics' } },
     { type: 'report', label: 'Foyda va zarar hisoboti', description: 'Xarajatlar tarkibi bilan', permission: 'reports.view', params: { report: 'pnl', from, to } },
   );
   return `Xarajatlar ${money(total)}. Eng ko‘p ko‘paygan yo‘nalish: ${increased[0]?.name ?? '—'}${increased[0] ? ` (+${money(increased[0].delta)})` : ''}.`;
@@ -634,8 +634,8 @@ function handleHealth(c: Ctx) {
   for (const p of a.products.slice(0, 3)) c.evidence.push({ type: 'product', ref: p.sku, amount: p.revenue, description: `${p.name} — marja ${p.margin}%` });
   for (const cu of a.customers.slice(0, 3)) c.evidence.push({ type: 'customer', ref: cu.id, amount: cu.revenue, description: `${cu.name} — qarz ${money(cu.outstanding)}` });
   c.actions.push(
-    { type: 'report', label: 'Balans hisobotini ochish', description: 'Balans varaqasi', permission: 'reports.view', params: { report: 'balance_sheet', asOf: c.today } },
-    { type: 'open', label: 'Analitikaga o‘tish', description: 'Barcha ko‘rsatkichlar va koeffitsiyentlar', permission: 'analytics.view', params: { path: '/app/analytics' } },
+    { type: 'report', label: 'Balans hisobotini ochish', description: 'Balans varaqasi', permission: 'reports.view', params: { report: 'balance-sheet', asOf: c.today } },
+    { type: 'open', label: 'Analitikaga o‘tish', description: 'Barcha ko‘rsatkichlar va koeffitsiyentlar', permission: 'analytics.view', params: { path: '/analytics' } },
   );
   return `Moliyaviy holat: tushum ${money(s.revenue)}, sof foyda ${money(s.netProfit)} (${s.netMargin}%), pul ${money(s.cash)}. ${risks.length ? `Asosiy risk: ${risks[0]}.` : 'Jiddiy risklar aniqlanmadi.'}`;
 }
@@ -662,7 +662,7 @@ function handleTax(c: Ctx) {
     advice(c, 'Shoshilinch', 'Muddati o‘tgan soliq majburiyatlarini to‘lang — penya hisoblanishidan saqlaning.');
   }
   estimate(c, 'Eslatma', t.disclaimer);
-  c.actions.push({ type: 'open', label: 'Soliq kalendarini ochish', description: 'Soliqlar → kalendar', permission: 'taxes.view', params: { path: '/app/taxes' } });
+  c.actions.push({ type: 'open', label: 'Soliq kalendarini ochish', description: 'Soliqlar → kalendar', permission: 'taxes.view', params: { path: '/taxes' } });
   return `Jami soliq majburiyatlari ${money(t.totalLiability)}.${upcoming.length ? ` Keyingi to‘lov: ${upcoming[0].label} — ${upcoming[0].nextDue!.due_date}.` : ''}`;
 }
 
@@ -686,7 +686,7 @@ function handlePayroll(c: Ctx) {
   } else {
     advice(c, 'Keyingi qadam', 'Davomat va bonuslar to‘g‘ri kiritilganini tekshiring.');
   }
-  c.actions.push({ type: 'open', label: 'Ish haqi bo‘limiga o‘tish', description: 'HR → ish haqi', permission: 'payroll.view', params: { path: '/app/hr?tab=payroll' } });
+  c.actions.push({ type: 'open', label: 'Ish haqi bo‘limiga o‘tish', description: 'HR → ish haqi', permission: 'payroll.view', params: { path: '/hr?tab=payroll' } });
   return `${run.month} oyi uchun ish haqi fondi ${money(gross)}, qo‘lga tegadigan ${money(net)}.`;
 }
 
@@ -711,7 +711,7 @@ function handleProduction(c: Ctx) {
   } else {
     advice(c, 'Keyingi qadam', 'Tannarx standartga mos. Reja va smenalarni sotuv talabiga moslab turing.');
   }
-  c.actions.push({ type: 'open', label: 'Ishlab chiqarishga o‘tish', description: 'Ish buyurtmalari va tannarx', permission: 'production.view', params: { path: '/app/production?tab=analytics' } });
+  c.actions.push({ type: 'open', label: 'Ishlab chiqarishga o‘tish', description: 'Ish buyurtmalari va tannarx', permission: 'production.view', params: { path: '/manufacturing?tab=analytics' } });
   return `Ishlab chiqarish: ${p.totalQty.toLocaleString('ru-RU')} dona mahsulot, fakt tannarx ${money(p.actualCost)} (standartdan ${p.costVariancePct}%).`;
 }
 
@@ -736,7 +736,7 @@ function handleBudget(c: Ctx) {
     advice(c, 'Keyingi qadam', 'Byudjetdan tejamkor foydalanish imkoniyatlarini ko‘rib chiqing.');
   }
   estimate(c, 'Oy oxiri prognozi', `Joriy sur’atda oy oxirida xarajatlar ~${money(round2(actual + (rows.filter((r) => r.account_type !== 'revenue').reduce((a, r) => a + Math.max(r.planned - r.actual, 0), 0))))} gacha yetishi mumkin (taxminiy).`);
-  c.actions.push({ type: 'open', label: 'Byudjetni ochish', description: 'Moliya → byudjet', permission: 'finance.view', params: { path: '/app/finance?tab=budget' } });
+  c.actions.push({ type: 'open', label: 'Byudjetni ochish', description: 'Moliya → byudjet', permission: 'finance.view', params: { path: '/finance?tab=budget' } });
   return `Byudjet: reja ${money(planned)}, fakt ${money(actual)}${over.length ? `, ${over.length} ta modda oshgan` : ''}.`;
 }
 
@@ -754,7 +754,7 @@ function handleForecast(c: Ctx) {
   }
   for (const f of fc.inflows.slice(0, 3)) c.evidence.push({ type: 'invoice', ref: f.label, date: f.date, amount: f.amount, description: `Kutilayotgan tushum (${Math.round((f.amount / Math.max(f.amount, 1)) * 100)}% ehtimol bilan)` });
   for (const f of fc.outflows.slice(0, 3)) c.evidence.push({ type: 'invoice', ref: f.label, date: f.date, amount: f.amount, description: 'Kutilayotgan to‘lov' });
-  c.actions.push({ type: 'open', label: 'Prognoz sahifasini ochish', description: 'Moliya → prognoz', permission: 'finance.view', params: { path: '/app/finance?tab=forecast' } });
+  c.actions.push({ type: 'open', label: 'Prognoz sahifasini ochish', description: 'Moliya → prognoz', permission: 'finance.view', params: { path: '/finance?tab=forecast' } });
   return `90 kunlik prognoz: ${money(fc.endBalance)} (eng past nuqta ${money(fc.min.balance)} — ${fc.min.date}).`;
 }
 
@@ -774,7 +774,7 @@ function handleMargin(c: Ctx) {
   } else {
     advice(c, 'Keyingi qadam', 'Marja barqaror. Eng yuqori marjali mahsulotlar sotuvini oshirishga e’tibor qarating.');
   }
-  c.actions.push({ type: 'open', label: 'Foydalilik tahlili', description: 'Analitika → foydalilik', permission: 'analytics.view', params: { path: '/app/analytics' } });
+  c.actions.push({ type: 'open', label: 'Foydalilik tahlili', description: 'Analitika → foydalilik', permission: 'analytics.view', params: { path: '/analytics' } });
   return `Yalpi marja ${a.summary.grossMargin}%, sof marja ${a.summary.netMargin}%.`;
 }
 
@@ -798,7 +798,7 @@ function handleCustomers(c: Ctx) {
   } else {
     advice(c, 'Keyingi qadam', 'Mijozlar bazasi diversifikatsiyalangan. Eng yaxshi mijozlarga maxsus shartlar taklif qiling.');
   }
-  c.actions.push({ type: 'open', label: 'Mijozlar ro‘yxati', description: 'Sotuv → mijozlar', permission: 'sales.view', params: { path: '/app/customers' } });
+  c.actions.push({ type: 'open', label: 'Mijozlar ro‘yxati', description: 'Sotuv → mijozlar', permission: 'sales.view', params: { path: '/customers' } });
   return `Eng yirik mijoz — ${top[0].name}: ${money(top[0].revenue)}.`;
 }
 
@@ -826,14 +826,14 @@ function handleSuppliers(c: Ctx) {
   }
   fact(c, `Kreditorlik: ${money(apTotal)}`, ap.length ? `${ap.length} ta to‘lanmagan hisob-faktura. Eng yirik: ${ap.sort((a, b) => b.outstanding - a.outstanding).slice(0, 3).map((r) => `${r.counterparty_name} ${money(r.outstanding)}`).join('; ')}.` : 'To‘lanmagan hisob-fakturalar yo‘q.');
   advice(c, 'Keyingi qadam', apTotal > 0 ? 'To‘lov muddatlarini kuzating va yirik ta’minotchilar bilan narxlarni qayta ko‘rib chiqing.' : 'Kreditorlik yo‘q — to‘lov intizomi yaxshi.');
-  c.actions.push({ type: 'open', label: 'Ta’minotchilar', description: 'Xarid → ta’minotchilar', permission: 'purchases.view', params: { path: '/app/customers?tab=suppliers' } });
+  c.actions.push({ type: 'open', label: 'Ta’minotchilar', description: 'Xarid → ta’minotchilar', permission: 'purchases.view', params: { path: '/customers?tab=suppliers' } });
   return `Xaridlar ${money(sum2(rows.map((r) => r.total)))}, kreditorlik ${money(apTotal)}.`;
 }
 
 function handleReport(c: Ctx) {
   fact(c, 'Hisobotlar tayyor', 'Quyidagi hisobotlarni bir tugma bilan ochishingiz yoki Excel/PDF shaklida yuklab olishingiz mumkin.');
   c.actions.push(
-    { type: 'report', label: 'Balans varaqasi', description: `Holat: ${c.today}`, permission: 'reports.view', params: { report: 'balance_sheet', asOf: c.today } },
+    { type: 'report', label: 'Balans varaqasi', description: `Holat: ${c.today}`, permission: 'reports.view', params: { report: 'balance-sheet', asOf: c.today } },
     { type: 'report', label: 'Foyda va zarar', description: `${c.period.from} … ${c.period.to}`, permission: 'reports.view', params: { report: 'pnl', from: c.period.from, to: c.period.to } },
     { type: 'report', label: 'Pul oqimi', description: `${c.period.from} … ${c.period.to}`, permission: 'reports.view', params: { report: 'cash-flow', from: c.period.from, to: c.period.to } },
     { type: 'report', label: 'Mijozlar qarzlari', description: `Holat: ${c.today}`, permission: 'reports.view', params: { report: 'invoices', type: 'sales', asOf: c.today } },
@@ -948,7 +948,7 @@ export function dashboardInsights(db: DB, companyId: string, period: Period): In
     kind: 'fact', label: 'FAKT',
     title: g === null ? `Tushum: ${money(revenue)}` : `Tushum ${g >= 0 ? 'o‘sdi' : 'kamaydi'}: ${pct(g)}`,
     text: `${money(revenue)} — oldingi davrda ${money(prevRevenue)}. Sof foyda ${money(pnl.netProfit)}.`,
-    amount: revenue, link: '/app/analytics',
+    amount: revenue, link: '/analytics',
   });
 
   const ar = outstandingAsOf(db, companyId, 'sales', period.to).filter((r) => r.outstanding > 0.01);
@@ -960,7 +960,7 @@ export function dashboardInsights(db: DB, companyId: string, period: Period): In
       kind: 'risk', label: 'FAKT',
       title: `Muddati o‘tgan debitorlik: ${money(overdueTotal)}`,
       text: `${new Set(overdue.map((r) => r.counterparty_id)).size} ta mijozda ${overdue.length} ta hisob-faktura. 30 kundan ortig‘i: ${money(sum2(over30.map((r) => r.outstanding)))}.`,
-      amount: overdueTotal, link: '/app/invoices?type=sales',
+      amount: overdueTotal, link: '/invoices?type=sales',
     });
   }
 
@@ -969,7 +969,7 @@ export function dashboardInsights(db: DB, companyId: string, period: Period): In
     kind: 'opportunity', label: 'TAXMIN',
     title: `30 kunlik pul prognozi: ${money(fc.endBalance)}`,
     text: `Eng past nuqta ~${money(fc.min.balance)} (${fc.min.date}). Taxminiy hisob.`,
-    amount: fc.endBalance, link: '/app/finance?tab=forecast',
+    amount: fc.endBalance, link: '/finance?tab=forecast',
   });
 
   // Unusual expense
@@ -993,7 +993,7 @@ export function dashboardInsights(db: DB, companyId: string, period: Period): In
         kind: 'insight', label: 'FAKT',
         title: 'G‘ayrioddiy xarajat aniqlandi',
         text: `${big.description ?? big.number} — ${money(big.amount)}, odatiydan ${(big.amount / stats.avg_amount).toFixed(1)}× katta.`,
-        amount: big.amount, link: '/app/payments',
+        amount: big.amount, link: '/payments',
       });
     }
   }
@@ -1004,7 +1004,7 @@ export function dashboardInsights(db: DB, companyId: string, period: Period): In
       kind: 'risk', label: 'FAKT',
       title: `${low.length} ta mahsulot minimal qoldiqdan kam`,
       text: low.slice(0, 3).map((p) => `${p.name} (${p.qty} ${p.unit})`).join(', ') + '.',
-      amount: sum2(low.map((p) => p.qty * p.cost_price)), link: '/app/inventory?tab=stock&low=1',
+      amount: sum2(low.map((p) => p.qty * p.cost_price)), link: '/inventory?tab=stock&low=1',
     });
   }
 
@@ -1015,7 +1015,7 @@ export function dashboardInsights(db: DB, companyId: string, period: Period): In
     text: margin < 8
       ? `Sof marja ${margin}% — xarajatlar va tannarxni qayta ko‘rib chiqing.`
       : `Sof marja ${margin}%. Eng foydali mahsulotlarga resurs yo‘naltiring va debitorlikni nazoratda tuting.`,
-    link: '/app/analytics',
+    link: '/analytics',
   });
 
   return out.slice(0, 5);

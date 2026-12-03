@@ -68,7 +68,7 @@ export function scanNotifications(db: DB, companyId: string, opts: { force?: boo
       type: 'overdue_invoice', severity: days > 30 ? 'error' : 'warning',
       title: `Muddati o‘tgan qarz: ${inv.cp_name}`,
       message: `${inv.number} — ${money(inv.outstanding)}, ${days} kun kechikdi`,
-      link: '/app/invoices?type=sales', dedupe: `overdue:${inv.id}`, refType: 'invoice', refId: inv.id,
+      link: '/invoices?type=sales', dedupe: `overdue:${inv.id}`, refType: 'invoice', refId: inv.id,
     });
   }
 
@@ -86,7 +86,7 @@ export function scanNotifications(db: DB, companyId: string, opts: { force?: boo
       type: 'upcoming_payment', severity: 'info',
       title: `To‘lov muddati yaqin: ${inv.cp_name}`,
       message: `${inv.number} — ${money(inv.outstanding)}, ${diffDays(today, inv.due_date)} kun qoldi`,
-      link: '/app/invoices?type=purchase', dedupe: `upcoming:${inv.id}`, refType: 'invoice', refId: inv.id,
+      link: '/invoices?type=purchase', dedupe: `upcoming:${inv.id}`, refType: 'invoice', refId: inv.id,
     });
   }
 
@@ -105,7 +105,7 @@ export function scanNotifications(db: DB, companyId: string, opts: { force?: boo
         type: 'low_stock', severity: p.qty <= 0 ? 'error' : 'warning',
         title: `Kam qoldiq: ${p.name}`,
         message: `Mavjud ${p.qty.toLocaleString('ru-RU')} ${p.unit}, minimal ${p.min_stock.toLocaleString('ru-RU')} ${p.unit}`,
-        link: '/app/inventory?tab=stock&low=1', dedupe: `lowstock:${p.id}`, refType: 'product', refId: p.id,
+        link: '/inventory?tab=stock&low=1', dedupe: `lowstock:${p.id}`, refType: 'product', refId: p.id,
       });
     }
   }
@@ -117,7 +117,7 @@ export function scanNotifications(db: DB, companyId: string, opts: { force?: boo
       type: 'pending_approval', severity: 'info',
       title: `Tasdiqlash kutilmoqda: ${a.title}`,
       message: `${a.number}${a.amount > 0 ? ` — ${money(a.amount)}` : ''}`,
-      link: '/app/approvals', dedupe: `approval:${a.id}`, refType: 'approval', refId: a.id,
+      link: '/approvals', dedupe: `approval:${a.id}`, refType: 'approval', refId: a.id,
     });
   }
 
@@ -131,7 +131,7 @@ export function scanNotifications(db: DB, companyId: string, opts: { force?: boo
       type: 'tax_deadline', severity: days < 0 ? 'error' : 'warning',
       title: `Soliq to‘lovi: ${t.tax_type.toUpperCase()}`,
       message: `${money(t.outstanding)} — ${days < 0 ? `${-days} kun muddati o‘tgan` : `${days} kun qoldi`}`,
-      link: '/app/taxes', dedupe: `tax:${t.id}`, refType: 'tax_period', refId: t.id,
+      link: '/taxes', dedupe: `tax:${t.id}`, refType: 'tax_period', refId: t.id,
     });
   }
 
@@ -144,7 +144,7 @@ export function scanNotifications(db: DB, companyId: string, opts: { force?: boo
       type: 'production_delay', severity: 'warning',
       title: `Ishlab chiqarish kechikmoqda: ${o.number}`,
       message: `Reja muddati ${o.planned_end} — ${diffDays(o.planned_end, today)} kun kechikdi`,
-      link: '/app/production?tab=orders', dedupe: `prod:${o.id}`, refType: 'production_order', refId: o.id,
+      link: '/manufacturing?tab=orders', dedupe: `prod:${o.id}`, refType: 'production_order', refId: o.id,
     });
   }
 
@@ -158,7 +158,7 @@ export function scanNotifications(db: DB, companyId: string, opts: { force?: boo
         type: 'payroll', severity: days < 0 ? 'error' : 'info',
         title: `Ish haqi to‘lovi — ${r.month}`,
         message: `${money(r.total_net)} — ${days < 0 ? `${-days} kun muddati o‘tgan` : `${days} kun qoldi`}`,
-        link: '/app/hr?tab=payroll', dedupe: `payroll:${r.id}`, refType: 'payroll_run', refId: r.id,
+        link: '/hr?tab=payroll', dedupe: `payroll:${r.id}`, refType: 'payroll_run', refId: r.id,
       });
     }
   }
@@ -183,7 +183,7 @@ export function scanNotifications(db: DB, companyId: string, opts: { force?: boo
         type: 'financial_change', severity: 'warning',
         title: 'G‘ayrioddiy xarajat',
         message: `${p.description ?? p.number} — ${money(p.amount)} (o‘rtachadan ${(p.amount / stats.avg_amount).toFixed(1)}× katta)`,
-        link: '/app/payments', dedupe: `bigexp:${p.id}`, refType: 'payment', refId: p.id,
+        link: '/payments', dedupe: `bigexp:${p.id}`, refType: 'payment', refId: p.id,
       });
     }
   }
