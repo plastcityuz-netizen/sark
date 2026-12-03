@@ -3,8 +3,9 @@
  * route table in `src/server/routes.ts` (auth, RBAC, audit, error mapping).
  */
 import type { NextRequest } from 'next/server';
-import { dispatch } from '@/lib/api/http';
+import { dispatch, dispatchPublic } from '@/lib/api/http';
 import { routes } from '@/server/routes';
+import { publicAuthRoutes } from '@/server/routes-auth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -13,7 +14,9 @@ type Ctx = { params: Promise<{ slug: string[] }> };
 
 async function handle(req: NextRequest, ctx: Ctx) {
   const { slug } = await ctx.params;
-  return dispatch(routes, req, slug ?? []);
+  const segments = slug ?? [];
+  // login / register / logout must be reachable without a session
+  return (await dispatchPublic(publicAuthRoutes, req, segments)) ?? dispatch(routes, req, segments);
 }
 
 export const GET = handle;
