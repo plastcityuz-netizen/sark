@@ -1,9 +1,15 @@
+/** Eleven roles; the permission matrix lives in `src/lib/auth/permissions.ts`. */
 export type Role =
+  | 'super_admin'
   | 'director'
+  | 'chief_accountant'
   | 'accountant'
   | 'sales_manager'
   | 'warehouse_manager'
   | 'hr_manager'
+  | 'cashier'
+  | 'driver'
+  | 'auditor'
   | 'employee';
 
 export type AccountType = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
@@ -33,6 +39,12 @@ export interface SessionInfo {
   role: Role;
   permissions: string[];
   employeeId: string | null;
+  /** Scope of the membership in the active company. */
+  branchId: string | null;
+  departmentId: string | null;
+  jobTitle: string | null;
+  /** False until the user has followed the link in the verification email. */
+  emailVerified: boolean;
 }
 
 export interface CompanyRow {

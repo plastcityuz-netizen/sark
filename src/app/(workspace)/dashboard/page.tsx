@@ -18,9 +18,10 @@ import { dashboardInsights } from '@/lib/ai/engine';
 import { cashForecast, budgetVsActual } from '@/lib/services/finance';
 import { listTaxPeriods } from '@/server/queries';
 import { TAX_TYPE_LABELS, SOURCE_TYPE_LABELS } from '@/lib/labels';
-import { dateUz, money, moneyShort, monthUz, num, pct, todayISO } from '@/lib/format';
+import { dateUz, money, moneyShort, num, pct, todayISO } from '@/lib/format';
 import { Badge, Card, CardHeader, EmptyState, KpiCard, Progress, SectionTitle } from '@/components/ui/primitives';
-import { RevenueExpenseChart, ForecastChart, DonutChart } from '@/components/charts';
+import { ForecastChart, DonutChart } from '@/components/charts';
+import { FinancialLineChart } from '@/components/app/dashboard-charts';
 import { PeriodPicker } from '@/components/app/period-picker';
 import { readPeriod } from '@/lib/period';
 import { VoiceAssistant } from '@/components/app/voice-assistant';
@@ -64,6 +65,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { label: 'Kreditorlik', value: moneyShort(k.payable), tone: tone(k.payable < cashTotal, k.payable > cashTotal * 1.5), hint: `${d.upcomingPayments.length} ta yaqin to‘lov`, href: '/invoices?type=purchase' },
     { label: 'Zaxira qiymati', value: moneyShort(k.inventory), tone: tone(d.lowStock.length === 0, d.lowStock.length > 0), hint: d.lowStock.length ? `${d.lowStock.length} ta kam qoldiq` : 'Yetarli', href: '/inventory' },
     { label: 'Soliq majburiyati', value: moneyShort(k.tax), tone: tone(k.tax < k.netProfit * 0.5, k.tax > k.netProfit), hint: 'Joriy qarz', href: '/taxes' },
+    { label: 'Sof marja', value: `${margin.toFixed(1).replace('.', ',')}%`, delta: k.marginChange, tone: tone(margin >= 10, margin < 0), hint: 'sof foyda / tushum', href: '/analytics' },
   ] as const;
 
   const forecast30 = forecast.series[Math.min(29, forecast.series.length - 1)]?.balance ?? forecast.endBalance;
@@ -98,11 +100,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             {d.period.label}: {dateUz(d.period.from)} — {dateUz(d.period.to)} · oldingi davr bilan taqqoslangan
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
           <Suspense fallback={null}>
             <PeriodPicker value={d.period.key} from={d.period.from} to={d.period.to} />
           </Suspense>
-          <Link href="/invoices?type=sales&new=1" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover">
+          <Link href="/invoices?type=sales&new=1" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover">
             <FilePlus2 className="h-3.5 w-3.5" /> Hisob-faktura
           </Link>
           <Link href="/payments?new=1" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
@@ -112,7 +114,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       {/* KPI grid */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {kpis.map((item) => (
           <KpiCard
             key={item.label}
@@ -184,7 +186,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <p className="mt-1 text-xs leading-5 text-fg-muted">{ins.text}</p>
               </div>
             ))}
-            <Link href="/ai-cfo" className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover">
+            <Link href="/ai-cfo" className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-on-brand hover:bg-brand-hover">
               <Bot className="h-3.5 w-3.5" /> AI CFO dan so‘rash
             </Link>
           </div>
@@ -194,10 +196,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {/* Financial dynamics + cash forecast */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title="Moliyaviy dinamika" subtitle="Tushum, xarajat va sof foyda" action={<Link href="/reports?report=pnl" className="text-xs font-medium text-brand hover:underline">P&L hisobot</Link>} />
-          <div className="p-4">
-            <RevenueExpenseChart data={d.monthly.map((m) => ({ label: monthUz(m.month).slice(0, 3) + ' ' + m.month.slice(2, 4), revenue: m.revenue, expenses: m.expenses, netProfit: m.netProfit }))} />
-          </div>
+          <CardHeader title="Moliyaviy dinamika" subtitle="Tushum, xarajat, sof foyda va pul oqimi — chiziqli grafik" action={<Link href="/reports?report=pnl" className="text-xs font-medium text-brand hover:underline">P&L hisobot</Link>} />
+          <FinancialLineChart initial={d.series} periodKey={key} from={from} to={to} />
         </Card>
 
         <Card>

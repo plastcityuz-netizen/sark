@@ -12,6 +12,8 @@ import { dateUz, money, STATUS_TONE } from '@/lib/format';
 import { Badge, Card, CardHeader, KeyValue } from '@/components/ui/primitives';
 import { DataTable } from '@/components/ui/data-table';
 import { ActionButton } from '@/components/ui/controls';
+import { OrderDelivery } from '@/components/app/order-delivery';
+import { getDelivery } from '@/lib/services/delivery';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +29,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   } catch {
     notFound();
   }
-  const canManage = info.permissions.includes(order.type === 'purchase' ? 'purchases.manage' : 'sales.manage');
+  const managePermission = order.type === 'purchase' ? 'purchases.manage' : 'sales.manage';
+  const canManage = info.permissions.includes(managePermission);
+  const canDelivery = canManage || info.permissions.includes('delivery.manage');
+  const canEvidence = canManage || info.permissions.includes('evidence.manage');
+  const canSeeDelivery = info.permissions.includes('delivery.view') || info.permissions.includes(order.type === 'purchase' ? 'purchases.view' : 'sales.view');
+  const delivery = canSeeDelivery ? getDelivery(db, info.company.id, order.id) : null;
+  const drivers = db
+    .prepare("SELECT id, full_name, phone FROM employees WHERE company_id=? AND status='active' ORDER BY full_name")
+    .all(info.company.id) as Array<{ id: string; full_name: string; phone: string | null }>;
   const lines = order.lines as Array<{ id: string; product_name: string; sku: string; unit: string; qty: number; price: number; qty_invoiced: number; total: number }>;
   const invoices = order.invoices as Array<{ id: string; number: string; date: string; total: number; status: string }>;
   const invoiceBody = {
@@ -103,6 +113,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </Card>
         </div>
       </div>
+      {delivery && (
+        <OrderDelivery
+          orderId={order.id}
+          initial={delivery}
+          drivers={drivers}
+          canManage={canDelivery}
+          canManageEvidence={canEvidence}
+          currentUserId={info.user.id}
+        />
+      )}
     </div>
   );
 }

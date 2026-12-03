@@ -250,7 +250,7 @@ export function DocumentForm({
           <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-lg px-3 text-[13px] text-fg-muted hover:bg-surface-2">
             Bekor qilish
           </button>
-          <button type="submit" disabled={loading} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-white hover:bg-brand-hover disabled:opacity-60">
+          <button type="submit" disabled={loading} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand hover:bg-brand-hover disabled:opacity-60">
             {loading ? 'Saqlanmoqda…' : 'Saqlash'}
           </button>
         </div>

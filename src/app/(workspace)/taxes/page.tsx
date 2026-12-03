@@ -32,6 +32,12 @@ export default async function TaxesPage() {
   const settings = listTaxSettings(db, companyId);
   const canManage = info.permissions.includes('taxes.manage');
   const cash = cashAccountOptions(db, companyId);
+  // tax_settings stores the ledger account id; the table shows its code and name
+  const accountLabels = new Map(
+    (db.prepare('SELECT id, code, name FROM accounts WHERE company_id = ?').all(companyId) as Array<{ id: string; code: string; name: string }>).map(
+      (a) => [a.id, `${a.code} — ${a.name}`],
+    ),
+  );
 
   return (
     <div className="space-y-4">
@@ -49,7 +55,7 @@ export default async function TaxesPage() {
               submitLabel="Hisoblash"
             />
             <FormModal
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Wallet className="h-3.5 w-3.5" /> Soliq to‘lash</span>}
+              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Wallet className="h-3.5 w-3.5" /> Soliq to‘lash</span>}
               title="Soliq to‘lovi"
               fields={[
                 { name: 'taxPeriodId', label: 'Davr', type: 'select', required: true, options: periods.filter((p) => p.status !== 'paid').map((p) => ({ value: p.id, label: `${TAX_TYPE_LABELS[p.tax_type] ?? p.tax_type} — ${monthUz(p.period_start.slice(0, 7))} (${moneyShort(p.tax_amount - p.paid_amount)})` })) },
@@ -114,7 +120,7 @@ export default async function TaxesPage() {
             { key: 'type', header: 'Soliq', render: (s: Setting) => <span className="font-medium text-fg">{TAX_TYPE_LABELS[s.tax_type] ?? s.name}</span> },
             { key: 'rate', header: 'Stavka %', align: 'right', render: (s: Setting) => <span className="tabular">{s.rate}%</span> },
             { key: 'day', header: 'Muddat kuni', align: 'right', render: (s: Setting) => <span className="tabular">{s.deadline_day}</span> },
-            { key: 'account', header: 'Hisob', render: (s: Setting) => s.account_id ?? '—' },
+            { key: 'account', header: 'Hisob', render: (s: Setting) => (s.account_id ? accountLabels.get(s.account_id) ?? '—' : '—') },
             { key: 'from', header: 'Amal qiladi', render: (s: Setting) => dateUz(s.effective_from) },
             { key: 'source', header: 'Manba', hideOnMobile: true, render: (s: Setting) => <span className="text-fg-muted">{s.source_note ?? '—'}</span> },
             { key: 'act', header: '', align: 'right', render: (s: Setting) => (canManage ? <TaxSettingEditor id={s.id} rate={s.rate} deadlineDay={s.deadline_day} isVerified={s.is_verified === 1} sourceNote={s.source_note ?? ''} /> : null) },

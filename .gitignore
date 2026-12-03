@@ -21,3 +21,6 @@
 *.tsbuildinfo
 next-env.d.ts
 /coverage
+
+# local tooling caches
+/.cache/

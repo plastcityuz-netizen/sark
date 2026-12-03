@@ -14,7 +14,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <p className="mt-1 text-sm text-fg-muted">{error.message || 'Sahifani yuklashda muammo chiqdi.'}</p>
         {error.digest && <p className="mt-1 text-[11px] text-fg-subtle">Kod: {error.digest}</p>}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <button onClick={reset} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[13px] font-medium text-white hover:bg-brand-hover">
+          <button onClick={reset} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand hover:bg-brand-hover">
             <RotateCcw className="h-4 w-4" /> Qayta urinish
           </button>
           <Link href="/dashboard" className="inline-flex h-9 items-center justify-center rounded-lg border border-border px-4 text-[13px] font-medium text-fg hover:bg-surface-2">

@@ -57,6 +57,7 @@ export interface TableRows {
     is_active: number;
     is_demo: number;
     last_login_at: string | null;
+    email_verified_at: string | null;
     created_at: string;
     updated_at: string | null;
   };
@@ -65,6 +66,9 @@ export interface TableRows {
     user_id: string;
     company_id: string;
     role: string;
+    branch_id: string | null;
+    department_id: string | null;
+    job_title: string | null;
     is_active: number;
     created_at: string;
   };
@@ -288,6 +292,18 @@ export interface TableRows {
     project_id: string | null;
     created_by: string | null;
     created_at: string;
+    customer_name: string | null;
+    customer_phone: string | null;
+    delivery_address: string | null;
+    delivery_status: string;
+    driver_employee_id: string | null;
+    vehicle_plate: string | null;
+    receiver_name: string | null;
+    delivered_at: string | null;
+    delivered_by: string | null;
+    delivery_note: string | null;
+    delivery_lat: number | null;
+    delivery_lng: number | null;
   };
   order_lines: {
     id: string;
@@ -897,6 +913,140 @@ export interface TableRows {
   app_meta: {
     key: string;
     value: string | null;
+  };
+  email_verifications: {
+    id: string;
+    user_id: string;
+    token_hash: string;
+    expires_at: string;
+    used_at: string | null;
+    created_at: string;
+  };
+  email_outbox: {
+    id: string;
+    to_email: string;
+    subject: string;
+    body: string;
+    kind: string;
+    status: string;
+    error: string | null;
+    created_at: string;
+    sent_at: string | null;
+  };
+  order_evidence: {
+    id: string;
+    company_id: string;
+    order_id: string;
+    kind: string;
+    title: string | null;
+    filename: string;
+    mime_type: string;
+    size: number;
+    data: Buffer;
+    note: string | null;
+    lat: number | null;
+    lng: number | null;
+    taken_at: string | null;
+    uploaded_by: string | null;
+    uploaded_at: string;
+  };
+  order_status_history: {
+    id: string;
+    company_id: string;
+    order_id: string;
+    from_status: string | null;
+    to_status: string;
+    note: string | null;
+    changed_by: string | null;
+    changed_at: string;
+  };
+  subscription_plans: {
+    id: string;
+    code: string;
+    name: string;
+    description: string | null;
+    monthly_price: number;
+    yearly_price: number;
+    currency: string;
+    max_users: number;
+    max_ai_requests: number;
+    max_orders: number;
+    features: string | null;
+    is_active: number;
+    sort_order: number;
+    created_at: string;
+  };
+  subscriptions: {
+    id: string;
+    company_id: string;
+    plan_id: string;
+    status: string;
+    billing_period: string;
+    price: number;
+    discount_pct: number;
+    promo_code: string | null;
+    auto_renew: number;
+    started_at: string;
+    trial_ends_at: string | null;
+    current_period_start: string | null;
+    current_period_end: string | null;
+    canceled_at: string | null;
+    created_at: string;
+    updated_at: string | null;
+  };
+  subscription_payments: {
+    id: string;
+    company_id: string;
+    subscription_id: string | null;
+    plan_id: string;
+    provider: string;
+    provider_txn_id: string | null;
+    amount: number;
+    discount_amount: number;
+    currency: string;
+    status: string;
+    billing_period: string;
+    promo_code: string | null;
+    payload: string | null;
+    paid_at: string | null;
+    created_at: string;
+  };
+  subscription_invoices: {
+    id: string;
+    company_id: string;
+    payment_id: string | null;
+    number: string;
+    amount: number;
+    currency: string;
+    status: string;
+    issued_at: string;
+    due_at: string | null;
+    paid_at: string | null;
+  };
+  promo_codes: {
+    id: string;
+    code: string;
+    description: string | null;
+    discount_pct: number;
+    max_uses: number;
+    used_count: number;
+    valid_from: string | null;
+    valid_until: string | null;
+    is_active: number;
+    created_at: string;
+  };
+  ai_usage_monthly: {
+    company_id: string;
+    month: string;
+    requests: number;
+    tokens_in: number;
+    tokens_out: number;
+    updated_at: string;
+  };
+  schema_migrations: {
+    version: number;
+    name: string;
+    applied_at: string;
   };
 }
 

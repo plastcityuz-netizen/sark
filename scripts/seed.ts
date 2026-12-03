@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { SCHEMA } from '../src/lib/db/schema';
+import { runMigrations } from '../src/lib/db/migrate';
+import { ensureSubscriptionPlans } from '../src/lib/services/subscription';
 import { ensureSeeded } from '../src/lib/seed/demo';
 
 const reset = process.argv.includes('--reset');
@@ -23,6 +25,9 @@ const db = new Database(file);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 db.exec(SCHEMA);
+const migrations = runMigrations(db);
+ensureSubscriptionPlans(db);
+if (migrations.applied.length) console.log(`Migratsiyalar qo‘llandi: ${migrations.applied.join(', ')}`);
 
 const started = Date.now();
 const created = ensureSeeded(db);

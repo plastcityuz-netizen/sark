@@ -62,7 +62,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                   {Object.entries(NOTIFICATION_TYPES).map(([v, meta]) => <option key={v} value={v}>{meta.label}</option>)}
                 </select>
               </label>
-              <button type="submit" className="h-9 rounded-lg bg-brand px-3.5 text-xs font-medium text-white hover:bg-brand-hover">Ko‘rsatish</button>
+              <button type="submit" className="h-9 rounded-lg bg-brand px-3.5 text-xs font-medium text-on-brand hover:bg-brand-hover">Ko‘rsatish</button>
               {type && <Link href={`/notifications?filter=${filter}`} className="h-9 px-2 leading-9 text-xs text-fg-muted hover:text-fg">Tozalash</Link>}
             </form>
           </Card>

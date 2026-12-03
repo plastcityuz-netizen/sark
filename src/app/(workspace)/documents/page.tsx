@@ -47,7 +47,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         actions={
           canManage ? (
             <DocumentEditor
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><FilePlus2 className="h-3.5 w-3.5" /> Yangi hujjat</span>}
+              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><FilePlus2 className="h-3.5 w-3.5" /> Yangi hujjat</span>}
               categories={Object.entries(DOCUMENT_CATEGORY_LABELS).map(([value, label]) => ({ value, label }))}
               statuses={Object.entries(DOCUMENT_STATUS_LABELS).map(([value, label]) => ({ value, label }))}
               parties={parties}
@@ -80,7 +80,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               {Object.entries(DOCUMENT_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
-          <button type="submit" className="h-9 rounded-lg bg-brand px-3.5 text-xs font-medium text-white hover:bg-brand-hover">Ko‘rsatish</button>
+          <button type="submit" className="h-9 rounded-lg bg-brand px-3.5 text-xs font-medium text-on-brand hover:bg-brand-hover">Ko‘rsatish</button>
           {(category || status || search) && <Link href="/documents" className="h-9 px-2 leading-9 text-xs text-fg-muted hover:text-fg">Tozalash</Link>}
         </form>
       </Card>

@@ -7,6 +7,7 @@ import { conflict, notFound } from '@/lib/core/errors';
 import { seedChartOfAccounts } from '@/lib/accounting/chart';
 import { nextNumber } from '@/lib/accounting/engine';
 import { seedDefaultTaxSettings } from './tax-settings';
+import { ensureSubscription } from './subscription';
 
 export const SETTING_DEFAULTS: Record<string, string> = {
   approval_threshold_payment: '150000000',
@@ -136,6 +137,10 @@ export function createCompany(db: DB, input: CompanyInput) {
     db.prepare(
       'INSERT INTO warehouses (id, company_id, branch_id, name, code, type, address, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)',
     ).run(whId, id, branchId, 'Asosiy ombor', 'WH-01', 'main', input.address ?? null, now);
+
+    // every company starts with a subscription: demo data gets full access,
+    // real companies a 14-day trial
+    ensureSubscription(db, id, { isDemo: Boolean(input.isDemo) });
 
     return { id, branchId, warehouseId: whId };
   });

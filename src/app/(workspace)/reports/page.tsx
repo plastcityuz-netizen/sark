@@ -62,7 +62,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         subtitle="Jonli ma’lumotlardan hisoblangan moliyaviy hisobotlar va eksport"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <a href={exportHref(def.id, 'xlsx')} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</a>
+            <a href={exportHref(def.id, 'xlsx')} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</a>
             <a href={exportHref(def.id, 'pdf')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><Printer className="h-3.5 w-3.5" /> PDF</a>
             <a href={exportHref(def.id, 'csv')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><Download className="h-3.5 w-3.5" /> CSV</a>
           </div>
@@ -139,7 +139,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     </select>
                   </label>
                 )}
-                <button type="submit" className="h-9 rounded-lg bg-brand px-3.5 text-xs font-medium text-white hover:bg-brand-hover">Yangilash</button>
+                <button type="submit" className="h-9 rounded-lg bg-brand px-3.5 text-xs font-medium text-on-brand hover:bg-brand-hover">Yangilash</button>
               </form>
             </Card>
 

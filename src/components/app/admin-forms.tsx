@@ -260,22 +260,59 @@ export interface UserRow {
   is_active: number;
   is_demo: number;
   last_login_at: string | null;
+  email_verified_at: string | null;
   role: string;
   membership_active: number;
+  branch_id: string | null;
+  department_id: string | null;
+  job_title: string | null;
+  branch_name: string | null;
+  department_name: string | null;
 }
 
-export function UsersManager({ users, roles, canManage }: { users: UserRow[]; roles: string[]; canManage: boolean }) {
+export interface OrgOption {
+  id: string;
+  name: string;
+}
+
+export function UsersManager({
+  users,
+  roles,
+  branches,
+  departments,
+  canManage,
+  currentUserId,
+  canAssignSuperAdmin,
+}: {
+  users: UserRow[];
+  roles: string[];
+  branches: OrgOption[];
+  departments: OrgOption[];
+  canManage: boolean;
+  currentUserId: string;
+  /** Only a super admin may grant or change the super admin role. */
+  canAssignSuperAdmin: boolean;
+}) {
   const router = useRouter();
   const { toast } = useToast();
   const [rows, setRows] = useState(users);
   const [busy, setBusy] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+
+  const set = (id: string, patch: Partial<UserRow>) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   const save = async (id: string) => {
     const row = rows.find((r) => r.id === id);
     if (!row) return;
     setBusy(id);
     try {
-      await api.patch(`/users/${id}`, { role: row.role, isActive: row.membership_active === 1 });
+      await api.patch(`/users/${id}`, {
+        role: row.role,
+        isActive: row.membership_active === 1,
+        branchId: row.branch_id ?? '',
+        departmentId: row.department_id ?? '',
+        jobTitle: row.job_title ?? '',
+      });
       toast(`${row.full_name}: saqlandi`);
       router.refresh();
     } catch (err) {
@@ -285,85 +322,184 @@ export function UsersManager({ users, roles, canManage }: { users: UserRow[]; ro
     }
   };
 
+  const visible = rows.filter((u) => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return true;
+    return u.full_name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (ROLE_LABELS[u.role as keyof typeof ROLE_LABELS] ?? '').toLowerCase().includes(q);
+  });
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs">
-        <thead>
-          <tr className="border-b border-border text-[11px] uppercase tracking-wider text-fg-subtle">
-            <th className="px-3 py-2">Foydalanuvchi</th>
-            <th className="px-3 py-2">Rol</th>
-            <th className="px-3 py-2">Holat</th>
-            <th className="px-3 py-2">Oxirgi kirish</th>
-            {canManage && <th className="px-3 py-2 text-right">Amal</th>}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {rows.map((u) => (
-            <tr key={u.id}>
-              <td className="px-3 py-2">
-                <div className="font-medium text-fg">
-                  {u.full_name}
-                  {u.is_demo === 1 && <span className="ml-1.5 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-subtle">demo</span>}
-                </div>
-                <div className="text-[11px] text-fg-subtle">{u.email}{u.phone ? ` · ${u.phone}` : ''}</div>
-              </td>
-              <td className="px-3 py-2">
-                {canManage ? (
-                  <Select
-                    value={u.role}
-                    onChange={(e) => setRows((prev) => prev.map((r) => (r.id === u.id ? { ...r, role: e.target.value } : r)))}
-                    className="h-8 text-xs"
-                  >
-                    {roles.map((r) => (
-                      <option key={r} value={r}>
-                        {ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r}
-                      </option>
-                    ))}
-                  </Select>
-                ) : (
-                  ROLE_LABELS[u.role as keyof typeof ROLE_LABELS] ?? u.role
-                )}
-              </td>
-              <td className="px-3 py-2">
-                {canManage ? (
-                  <label className="inline-flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={u.membership_active === 1}
-                      onChange={(e) => setRows((prev) => prev.map((r) => (r.id === u.id ? { ...r, membership_active: e.target.checked ? 1 : 0 } : r)))}
-                      className="h-4 w-4 rounded border-border accent-[var(--brand)]"
-                    />
-                    <span className={u.membership_active === 1 ? 'text-success' : 'text-fg-subtle'}>{u.membership_active === 1 ? 'Faol' : 'Nofaol'}</span>
-                  </label>
-                ) : (
-                  <span className={u.membership_active === 1 ? 'text-success' : 'text-fg-subtle'}>{u.membership_active === 1 ? 'Faol' : 'Nofaol'}</span>
-                )}
-              </td>
-              <td className="px-3 py-2 text-fg-muted">{u.last_login_at ? dateTimeUz(u.last_login_at) : '—'}</td>
-              {canManage && (
-                <td className="px-3 py-2 text-right">
-                  <Button type="button" size="sm" variant="secondary" loading={busy === u.id} onClick={() => save(u.id)}>
-                    Saqlash
-                  </Button>
-                </td>
-              )}
+    <div>
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <input
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Ism, email yoki rol bo‘yicha qidirish…"
+          aria-label="Foydalanuvchilarni qidirish"
+          className="h-8 w-full max-w-xs rounded-lg border border-border bg-surface px-2.5 text-xs text-fg placeholder:text-fg-subtle focus:border-brand focus:outline-none"
+        />
+        <span className="text-[11px] text-fg-subtle">{visible.length} / {rows.length}</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-y border-border text-[11px] uppercase tracking-wider text-fg-subtle">
+              <th className="px-3 py-2">Foydalanuvchi</th>
+              <th className="px-3 py-2">Rol</th>
+              <th className="px-3 py-2">Filial / bo‘lim</th>
+              <th className="px-3 py-2">Lavozim</th>
+              <th className="px-3 py-2">Holat</th>
+              <th className="px-3 py-2">Oxirgi kirish</th>
+              {canManage && <th className="px-3 py-2 text-right">Amal</th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {visible.map((u) => {
+              const self = u.id === currentUserId;
+              const roleLocked = u.role === 'super_admin' && !canAssignSuperAdmin;
+              return (
+                <tr key={u.id} className="align-top hover:bg-surface-2/30">
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-1.5 font-medium text-fg">
+                      {u.full_name}
+                      {u.is_demo === 1 && <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-subtle">demo</span>}
+                      {self && <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] text-brand">siz</span>}
+                    </div>
+                    <div className="text-[11px] text-fg-subtle">
+                      {u.email}
+                      {u.phone ? ` · ${u.phone}` : ''}
+                    </div>
+                    <div className="mt-0.5 text-[10px]">
+                      {u.email_verified_at ? (
+                        <span className="text-success">Email tasdiqlangan</span>
+                      ) : (
+                        <span className="text-warning">Email tasdiqlanmagan</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-3 py-2">
+                    {canManage && !roleLocked ? (
+                      <Select
+                        value={u.role}
+                        disabled={self}
+                        title={self ? 'O‘z rolingizni o‘zgartira olmaysiz' : undefined}
+                        onChange={(e) => set(u.id, { role: e.target.value })}
+                        className="h-8 w-44 text-xs"
+                      >
+                        {roles
+                          .filter((r) => r !== 'super_admin' || canAssignSuperAdmin)
+                          .map((r) => (
+                            <option key={r} value={r}>
+                              {ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r}
+                            </option>
+                          ))}
+                      </Select>
+                    ) : (
+                      ROLE_LABELS[u.role as keyof typeof ROLE_LABELS] ?? u.role
+                    )}
+                  </td>
+                  <td className="px-3 py-2">
+                    {canManage ? (
+                      <div className="flex flex-col gap-1">
+                        <Select value={u.branch_id ?? ''} onChange={(e) => set(u.id, { branch_id: e.target.value || null })} className="h-8 w-40 text-xs">
+                          <option value="">— Filial —</option>
+                          {branches.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.name}
+                            </option>
+                          ))}
+                        </Select>
+                        <Select value={u.department_id ?? ''} onChange={(e) => set(u.id, { department_id: e.target.value || null })} className="h-8 w-40 text-xs">
+                          <option value="">— Bo‘lim —</option>
+                          {departments.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    ) : (
+                      <span className="text-fg-muted">
+                        {u.branch_name ?? '—'}
+                        {u.department_name ? ` / ${u.department_name}` : ''}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">
+                    {canManage ? (
+                      <Input value={u.job_title ?? ''} onChange={(e) => set(u.id, { job_title: e.target.value })} placeholder="Lavozim" className="h-8 w-40 text-xs" />
+                    ) : (
+                      <span className="text-fg-muted">{u.job_title ?? '—'}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">
+                    {canManage ? (
+                      <label className="inline-flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={u.membership_active === 1}
+                          disabled={self}
+                          onChange={(e) => set(u.id, { membership_active: e.target.checked ? 1 : 0 })}
+                          className="h-4 w-4 rounded border-border accent-[var(--brand)]"
+                        />
+                        <span className={u.membership_active === 1 ? 'text-success' : 'text-fg-subtle'}>{u.membership_active === 1 ? 'Faol' : 'Nofaol'}</span>
+                      </label>
+                    ) : (
+                      <span className={u.membership_active === 1 ? 'text-success' : 'text-fg-subtle'}>{u.membership_active === 1 ? 'Faol' : 'Nofaol'}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-fg-muted">{u.last_login_at ? dateTimeUz(u.last_login_at) : '—'}</td>
+                  {canManage && (
+                    <td className="px-3 py-2 text-right">
+                      <Button type="button" size="sm" variant="secondary" loading={busy === u.id} onClick={() => save(u.id)}>
+                        Saqlash
+                      </Button>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+            {!visible.length && (
+              <tr>
+                <td colSpan={canManage ? 7 : 6} className="px-3 py-6 text-center text-fg-muted">
+                  Foydalanuvchi topilmadi
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
-export function NewUserForm({ trigger, roles }: { trigger: ReactNode; roles: string[] }) {
+export function NewUserForm({
+  trigger,
+  roles,
+  branches,
+  departments,
+  canAssignSuperAdmin,
+}: {
+  trigger: ReactNode;
+  roles: string[];
+  branches: OrgOption[];
+  departments: OrgOption[];
+  canAssignSuperAdmin: boolean;
+}) {
+  const options = roles
+    .filter((r) => r !== 'super_admin' || canAssignSuperAdmin)
+    .map((r) => ({ value: r, label: ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r }));
   const fields: FormFieldSpec[] = [
     { name: 'fullName', label: 'F.I.Sh.', required: true },
     { name: 'email', label: 'Email', type: 'email', required: true },
     { name: 'phone', label: 'Telefon', type: 'tel' },
-    { name: 'role', label: 'Rol', type: 'select', required: true, options: roles.map((r) => ({ value: r, label: ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r })), defaultValue: 'employee' },
-    { name: 'password', label: 'Parol', required: true, defaultValue: 'Balans2026!' },
+    { name: 'role', label: 'Rol', type: 'select', required: true, options, defaultValue: 'employee', help: 'Rol foydalanuvchi ko‘ra oladigan modullarni belgilaydi' },
+    { name: 'branchId', label: 'Filial', type: 'select', options: [{ value: '', label: '— tanlanmagan —' }, ...branches.map((b) => ({ value: b.id, label: b.name }))] },
+    { name: 'departmentId', label: 'Bo‘lim', type: 'select', options: [{ value: '', label: '— tanlanmagan —' }, ...departments.map((d) => ({ value: d.id, label: d.name }))] },
+    { name: 'jobTitle', label: 'Lavozim', placeholder: 'Masalan: Buxgalter' },
+    { name: 'password', label: 'Parol', required: true, defaultValue: 'Balans2026!', help: 'Kamida 8 ta belgi, harf va raqam' },
   ];
-  return <FormModal trigger={trigger} title="Yangi foydalanuvchi" fields={fields} endpoint="/users" />;
+  return <FormModal trigger={trigger} title="Yangi foydalanuvchi" description="Foydalanuvchi darhol tizimga kira oladi." fields={fields} endpoint="/users" />;
 }
 
 /* ───────────── Documents: quick content edit ───────────── */

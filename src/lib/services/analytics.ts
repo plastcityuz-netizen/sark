@@ -119,6 +119,82 @@ export function pickGranularity(from: string, to: string): 'day' | 'week' | 'mon
   return days <= 45 ? 'day' : days <= 180 ? 'week' : 'month';
 }
 
+export interface SeriesPoint {
+  key: string;
+  label: string;
+  revenue: number;
+  expenses: number;
+  grossProfit: number;
+  netProfit: number;
+  cashIn: number;
+  cashOut: number;
+}
+
+/**
+ * Revenue, expenses, profit and cash movement per day / week / month, computed
+ * from the posted ledger. `granularity` defaults to a sensible bucket for the
+ * range; the dashboard lets the user switch it.
+ */
+export function financialSeries(
+  db: DB,
+  companyId: string,
+  from: string,
+  to: string,
+  granularity?: 'day' | 'week' | 'month',
+): { granularity: 'day' | 'week' | 'month'; points: SeriesPoint[] } {
+  const rows = loadLedger(db, companyId, from, to);
+  const gran = granularity ?? pickGranularity(from, to);
+  const points = new Map<string, { revenue: number; cogs: number; expenses: number; cashIn: number; cashOut: number }>();
+  const ensure = (k: string) => {
+    let p = points.get(k);
+    if (!p) {
+      p = { revenue: 0, cogs: 0, expenses: 0, cashIn: 0, cashOut: 0 };
+      points.set(k, p);
+    }
+    return p;
+  };
+
+  // cash lines grouped by entry to exclude internal transfers
+  const entryCash = new Map<string, { cash: number; nonCash: number }>();
+  for (const r of rows) {
+    const isCash = r.type === 'asset' && (r.subtype === 'cash' || r.subtype === 'bank');
+    const cur = entryCash.get(r.entry_id) ?? { cash: 0, nonCash: 0 };
+    if (isCash) cur.cash++;
+    else cur.nonCash++;
+    entryCash.set(r.entry_id, cur);
+
+    if (r.is_closing) continue;
+    const p = ensure(bucketOf(r.date, gran));
+    if (r.type === 'revenue') p.revenue = round2(p.revenue + r.credit - r.debit);
+    else if (r.type === 'expense') {
+      p.expenses = round2(p.expenses + r.debit - r.credit);
+      if (r.subtype === 'cogs') p.cogs = round2(p.cogs + r.debit - r.credit);
+    }
+  }
+  for (const r of rows) {
+    const isCash = r.type === 'asset' && (r.subtype === 'cash' || r.subtype === 'bank');
+    if (!isCash) continue;
+    const info = entryCash.get(r.entry_id);
+    if (info && info.nonCash === 0) continue; // internal transfer
+    const p = ensure(bucketOf(r.date, gran));
+    if (r.debit > 0) p.cashIn = round2(p.cashIn + r.debit);
+    if (r.credit > 0) p.cashOut = round2(p.cashOut + r.credit);
+  }
+  const seriesPoints: SeriesPoint[] = [...points.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([key, p]) => ({
+      key,
+      label: gran === 'month' ? key : gran === 'week' ? key.slice(5) : key.slice(5).replace('-', '.'),
+      revenue: p.revenue,
+      expenses: p.expenses,
+      grossProfit: round2(p.revenue - p.cogs),
+      netProfit: round2(p.revenue - p.expenses),
+      cashIn: p.cashIn,
+      cashOut: p.cashOut,
+    }));
+  return { granularity: gran, points: seriesPoints };
+}
+
 /** Receivables / payables from the invoice sub-ledger as of a date. */
 export function outstandingAsOf(db: DB, companyId: string, type: 'sales' | 'purchase', asOf: string) {
   return db
@@ -179,7 +255,7 @@ export interface DashboardData {
   };
   pnl: ReturnType<typeof profitAndLoss>;
   prevPnl: ReturnType<typeof profitAndLoss>;
-  series: { granularity: 'day' | 'week' | 'month'; points: Array<{ key: string; label: string; revenue: number; expenses: number; netProfit: number; grossProfit: number; cashIn: number; cashOut: number }> };
+  series: { granularity: 'day' | 'week' | 'month'; points: SeriesPoint[] };
   monthly: Array<{ month: string; label: string; revenue: number; expenses: number; netProfit: number; inRange: boolean }>;
   expenseBreakdown: Array<{ key: string; label: string; amount: number; pct: number }>;
   sales: {
@@ -198,7 +274,7 @@ export interface DashboardData {
   checks: { profitIdentity: boolean; balanceSheetBalanced: boolean; balanceDifference: number };
 }
 
-export function dashboard(db: DB, companyId: string, periodKey: string, from?: string, to?: string): DashboardData {
+export function dashboard(db: DB, companyId: string, periodKey: string, from?: string, to?: string, granularity?: 'day' | 'week' | 'month'): DashboardData {
   const today = todayISO();
   const period = resolvePeriod(periodKey, today, from, to);
   const pnl = profitAndLoss(db, companyId, period.from, period.to);
@@ -224,56 +300,10 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
   const tax = taxObligations(db, companyId, asOf);
 
   // ── Time series from the ledger ──
+  const series = financialSeries(db, companyId, period.from, period.to, granularity);
+
+  // the period's ledger rows drive the expense structure below
   const rows = loadLedger(db, companyId, period.from, period.to);
-  const gran = pickGranularity(period.from, period.to);
-  const points = new Map<string, { revenue: number; cogs: number; expenses: number; cashIn: number; cashOut: number }>();
-  const ensure = (k: string) => {
-    let p = points.get(k);
-    if (!p) {
-      p = { revenue: 0, cogs: 0, expenses: 0, cashIn: 0, cashOut: 0 };
-      points.set(k, p);
-    }
-    return p;
-  };
-
-  // cash lines grouped by entry to exclude internal transfers
-  const entryCash = new Map<string, { cash: number; nonCash: number }>();
-  for (const r of rows) {
-    const isCash = r.type === 'asset' && (r.subtype === 'cash' || r.subtype === 'bank');
-    const cur = entryCash.get(r.entry_id) ?? { cash: 0, nonCash: 0 };
-    if (isCash) cur.cash++;
-    else cur.nonCash++;
-    entryCash.set(r.entry_id, cur);
-
-    if (r.is_closing) continue;
-    const p = ensure(bucketOf(r.date, gran));
-    if (r.type === 'revenue') p.revenue = round2(p.revenue + r.credit - r.debit);
-    else if (r.type === 'expense') {
-      p.expenses = round2(p.expenses + r.debit - r.credit);
-      if (r.subtype === 'cogs') p.cogs = round2(p.cogs + r.debit - r.credit);
-    }
-  }
-  for (const r of rows) {
-    const isCash = r.type === 'asset' && (r.subtype === 'cash' || r.subtype === 'bank');
-    if (!isCash) continue;
-    const info = entryCash.get(r.entry_id);
-    if (info && info.nonCash === 0) continue; // internal transfer
-    const p = ensure(bucketOf(r.date, gran));
-    if (r.debit > 0) p.cashIn = round2(p.cashIn + r.debit);
-    if (r.credit > 0) p.cashOut = round2(p.cashOut + r.credit);
-  }
-  const seriesPoints = [...points.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([key, p]) => ({
-      key,
-      label: gran === 'month' ? key : gran === 'week' ? key.slice(5) : key.slice(5).replace('-', '.'),
-      revenue: p.revenue,
-      expenses: p.expenses,
-      grossProfit: round2(p.revenue - p.cogs),
-      netProfit: round2(p.revenue - p.expenses),
-      cashIn: p.cashIn,
-      cashOut: p.cashOut,
-    }));
 
   // ── Monthly comparison (trailing 12 months ending at the period end) ──
   const monthsFrom = addMonths(startOfMonth(asOf), -11);
@@ -445,7 +475,7 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
     },
     pnl,
     prevPnl: prev,
-    series: { granularity: gran, points: seriesPoints },
+    series,
     monthly,
     expenseBreakdown,
     sales,

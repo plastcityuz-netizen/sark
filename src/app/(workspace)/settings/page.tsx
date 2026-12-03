@@ -8,7 +8,7 @@ import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
 import { listAuditLogs, listUsers } from '@/server/queries';
 import { allSettings } from '@/lib/services/settings';
-import { ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLE_PERMISSIONS } from '@/lib/auth/permissions';
+import { PERMISSION_LABELS, ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLE_PERMISSIONS } from '@/lib/auth/permissions';
 import { dateTimeUz } from '@/lib/format';
 import { param } from '@/lib/period';
 import { Badge, Card, CardHeader, PageHeader } from '@/components/ui/primitives';
@@ -38,6 +38,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     .prepare('SELECT id, name, type FROM cash_accounts WHERE company_id=? AND is_active=1 ORDER BY name')
     .all(companyId) as Array<{ id: string; name: string; type: string }>;
   const users = listUsers(db, companyId);
+  const branches = db.prepare('SELECT id, name FROM branches WHERE company_id=? ORDER BY name').all(companyId) as Array<{ id: string; name: string }>;
+  const departments = db.prepare('SELECT id, name FROM departments WHERE company_id=? ORDER BY name').all(companyId) as Array<{ id: string; name: string }>;
+  const isSuperAdmin = info.role === 'super_admin';
   const audit = tab === 'audit' ? listAuditLogs(db, companyId, 150) : [];
 
   return (
@@ -92,14 +95,25 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             action={
               canManageUsers ? (
                 <NewUserForm
-                  trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><UserPlus className="h-3.5 w-3.5" /> Foydalanuvchi qo‘shish</span>}
+                  trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><UserPlus className="h-3.5 w-3.5" /> Foydalanuvchi qo‘shish</span>}
                   roles={ROLES}
+                  branches={branches}
+                  departments={departments}
+                  canAssignSuperAdmin={isSuperAdmin}
                 />
               ) : undefined
             }
           />
           <div className="p-2">
-            <UsersManager users={users} roles={ROLES} canManage={canManageUsers} />
+            <UsersManager
+              users={users}
+              roles={ROLES}
+              branches={branches}
+              departments={departments}
+              canManage={canManageUsers}
+              currentUserId={info.user.id}
+              canAssignSuperAdmin={isSuperAdmin}
+            />
           </div>
         </Card>
       )}
@@ -113,12 +127,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <Badge tone={role === info.role ? 'brand' : 'neutral'}>{ROLE_PERMISSIONS[role].length} ruxsat</Badge>
               </div>
               <p className="mt-1 text-xs text-fg-muted">{ROLE_DESCRIPTIONS[role]}</p>
-              <div className="mt-3 flex flex-wrap gap-1">
-                {ROLE_PERMISSIONS[role].slice(0, 12).map((p) => (
-                  <span key={p} className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-subtle">{p}</span>
-                ))}
-                {ROLE_PERMISSIONS[role].length > 12 && <span className="px-1 text-[10px] text-fg-subtle">+{ROLE_PERMISSIONS[role].length - 12}</span>}
-              </div>
+              <details className="group mt-3">
+                <summary className="cursor-pointer list-none text-[11px] font-medium text-brand hover:underline">
+                  Ruxsatlar ro‘yxatini ochish
+                </summary>
+                <ul className="mt-2 space-y-1">
+                  {ROLE_PERMISSIONS[role].map((p) => (
+                    <li key={p} className="flex items-start gap-1.5 text-[11px] text-fg-muted">
+                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+                      <span>
+                        {PERMISSION_LABELS[p]} <span className="text-fg-subtle">({p})</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </Card>
           ))}
         </div>

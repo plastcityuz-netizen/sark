@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SCHEMA } from './schema';
+import { runMigrations } from './migrate';
 import { ensureSeeded } from '@/lib/seed/demo';
 
 export type DB = Database.Database;
@@ -20,6 +21,7 @@ function open(file: string): DB {
   db.pragma('busy_timeout = 8000');
   db.pragma('synchronous = NORMAL');
   db.exec(SCHEMA);
+  runMigrations(db);
   return db;
 }
 

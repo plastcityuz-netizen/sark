@@ -19,22 +19,28 @@ import { pageTitle, visibleNav, type NavItem } from './nav';
 /* ───────────── Theme ───────────── */
 
 type Theme = 'light' | 'dark';
-const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({ theme: 'light', toggle: () => undefined });
+const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({ theme: 'dark', toggle: () => undefined });
 export const useTheme = () => useContext(ThemeContext);
 
+/** The dark palette is the default; the `light` class on <html> switches to the day variant. */
+function applyTheme(theme: Theme) {
+  document.documentElement.classList.toggle('light', theme === 'light');
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+}
+
 function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('light');
+  const [theme, setTheme] = useState<Theme>('dark');
   useEffect(() => {
     const stored = (typeof localStorage !== 'undefined' && localStorage.getItem('balans-theme')) as Theme | null;
-    const initial: Theme = stored === 'dark' || stored === 'light' ? stored : 'light';
+    const initial: Theme = stored === 'dark' || stored === 'light' ? stored : 'dark';
     setTheme(initial);
-    document.documentElement.classList.toggle('dark', initial === 'dark');
+    applyTheme(initial);
   }, []);
   const toggle = () => {
     setTheme((prev) => {
       const next: Theme = prev === 'light' ? 'dark' : 'light';
       localStorage.setItem('balans-theme', next);
-      document.documentElement.classList.toggle('dark', next === 'dark');
+      applyTheme(next);
       return next;
     });
   };
@@ -86,7 +92,7 @@ export function AppShell({
     <nav className="flex h-full flex-col">
       <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
         <Link href="/dashboard" className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand text-sm font-bold text-white shadow-sm">B</span>
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand text-sm font-bold text-on-brand shadow-sm">B</span>
           <span className="text-sm font-semibold tracking-tight text-fg">
             Balans <span className="text-brand">AI</span>
           </span>
@@ -115,7 +121,7 @@ export function AppShell({
                       <span className={cn(active ? 'text-brand' : 'text-fg-subtle group-hover:text-fg-muted')}>{item.icon}</span>
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
                       {count > 0 && (
-                        <span className={cn('rounded-full px-1.5 py-0.5 text-[10px] leading-none font-semibold', active ? 'bg-brand text-white' : 'bg-warning-soft text-warning')}>
+                        <span className={cn('rounded-full px-1.5 py-0.5 text-[10px] leading-none font-semibold', active ? 'bg-brand text-on-brand' : 'bg-warning-soft text-warning')}>
                           {count}
                         </span>
                       )}
@@ -201,7 +207,7 @@ function NotificationBell({ count }: { count: number }) {
     <Link href="/notifications" className="relative rounded-lg p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Bildirishnomalar" title="Bildirishnomalar">
       <Bell className="h-4 w-4" />
       {count > 0 && (
-        <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">
+        <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-on-danger">
           {count > 9 ? '9+' : count}
         </span>
       )}

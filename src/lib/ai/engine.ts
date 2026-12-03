@@ -43,7 +43,7 @@ export interface AiResponse {
   metrics: Record<string, number | string | null>;
   missingData: string[];
   period: { from: string; to: string; label: string };
-  mode: 'demo' | 'provider';
+  mode: 'demo' | 'provider' | 'gemini';
   providerNote?: string;
 }
 

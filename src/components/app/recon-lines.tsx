@@ -50,7 +50,7 @@ export function ReconLines({ reconciliationId, lines, editable }: { reconciliati
                 <button
                   disabled={!editable || busy === l.id}
                   onClick={() => void toggle(l)}
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-md border transition ${l.is_cleared ? 'border-success bg-success text-white' : 'border-border bg-surface text-transparent'} ${editable ? 'hover:border-brand' : 'opacity-60'}`}
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-md border transition ${l.is_cleared ? 'border-success bg-success text-on-success' : 'border-border bg-surface text-transparent'} ${editable ? 'hover:border-brand' : 'opacity-60'}`}
                   aria-label="Moslashtirish"
                 >
                   <Check className="h-3.5 w-3.5" />

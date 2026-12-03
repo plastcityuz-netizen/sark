@@ -1,13 +1,14 @@
 /**
  * Edge middleware: session gate for the whole application.
  *
- * • Public: `/` (entry point), `/login`, `/register` (and `/signup` → `/register`),
- *   `/api/auth/*`.
+ * • Public: `/` (entry point), the auth pages and `/api/auth/*`, `/api/webhooks/*`.
  * • Every other page and API route needs a valid session cookie. When there is
  *   none and the visitor has not explicitly logged out, a demo session
  *   (director of the demo company) is issued so the product can be explored
  *   without registration. After an explicit logout, pages redirect to `/login`
  *   and API calls get 401.
+ * • Set `DEMO_MODE=0` to turn the automatic demo session off (every visitor
+ *   must then log in or register).
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { SignJWT, jwtVerify } from 'jose';
@@ -16,7 +17,20 @@ const SESSION_COOKIE = 'balans_session';
 const LOGGED_OUT_COOKIE = 'balans_logged_out';
 const DEMO_USER = 'usr_director';
 const DEMO_COMPANY = 'cmp_elektro';
-const AUTH_PAGES = ['/login', '/register', '/signup'];
+/** Pages that only make sense while signed out. */
+const AUTH_PAGES = ['/login', '/register', '/signup', '/forgot-password', '/reset-password'];
+/** Pages that must stay reachable with or without a session. */
+const OPEN_PAGES = ['/verify-email'];
+/** API routes that must work without a session. */
+const PUBLIC_API = [
+  '/api/auth/login',
+  '/api/auth/logout',
+  '/api/auth/register',
+  '/api/auth/verify-email',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+  '/api/webhooks/',
+];
 
 const secret = () => new TextEncoder().encode(process.env.AUTH_SECRET || 'balans-ai-development-secret-key-2026');
 
@@ -28,6 +42,15 @@ async function isValid(token: string | undefined): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function deny(req: NextRequest, pathname: string, search: string, isApi: boolean): NextResponse {
+  if (isApi) {
+    return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Avtorizatsiya talab qilinadi' } }, { status: 401 });
+  }
+  const login = new URL('/login', req.url);
+  login.searchParams.set('next', `${pathname}${search}`);
+  return NextResponse.redirect(login);
 }
 
 export async function middleware(req: NextRequest) {
@@ -44,24 +67,18 @@ export async function middleware(req: NextRequest) {
     if (valid) return NextResponse.redirect(new URL('/dashboard', req.url));
     return NextResponse.next();
   }
+  if (OPEN_PAGES.includes(pathname)) return NextResponse.next();
 
   // entry point decides itself (dashboard when signed in, login otherwise)
   if (pathname === '/') return NextResponse.next();
 
-  // login / logout / register / company switch must work without a session
-  if (pathname.startsWith('/api/auth/')) return NextResponse.next();
+  // login / logout / register / password recovery / payment webhooks must work without a session
+  if (PUBLIC_API.some((p) => pathname.startsWith(p))) return NextResponse.next();
 
   if (valid) return NextResponse.next();
 
   const loggedOut = req.cookies.get(LOGGED_OUT_COOKIE)?.value === '1';
-  if (loggedOut) {
-    if (isApi) {
-      return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Avtorizatsiya talab qilinadi' } }, { status: 401 });
-    }
-    const login = new URL('/login', req.url);
-    login.searchParams.set('next', `${pathname}${search}`);
-    return NextResponse.redirect(login);
-  }
+  if (loggedOut || process.env.DEMO_MODE === '0') return deny(req, pathname, search, isApi);
 
   // issue a demo session and make it visible to this very request (pages and API)
   const demo = await new SignJWT({ sid: 'demo', uid: DEMO_USER, cid: DEMO_COMPANY, role: 'director', demo: true })

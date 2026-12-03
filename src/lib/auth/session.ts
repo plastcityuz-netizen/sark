@@ -77,7 +77,7 @@ export async function getSessionInfo(): Promise<SessionInfo | null> {
       ? db
           .prepare(
             `SELECT 'demo' AS sid, '2999-12-31T23:59:59.000Z' AS expires_at, u.id AS uid, u.email, u.full_name, u.phone, u.is_demo, u.is_active,
-                    m.role, m.company_id
+                    u.email_verified_at, m.role, m.company_id, m.branch_id, m.department_id, m.job_title
              FROM users u JOIN memberships m ON m.user_id = u.id
              WHERE u.id = ? AND m.company_id = ? AND m.is_active = 1 AND u.is_demo = 1`,
           )
@@ -85,7 +85,7 @@ export async function getSessionInfo(): Promise<SessionInfo | null> {
       : db
           .prepare(
             `SELECT s.id AS sid, s.expires_at, u.id AS uid, u.email, u.full_name, u.phone, u.is_demo, u.is_active,
-                    m.role, m.company_id
+                    u.email_verified_at, m.role, m.company_id, m.branch_id, m.department_id, m.job_title
              FROM sessions s
              JOIN users u ON u.id = s.user_id
              JOIN memberships m ON m.user_id = u.id AND m.company_id = s.company_id
@@ -93,7 +93,10 @@ export async function getSessionInfo(): Promise<SessionInfo | null> {
           )
           .get(token.sid)
   ) as
-    | { sid: string; expires_at: string; uid: string; email: string; full_name: string; phone: string | null; is_demo: number; is_active: number; role: string; company_id: string }
+    | {
+        sid: string; expires_at: string; uid: string; email: string; full_name: string; phone: string | null; is_demo: number; is_active: number;
+        email_verified_at: string | null; role: string; company_id: string; branch_id: string | null; department_id: string | null; job_title: string | null;
+      }
     | undefined;
   if (!row || !row.is_active || row.expires_at < nowISO()) return null;
 
@@ -129,6 +132,10 @@ export async function getSessionInfo(): Promise<SessionInfo | null> {
     role,
     permissions,
     employeeId: employee?.id ?? null,
+    branchId: row.branch_id,
+    departmentId: row.department_id,
+    jobTitle: row.job_title,
+    emailVerified: row.email_verified_at !== null || row.is_demo === 1,
   };
 }
 
