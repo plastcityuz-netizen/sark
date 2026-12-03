@@ -1,0 +1,23 @@
+# dependencies
+/node_modules
+
+# next
+/.next/
+/out/
+
+# database & runtime data
+/data/
+*.db
+*.db-shm
+*.db-wal
+
+# env
+.env
+.env.local
+.env.*.local
+
+# misc
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+/coverage
