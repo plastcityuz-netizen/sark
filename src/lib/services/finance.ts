@@ -493,7 +493,7 @@ export function paymentCalendar(db: DB, companyId: string, from: string, to: str
       amount: round2(inv.outstanding),
       status: status(inv.due_date),
       days: diffDays(today, inv.due_date),
-      link: inv.type === 'sales' ? `/app/sales?tab=invoices` : `/app/purchases?tab=invoices`,
+      link: `/app/invoices?type=${inv.type}`,
     });
   }
 
