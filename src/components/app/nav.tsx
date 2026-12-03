@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import {
   Archive, BarChart3, Bell, Bot, Boxes, Building2, Calculator, CalendarCheck2, CheckSquare, FileText,
-  FolderKanban, LayoutDashboard, Landmark, LineChart, Package, Settings, ShoppingBag, ShoppingCart, Users, Wallet,
+  CreditCard, FolderKanban, LayoutDashboard, Landmark, LineChart, Package, Settings, ShoppingBag, ShoppingCart, Users, Wallet,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -77,6 +77,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/notifications', label: 'Bildirishnomalar', icon: <Bell className={ICON} />, permission: 'notifications.view', badgeKey: 'notifications' },
       { href: '/settings', label: 'Sozlamalar', icon: <Settings className={ICON} />, permission: 'settings.view' },
+      { href: '/subscription', label: 'Obuna', icon: <CreditCard className={ICON} />, permission: 'subscription.view' },
     ],
   },
 ];
@@ -113,6 +114,7 @@ export const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/documents/, 'Hujjatlar'],
   [/^\/notifications/, 'Bildirishnomalar'],
   [/^\/settings/, 'Sozlamalar'],
+  [/^\/subscription/, 'Obuna'],
 ];
 
 export function pageTitle(pathname: string): string {

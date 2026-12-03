@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="no-print pointer-events-none fixed right-4 bottom-4 z-[100] flex w-full max-w-sm flex-col gap-2">
+      <div className="no-print pointer-events-none fixed right-4 bottom-4 z-[100] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
         {items.map((t) => (
           <div
             key={t.id}
@@ -67,11 +67,11 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-hover shadow-sm',
+  primary: 'bg-brand text-on-brand hover:bg-brand-hover shadow-sm',
   secondary: 'bg-surface text-fg border border-border hover:bg-surface-2',
   ghost: 'bg-transparent text-fg-muted hover:bg-surface-2 hover:text-fg',
-  danger: 'bg-danger text-white hover:opacity-90 shadow-sm',
-  success: 'bg-success text-white hover:opacity-90 shadow-sm',
+  danger: 'bg-danger text-on-danger hover:opacity-90 shadow-sm',
+  success: 'bg-success text-on-success hover:opacity-90 shadow-sm',
 };
 const SIZE: Record<ButtonSize, string> = {
   sm: 'h-8 px-2.5 text-xs gap-1.5',

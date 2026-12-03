@@ -54,7 +54,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             type={type}
             counterparties={type === 'sales' ? customerOptions(db, companyId) : supplierOptions(db, companyId)}
             products={productOptions(db, companyId, type === 'sales' ? 'sale_price' : 'cost_price')}
-            trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi buyurtma</span>}
+            trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi buyurtma</span>}
           />
         ) : undefined}
       />

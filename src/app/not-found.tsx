@@ -9,7 +9,7 @@ export default function NotFound() {
         <h1 className="text-lg font-semibold text-fg">Sahifa topilmadi</h1>
         <p className="mt-1 text-sm text-fg-muted">Manzil noto‘g‘ri yoki sahifa ko‘chirilgan. Boshqaruv panelidan davom eting.</p>
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Link href="/dashboard" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[13px] font-medium text-white hover:bg-brand-hover">
+          <Link href="/dashboard" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand hover:bg-brand-hover">
             <LayoutDashboard className="h-4 w-4" /> Boshqaruv paneli
           </Link>
           <Link href="/login" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border px-4 text-[13px] font-medium text-fg hover:bg-surface-2">

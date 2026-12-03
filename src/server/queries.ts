@@ -468,13 +468,20 @@ export function listAuditLogs(db: DB, companyId: string, limit = 100) {
 export function listUsers(db: DB, companyId: string) {
   return db
     .prepare(
-      `SELECT u.id, u.email, u.full_name, u.phone, u.is_active, u.is_demo, u.last_login_at, m.role, m.id AS membership_id, m.is_active AS membership_active
-       FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.company_id = ? ORDER BY u.full_name`,
+      `SELECT u.id, u.email, u.full_name, u.phone, u.is_active, u.is_demo, u.last_login_at, u.email_verified_at,
+              m.role, m.id AS membership_id, m.is_active AS membership_active, m.branch_id, m.department_id, m.job_title,
+              br.name AS branch_name, dp.name AS department_name
+       FROM memberships m
+       JOIN users u ON u.id = m.user_id
+       LEFT JOIN branches br ON br.id = m.branch_id
+       LEFT JOIN departments dp ON dp.id = m.department_id
+       WHERE m.company_id = ? ORDER BY u.full_name`,
     )
     .all(companyId) as Array<{
-      id: string; email: string; full_name: string; phone: string | null; is_active: number; is_demo: number; last_login_at: string | null;
-      role: string; membership_id: string; membership_active: number;
-    }>;
+    id: string; email: string; full_name: string; phone: string | null; is_active: number; is_demo: number; last_login_at: string | null;
+    email_verified_at: string | null; role: string; membership_id: string; membership_active: number;
+    branch_id: string | null; department_id: string | null; job_title: string | null; branch_name: string | null; department_name: string | null;
+  }>;
 }
 
 export function listShifts(db: DB, companyId: string) {

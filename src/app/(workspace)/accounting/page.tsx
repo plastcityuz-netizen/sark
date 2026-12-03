@@ -47,7 +47,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: P
       <PageHeader
         title="Buxgalteriya"
         subtitle="Hisoblar rejasi, provodkalar jurnali va hisobot davrlari"
-        actions={canManage ? <JournalEntryForm accounts={accountOptions} trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Provodka kiritish</span>} /> : undefined}
+        actions={canManage ? <JournalEntryForm accounts={accountOptions} trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Provodka kiritish</span>} /> : undefined}
       />
       <Suspense fallback={null}>
         <Tabs items={[{ id: 'chart', label: 'Hisoblar rejasi', badge: accounts.length }, { id: 'journal', label: 'Provodkalar', badge: journal.length }, { id: 'periods', label: 'Davrlar', badge: periods.length }]} active={tab} />

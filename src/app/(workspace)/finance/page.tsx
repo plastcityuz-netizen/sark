@@ -55,7 +55,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <>
             {tab === 'budget' && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Byudjet qo‘shish</span>}
+                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Byudjet qo‘shish</span>}
                 title="Yangi byudjet qatori"
                 fields={[
                   { name: 'name', label: 'Nomi', required: true, placeholder: 'Ma’muriy xarajatlar' },
@@ -72,7 +72,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             )}
             {tab === 'reconciliations' && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Sverka boshlash</span>}
+                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Sverka boshlash</span>}
                 title="Bank sverkasi"
                 fields={[
                   { name: 'cashAccountId', label: 'Hisob', type: 'select', required: true, options: cashAccountOptions(db, companyId) },

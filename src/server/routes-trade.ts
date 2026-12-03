@@ -1,6 +1,7 @@
 /**
  * Trade routes: master data (catalog), invoices, orders and finance.
  */
+import { NextResponse } from 'next/server';
 import { badRequest, forbidden, notFound } from '@/lib/core/errors';
 import { todayISO, addDays, nowISO } from '@/lib/core/dates';
 import { newId } from '@/lib/core/ids';
@@ -12,6 +13,8 @@ import {
 } from '@/lib/services/catalog';
 import { createInvoice, createReturn, getInvoice, postInvoice, voidInvoice } from '@/lib/services/invoices';
 import { createOrder, getOrder, updateOrderStatus } from '@/lib/services/orders';
+import { addEvidence, deleteEvidence, getEvidenceFile, getDelivery, updateDelivery, DELIVERY_STATUSES, EVIDENCE_KINDS } from '@/lib/services/delivery';
+import { canCreateOrder } from '@/lib/services/subscription';
 import {
   budgetVsActual, cashAccountsWithBalance, cashForecast, completeReconciliation, createCashAccount, createPayment,
   createReconciliation, getPayment, getReconciliation, paymentCalendar, setReconciliationLine, voidPayment,
@@ -24,6 +27,9 @@ function need(info: SessionInfo, permission: string): void {
   if (!info.permissions.includes(permission)) throw forbidden(`Ruxsat etilmagan: ${permission}`, 'FORBIDDEN');
 }
 const has = (info: SessionInfo, permission: string) => info.permissions.includes(permission);
+/** Orders are visible to the trade roles and to anyone working on deliveries. */
+const canSeeOrder = (info: SessionInfo, type: string) =>
+  has(info, type === 'purchase' ? 'purchases.view' : 'sales.view') || has(info, 'delivery.view');
 
 const lines = (raw: unknown) =>
   (Array.isArray(raw) ? raw : []).map((l: Record<string, unknown>) => ({
@@ -266,6 +272,8 @@ export const tradeRoutes: RouteTable = {
     handler: ({ db, info, ctx, body }) => {
       const type = b.str(body.type, 'sales') === 'purchase' ? 'purchase' : 'sales';
       need(info, type === 'purchase' ? 'purchases.manage' : 'sales.manage');
+      const limit = canCreateOrder(db, ctx.companyId);
+      if (!limit.allowed) throw forbidden(limit.message ?? 'Buyurtmalar limiti tugagan', 'ORDER_LIMIT');
       return createOrder(db, ctx, {
         type, counterpartyId: b.str(body.counterpartyId), date: b.str(body.date, todayISO()),
         deliveryDate: b.str(body.deliveryDate) || undefined, notes: b.str(body.notes) || undefined,
@@ -279,6 +287,78 @@ export const tradeRoutes: RouteTable = {
       const order = getOrder(db, ctx.companyId, params.id);
       need(info, order.type === 'purchase' ? 'purchases.manage' : 'sales.manage');
       return updateOrderStatus(db, ctx, params.id, b.str(body.status));
+    },
+  },
+
+  /* ───────────── Delivery & photo evidence ───────────── */
+  'GET /orders/:id/delivery': {
+    handler: ({ db, info, ctx, params }) => {
+      const order = getOrder(db, ctx.companyId, params.id);
+      if (!canSeeOrder(info, order.type)) throw forbidden('Ruxsat etilmagan', 'FORBIDDEN');
+      return getDelivery(db, ctx.companyId, params.id);
+    },
+  },
+  'PATCH /orders/:id/delivery': {
+    handler: ({ db, info, ctx, params, body }) => {
+      const order = getOrder(db, ctx.companyId, params.id);
+      const manage = order.type === 'purchase' ? 'purchases.manage' : 'sales.manage';
+      if (!has(info, 'delivery.manage') && !has(info, manage)) throw forbidden('Ruxsat etilmagan: delivery.manage', 'FORBIDDEN');
+      const status = b.str(body.deliveryStatus);
+      const text = (v: unknown) => (v === undefined ? undefined : v === null ? null : b.str(v) || null);
+      return updateDelivery(db, ctx, params.id, {
+        customerName: text(body.customerName),
+        customerPhone: text(body.customerPhone),
+        deliveryAddress: text(body.deliveryAddress),
+        deliveryDate: text(body.deliveryDate),
+        driverEmployeeId: text(body.driverEmployeeId),
+        vehiclePlate: text(body.vehiclePlate),
+        receiverName: text(body.receiverName),
+        deliveryNote: text(body.deliveryNote),
+        deliveryStatus: status ? (DELIVERY_STATUSES.includes(status as (typeof DELIVERY_STATUSES)[number]) ? (status as (typeof DELIVERY_STATUSES)[number]) : undefined) : undefined,
+        lat: body.lat === undefined ? undefined : b.num(body.lat),
+        lng: body.lng === undefined ? undefined : b.num(body.lng),
+      });
+    },
+  },
+  'POST /orders/:id/evidence': {
+    handler: ({ db, info, ctx, params, body }) => {
+      const order = getOrder(db, ctx.companyId, params.id);
+      const manage = order.type === 'purchase' ? 'purchases.manage' : 'sales.manage';
+      if (!has(info, 'evidence.manage') && !has(info, manage)) throw forbidden('Ruxsat etilmagan: evidence.manage', 'FORBIDDEN');
+      const kind = b.str(body.kind, 'photo');
+      return addEvidence(db, ctx, params.id, {
+        filename: b.str(body.filename, 'evidence.jpg'),
+        mimeType: b.str(body.mimeType, 'image/jpeg'),
+        dataBase64: typeof body.dataBase64 === 'string' ? body.dataBase64 : '',
+        kind: EVIDENCE_KINDS.includes(kind as (typeof EVIDENCE_KINDS)[number]) ? (kind as (typeof EVIDENCE_KINDS)[number]) : 'photo',
+        title: b.str(body.title) || null,
+        note: b.str(body.note) || null,
+        lat: body.lat === undefined ? null : b.num(body.lat),
+        lng: body.lng === undefined ? null : b.num(body.lng),
+        takenAt: b.str(body.takenAt) || null,
+      });
+    },
+  },
+  'GET /evidence/:id': {
+    handler: ({ db, info, ctx, params }) => {
+      const file = getEvidenceFile(db, ctx.companyId, params.id);
+      if (!canSeeOrder(info, file.order_type)) throw forbidden('Ruxsat etilmagan', 'FORBIDDEN');
+      return new NextResponse(new Uint8Array(file.data), {
+        headers: {
+          'Content-Type': file.mime_type,
+          'Content-Length': String(file.size),
+          'Content-Disposition': `inline; filename="${encodeURIComponent(file.filename)}"`,
+          'Cache-Control': 'private, max-age=31536000, immutable',
+        },
+      });
+    },
+  },
+  'DELETE /evidence/:id': {
+    handler: ({ db, info, ctx, params }) => {
+      const file = getEvidenceFile(db, ctx.companyId, params.id);
+      const manage = file.order_type === 'purchase' ? 'purchases.manage' : 'sales.manage';
+      if (!has(info, 'evidence.manage') && !has(info, manage)) throw forbidden('Ruxsat etilmagan: evidence.manage', 'FORBIDDEN');
+      return deleteEvidence(db, ctx, params.id);
     },
   },
 

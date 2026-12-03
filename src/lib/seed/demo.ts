@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib';
 /**
  * Deterministic demo dataset for BALANS AI.
  *
@@ -61,6 +62,7 @@ import { createDocument } from '@/lib/services/documents';
 import { calculateTaxPeriods, markTaxFiled, payTax } from '@/lib/services/taxes';
 import { decideApproval } from '@/lib/services/approvals';
 import { scanNotifications } from '@/lib/services/notifications';
+import { addEvidence, updateDelivery } from '@/lib/services/delivery';
 
 export const DEMO_COMPANY_ID = 'cmp_elektro';
 export const DEMO_COMPANY_2_ID = 'cmp_turon';
@@ -73,15 +75,25 @@ interface DemoUser {
   phone: string;
   role: Role;
   companies: string[];
+  /** Job title shown in the user list. */
+  title: string;
+  /** Department name (matched by name when the membership is created). */
+  dept: string;
 }
 
+/** One demo account per role, so every one of the eleven roles can be tried. */
 export const DEMO_USERS: DemoUser[] = [
-  { id: 'usr_director', email: 'direktor@balans.uz', name: 'Azizbek Karimov', phone: '+998 90 910 10 01', role: 'director', companies: [DEMO_COMPANY_ID, DEMO_COMPANY_2_ID] },
-  { id: 'usr_accountant', email: 'buxgalter@balans.uz', name: 'Dilnoza Rahimova', phone: '+998 90 910 10 02', role: 'accountant', companies: [DEMO_COMPANY_ID, DEMO_COMPANY_2_ID] },
-  { id: 'usr_sales', email: 'sotuv@balans.uz', name: 'Jasur Toshmatov', phone: '+998 90 910 10 03', role: 'sales_manager', companies: [DEMO_COMPANY_ID] },
-  { id: 'usr_warehouse', email: 'ombor@balans.uz', name: 'Sardor Bekmurodov', phone: '+998 90 910 10 04', role: 'warehouse_manager', companies: [DEMO_COMPANY_ID] },
-  { id: 'usr_hr', email: 'hr@balans.uz', name: 'Malika Normatova', phone: '+998 90 910 10 05', role: 'hr_manager', companies: [DEMO_COMPANY_ID] },
-  { id: 'usr_employee', email: 'xodim@balans.uz', name: 'Otabek Usmonov', phone: '+998 90 910 10 06', role: 'employee', companies: [DEMO_COMPANY_ID] },
+  { id: 'usr_director', email: 'direktor@balans.uz', name: 'Azizbek Karimov', phone: '+998 90 910 10 01', role: 'director', companies: [DEMO_COMPANY_ID, DEMO_COMPANY_2_ID], title: 'Direktor', dept: 'Ma’muriyat' },
+  { id: 'usr_accountant', email: 'buxgalter@balans.uz', name: 'Dilnoza Rahimova', phone: '+998 90 910 10 02', role: 'chief_accountant', companies: [DEMO_COMPANY_ID, DEMO_COMPANY_2_ID], title: 'Bosh buxgalter', dept: 'Ma’muriyat' },
+  { id: 'usr_sales', email: 'sotuv@balans.uz', name: 'Jasur Toshmatov', phone: '+998 90 910 10 03', role: 'sales_manager', companies: [DEMO_COMPANY_ID], title: 'Sotuv menejeri', dept: 'Sotuv bo‘limi' },
+  { id: 'usr_warehouse', email: 'ombor@balans.uz', name: 'Sardor Bekmurodov', phone: '+998 90 910 10 04', role: 'warehouse_manager', companies: [DEMO_COMPANY_ID], title: 'Ombor mudiri', dept: 'Ombor xo‘jaligi' },
+  { id: 'usr_hr', email: 'hr@balans.uz', name: 'Malika Normatova', phone: '+998 90 910 10 05', role: 'hr_manager', companies: [DEMO_COMPANY_ID], title: 'HR menejeri', dept: 'Ma’muriyat' },
+  { id: 'usr_employee', email: 'xodim@balans.uz', name: 'Otabek Usmonov', phone: '+998 90 910 10 06', role: 'employee', companies: [DEMO_COMPANY_ID], title: 'Elektr montajchi', dept: 'Ishlab chiqarish sexi' },
+  { id: 'usr_accountant2', email: 'hisobchi@balans.uz', name: 'Mohira Tursunova', phone: '+998 90 910 10 07', role: 'accountant', companies: [DEMO_COMPANY_ID], title: 'Buxgalter', dept: 'Ma’muriyat' },
+  { id: 'usr_cashier', email: 'kassir@balans.uz', name: 'Behruz Alimov', phone: '+998 90 910 10 08', role: 'cashier', companies: [DEMO_COMPANY_ID], title: 'Kassir', dept: 'Ma’muriyat' },
+  { id: 'usr_driver', email: 'haydovchi@balans.uz', name: 'Rustam Jo‘rayev', phone: '+998 90 910 10 09', role: 'driver', companies: [DEMO_COMPANY_ID], title: 'Haydovchi', dept: 'Montaj va servis' },
+  { id: 'usr_auditor', email: 'auditor@balans.uz', name: 'Nilufar Karimova', phone: '+998 90 910 10 10', role: 'auditor', companies: [DEMO_COMPANY_ID, DEMO_COMPANY_2_ID], title: 'Ichki auditor', dept: 'Ma’muriyat' },
+  { id: 'usr_admin', email: 'admin@balans.uz', name: 'Sherzod Xolmatov', phone: '+998 90 910 10 11', role: 'super_admin', companies: [DEMO_COMPANY_ID, DEMO_COMPANY_2_ID], title: 'Tizim administratori', dept: 'Ma’muriyat' },
 ];
 
 /* ───────────────────────── Helpers ───────────────────────── */
@@ -103,21 +115,140 @@ const dayOf = (month: string, d: number): string =>
 function seedUsers(db: DB): void {
   const now = nowISO();
   const insUser = db.prepare(
-    `INSERT INTO users (id, email, password_hash, full_name, phone, is_active, is_demo, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?)`,
+    `INSERT INTO users (id, email, password_hash, full_name, phone, is_active, is_demo, email_verified_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?, ?)`,
   );
-  for (const u of DEMO_USERS) insUser.run(u.id, u.email, hashPassword(DEMO_PASSWORD), u.name, u.phone, now, now);
+  for (const u of DEMO_USERS) insUser.run(u.id, u.email, hashPassword(DEMO_PASSWORD), u.name, u.phone, now, now, now);
 }
 
 /** Grants every demo user access to the companies listed for them. */
 function seedMemberships(db: DB): void {
   const now = nowISO();
   const insMem = db.prepare(
-    'INSERT INTO memberships (id, user_id, company_id, role, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)',
+    'INSERT INTO memberships (id, user_id, company_id, role, branch_id, department_id, job_title, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)',
   );
   for (const u of DEMO_USERS) {
-    for (const companyId of u.companies) insMem.run(newId('mem'), u.id, companyId, u.role, now);
+    for (const companyId of u.companies) {
+      const branch = db.prepare('SELECT id FROM branches WHERE company_id=? ORDER BY code LIMIT 1').get(companyId) as { id: string } | undefined;
+      const department = db.prepare('SELECT id FROM departments WHERE company_id=? AND name=? LIMIT 1').get(companyId, u.dept) as { id: string } | undefined;
+      insMem.run(newId('mem'), u.id, companyId, u.role, branch?.id ?? null, department?.id ?? null, u.title, now);
+    }
   }
+}
+
+/* ───────────── Tiny PNG writer for the demo evidence photos ───────────── */
+
+function crc32(buf: Buffer): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+
+/** Renders a small "delivery photo" placeholder: coloured boxes on a soft background. */
+function makePhoto(width: number, height: number, accent: [number, number, number], boxes: number): Buffer {
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 3 + 1);
+    raw[row] = 0; // filter: none
+    for (let x = 0; x < width; x++) {
+      let r = 226 - Math.floor((y / height) * 40);
+      let g = 231 - Math.floor((y / height) * 40);
+      let b = 238 - Math.floor((y / height) * 36);
+      // floor
+      if (y > height * 0.72) {
+        r = 150;
+        g = 158;
+        b = 170;
+      }
+      // stacked boxes
+      for (let i = 0; i < boxes; i++) {
+        const bw = width * 0.22;
+        const bh = height * 0.2;
+        const bx = width * (0.1 + i * 0.27);
+        const by = height * 0.72 - bh * (1 + (i % 2)) + bh * 0.2;
+        if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) {
+          const edge = x < bx + 3 || y < by + 3 || x > bx + bw - 3 || y > by + bh - 3;
+          r = edge ? accent[0] - 40 : accent[0];
+          g = edge ? accent[1] - 40 : accent[1];
+          b = edge ? accent[2] - 40 : accent[2];
+        }
+      }
+      // timestamp bar
+      if (y > height * 0.86 && y < height * 0.94 && x > width * 0.05 && x < width * 0.55) {
+        r = 20;
+        g = 26;
+        b = 38;
+      }
+      const o = row + 1 + x * 3;
+      raw[o] = Math.max(0, Math.min(255, r));
+      raw[o + 1] = Math.max(0, Math.min(255, g));
+      raw[o + 2] = Math.max(0, Math.min(255, b));
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // colour type: RGB
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw, { level: 6 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** Delivery data, status history and photo evidence for the most recent sales orders. */
+function seedDeliveries(db: DB, companyId: string, actor: Ctx): void {
+  const orders = db
+    .prepare("SELECT id, date, counterparty_id FROM orders WHERE company_id=? AND type='sales' ORDER BY date DESC, created_at DESC LIMIT 5")
+    .all(companyId) as Array<{ id: string; date: string; counterparty_id: string }>;
+  const driver = db.prepare("SELECT id FROM employees WHERE company_id=? AND status='active' ORDER BY full_name LIMIT 1").get(companyId) as { id: string } | undefined;
+  const names = db.prepare('SELECT id, name, phone FROM customers WHERE company_id=?').all(companyId) as Array<{ id: string; name: string; phone: string | null }>;
+  const plates = ['01 A 123 BC', '01 B 456 KA', '10 V 789 O‘R'];
+  const accents: Array<[number, number, number]> = [
+    [255, 121, 0],
+    [54, 200, 217],
+    [37, 199, 138],
+    [129, 117, 245],
+    [245, 184, 61],
+  ];
+  orders.forEach((o, i) => {
+    const customer = names.find((n) => n.id === o.counterparty_id);
+    const status = i < 2 ? 'delivered' : i === 2 ? 'in_transit' : 'assigned';
+    updateDelivery(db, actor, o.id, {
+      customerName: customer?.name ?? 'Mijoz',
+      customerPhone: customer?.phone ?? null,
+      deliveryAddress: 'Toshkent sh., Chilonzor tumani, 9-daha, 14-uy',
+      driverEmployeeId: driver?.id ?? null,
+      vehiclePlate: plates[i % plates.length],
+      deliveryNote: i < 2 ? 'To‘liq yetkazib berildi, qabul qiluvchi imzoladi' : null,
+    });
+    if (status !== 'assigned') updateDelivery(db, actor, o.id, { deliveryStatus: 'in_transit' });
+    if (status === 'delivered') updateDelivery(db, actor, o.id, { deliveryStatus: 'delivered', receiverName: customer?.name ?? 'Qabul qiluvchi' });
+    if (status === 'delivered') {
+      const photo = makePhoto(640, 480, accents[i % accents.length], 2 + i);
+      addEvidence(db, actor, o.id, {
+        filename: `yetkazish-${o.date}.jpg`,
+        mimeType: 'image/jpeg',
+        dataBase64: photo.toString('base64'),
+        kind: 'photo',
+        note: 'Yetkazilgan mahsulotlar fotosi',
+      });
+    }
+  });
 }
 
 interface ProdDef {
@@ -1047,6 +1178,8 @@ function seedManufacturer(db: DB): void {
       insBudget.run(newId('bdg'), cid, `${category} — ${m}`, category, accId(code), null, `${m}-01`, lastDayOfMonth(m), planned, 'DEMO byudjet', director.id, nowISO());
     }
   });
+
+  seedDeliveries(db, cid, admin);
 
   scanNotifications(db, cid, { force: true });
   logAudit(db, { companyId: cid, userId: director.id, action: 'demo.seeded', entityType: 'company', entityId: cid, details: { months: months.length, invoices: 171 } });

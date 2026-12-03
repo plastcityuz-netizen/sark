@@ -2,54 +2,82 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ───────────── Design tokens ───────────── */
+/* ───────────── Design tokens ─────────────
+   The dark theme is the default: it is the product's palette.
+   Adding the `light` class to <html> switches to the day variant. */
 :root {
-  --bg: #f5f7fb;
-  --surface: #ffffff;
-  --surface-2: #f1f5f9;
-  --surface-3: #e8eef6;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --fg: #0f172a;
-  --fg-muted: #5b6b82;
-  --fg-subtle: #8a98ad;
-  --brand: #4f46e5;
-  --brand-hover: #4338ca;
-  --brand-soft: #eef2ff;
-  --success: #059669;
-  --success-soft: #ecfdf5;
-  --warning: #d97706;
-  --warning-soft: #fffbeb;
-  --danger: #dc2626;
-  --danger-soft: #fef2f2;
-  --info: #0284c7;
-  --info-soft: #f0f9ff;
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  --bg: #0B0D12;
+  --surface: #111622;
+  --surface-2: #151D2D;
+  --surface-3: #1C2638;
+  --border: #283247;
+  --border-strong: #36435C;
+  --fg: #F5F7FA;
+  --fg-muted: #929DB0;
+  --fg-subtle: #6F7B90;
+
+  --brand: #FF7900;
+  --brand-hover: #FF8F26;
+  --brand-soft: #2B1A0A;
+  --on-brand: #0B0D12;
+
+  --accent: #8175F5;
+  --accent-soft: #1D1B38;
+  --on-accent: #0B0D12;
+
+  --success: #25C78A;
+  --success-soft: #0D2A22;
+  --on-success: #04130D;
+  --warning: #F5B83D;
+  --warning-soft: #2C2410;
+  --on-warning: #1A1203;
+  --danger: #F0524F;
+  --danger-soft: #2E1416;
+  --on-danger: #1A0505;
+  --info: #36C8D9;
+  --info-soft: #0D2830;
+  --on-info: #04161A;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 14px 34px -16px rgb(0 0 0 / 0.7);
   --radius: 0.875rem;
+  color-scheme: dark;
 }
 
-.dark {
-  --bg: #0a1020;
-  --surface: #111a2e;
-  --surface-2: #17223b;
-  --surface-3: #1e2b48;
-  --border: #22304d;
-  --border-strong: #31426a;
-  --fg: #e6ebf5;
-  --fg-muted: #9aa9c1;
-  --fg-subtle: #73839e;
-  --brand: #818cf8;
-  --brand-hover: #a5b4fc;
-  --brand-soft: #1e2547;
-  --success: #34d399;
-  --success-soft: #0f2b25;
-  --warning: #fbbf24;
-  --warning-soft: #2c2410;
-  --danger: #f87171;
-  --danger-soft: #2e1719;
-  --info: #38bdf8;
-  --info-soft: #0f2536;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -14px rgb(0 0 0 / 0.6);
+.light {
+  --bg: #F5F7FA;
+  --surface: #FFFFFF;
+  --surface-2: #EEF2F7;
+  --surface-3: #E3E9F1;
+  --border: #D8E0EB;
+  --border-strong: #C2CDDC;
+  --fg: #0B0D12;
+  --fg-muted: #55627A;
+  --fg-subtle: #7C889C;
+
+  --brand: #C45600;
+  --brand-hover: #A84800;
+  --brand-soft: #FFF0E0;
+  --on-brand: #FFFFFF;
+
+  --accent: #6A5AE0;
+  --accent-soft: #EEECFD;
+  --on-accent: #FFFFFF;
+
+  --success: #0E9F6E;
+  --success-soft: #E6F7F0;
+  --on-success: #FFFFFF;
+  --warning: #B7791F;
+  --warning-soft: #FEF6E7;
+  --on-warning: #FFFFFF;
+  --danger: #D92D2A;
+  --danger-soft: #FDECEC;
+  --on-danger: #FFFFFF;
+  --info: #0E8FA3;
+  --info-soft: #E6F6F9;
+  --on-info: #FFFFFF;
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  color-scheme: light;
 }
 
 @theme inline {
@@ -65,14 +93,22 @@
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-on-success: var(--on-success);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-on-warning: var(--on-warning);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-on-danger: var(--on-danger);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-on-info: var(--on-info);
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --shadow-card: var(--shadow-card);
   --radius-card: var(--radius);
@@ -84,7 +120,11 @@
     text-rendering: optimizeLegibility;
   }
   body {
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1100px 520px at 100% -12%, color-mix(in oklab, var(--brand) 9%, transparent), transparent 62%),
+      radial-gradient(900px 520px at -10% 0%, color-mix(in oklab, var(--accent) 8%, transparent), transparent 60%);
+    background-attachment: fixed;
     color: var(--fg);
     font-family: var(--font-sans);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'tnum';
@@ -93,7 +133,24 @@
     border-color: var(--border);
   }
   ::selection {
-    background: color-mix(in oklab, var(--brand) 25%, transparent);
+    background: color-mix(in oklab, var(--brand) 30%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--brand) 70%, transparent);
+    outline-offset: 2px;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
   }
 }
 
@@ -126,6 +183,21 @@
 }
 .animate-fade {
   animation: fade-in 0.18s ease-out both;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+.animate-ring {
+  animation: pulse-ring 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade,
+  .animate-ring {
+    animation: none;
+  }
 }
 
 /* print: hide navigation, show only the document */

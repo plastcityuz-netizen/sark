@@ -11,6 +11,7 @@ import { getCounterparty } from './invoices';
 import { getTaxRate } from './tax-settings';
 import { getNumberSetting } from './settings';
 import { insertApproval } from './approval-core';
+import { recordOrderEvent } from './delivery';
 import { ORDER_STATUS_LABELS } from '@/lib/labels';
 export { ORDER_STATUS_LABELS };
 
@@ -76,6 +77,8 @@ export function createOrder(db: DB, ctx: Ctx, input: OrderInput) {
       stmt.run(newId('odl'), id, l.product.id, l.description, l.qty, l.price, l.discountPct, l.taxRate, l.taxAmount, l.total);
     }
 
+    recordOrderEvent(db, { companyId: ctx.companyId, orderId: id, toStatus: needsApproval ? 'pending_approval' : requestedStatus, note: 'Buyurtma yaratildi', userId: ctx.userId });
+
     let approval: { id: string; number: string } | null = null;
     if (needsApproval) {
       approval = insertApproval(db, ctx.companyId, {
@@ -125,10 +128,12 @@ export function updateOrderStatus(db: DB, ctx: Ctx, orderId: string, status: str
           payload: { orderId: order.id },
         });
         db.prepare("UPDATE orders SET status='pending_approval' WHERE id=?").run(order.id);
+        recordOrderEvent(db, { companyId: ctx.companyId, orderId: order.id, fromStatus: order.status, toStatus: 'pending_approval', note: 'Tasdiqlash so‘rovi yuborildi', userId: ctx.userId });
         return { order: getOrder(db, ctx.companyId, order.id), approval };
       }
     }
     db.prepare('UPDATE orders SET status=? WHERE id=?').run(status, order.id);
+    recordOrderEvent(db, { companyId: ctx.companyId, orderId: order.id, fromStatus: order.status, toStatus: status, userId: ctx.userId });
     return { order: getOrder(db, ctx.companyId, order.id), approval: null };
   });
 }

@@ -59,7 +59,7 @@ export default async function HrPage({ searchParams }: { searchParams: Promise<R
           <>
             {tab === 'employees' && canHr && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi xodim</span>}
+                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi xodim</span>}
                 title="Yangi xodim"
                 fields={[
                   { name: 'fullName', label: 'F.I.Sh.', required: true, full: true },
@@ -77,11 +77,11 @@ export default async function HrPage({ searchParams }: { searchParams: Promise<R
               />
             )}
             {tab === 'payroll' && canPayroll && (
-              <FormModal trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Ish haqi hisoblash</span>} title="Ish haqi hisoboti" fields={[{ name: 'month', label: 'Oy', type: 'month', required: true, defaultValue: month, full: true }]} endpoint="/payroll-runs" size="sm" submitLabel="Hisoblash" />
+              <FormModal trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Ish haqi hisoblash</span>} title="Ish haqi hisoboti" fields={[{ name: 'month', label: 'Oy', type: 'month', required: true, defaultValue: month, full: true }]} endpoint="/payroll-runs" size="sm" submitLabel="Hisoblash" />
             )}
             {tab === 'attendance' && canHr && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Davomat belgilash</span>}
+                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Davomat belgilash</span>}
                 title="Davomat"
                 fields={[
                   { name: 'employeeId', label: 'Xodim', type: 'select', required: true, options: employees.map((e) => ({ value: e.id, label: e.full_name })) },
@@ -97,7 +97,7 @@ export default async function HrPage({ searchParams }: { searchParams: Promise<R
             )}
             {tab === 'leaves' && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Ta’til so‘rovi</span>}
+                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Ta’til so‘rovi</span>}
                 title="Ta’til so‘rovi"
                 fields={[
                   { name: 'employeeId', label: 'Xodim', type: 'select', required: true, options: employees.map((e) => ({ value: e.id, label: e.full_name })) },

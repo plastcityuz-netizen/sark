@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: 'Buxgalteriya, ombor, ishlab chiqarish, HR va soliq hisobotlarini sun’iy intellekt yordamida boshqaring.',
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#4f46e5' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#0B0D12' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

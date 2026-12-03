@@ -74,7 +74,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                 products={productOptions(db, companyId, type === 'sales' ? 'sale_price' : 'cost_price')}
                 warehouses={warehouseOptions(db, companyId)}
                 trigger={
-                  <span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover">
+                  <span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover">
                     <FilePlus2 className="h-3.5 w-3.5" /> Yangi hisob-faktura
                   </span>
                 }

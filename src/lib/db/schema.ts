@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS users (
   is_active INTEGER NOT NULL DEFAULT 1,
   is_demo INTEGER NOT NULL DEFAULT 0,
   last_login_at TEXT,
+  email_verified_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT
 );
@@ -73,6 +74,9 @@ CREATE TABLE IF NOT EXISTS memberships (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
   role TEXT NOT NULL,
+  branch_id TEXT REFERENCES branches(id) ON DELETE SET NULL,
+  department_id TEXT REFERENCES departments(id) ON DELETE SET NULL,
+  job_title TEXT,
   is_active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   UNIQUE(user_id, company_id)
@@ -339,6 +343,18 @@ CREATE TABLE IF NOT EXISTS orders (
   project_id TEXT,
   created_by TEXT,
   created_at TEXT NOT NULL,
+  customer_name TEXT,
+  customer_phone TEXT,
+  delivery_address TEXT,
+  delivery_status TEXT NOT NULL DEFAULT 'pending',
+  driver_employee_id TEXT REFERENCES employees(id) ON DELETE SET NULL,
+  vehicle_plate TEXT,
+  receiver_name TEXT,
+  delivered_at TEXT,
+  delivered_by TEXT,
+  delivery_note TEXT,
+  delivery_lat REAL,
+  delivery_lng REAL,
   UNIQUE(company_id, number)
 );
 
@@ -1026,5 +1042,161 @@ CREATE TABLE IF NOT EXISTS ai_messages (
 CREATE TABLE IF NOT EXISTS app_meta (
   key TEXT PRIMARY KEY,
   value TEXT
+);
+
+-- ───────────── Auth extensions ─────────────
+CREATE TABLE IF NOT EXISTS email_verifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_email_verifications_user ON email_verifications(user_id);
+
+CREATE TABLE IF NOT EXISTS email_outbox (
+  id TEXT PRIMARY KEY,
+  to_email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'generic',
+  status TEXT NOT NULL DEFAULT 'queued',
+  error TEXT,
+  created_at TEXT NOT NULL,
+  sent_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_email_outbox_to ON email_outbox(to_email, created_at);
+
+-- ───────────── Order delivery & photo evidence ─────────────
+CREATE TABLE IF NOT EXISTS order_evidence (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'photo',
+  title TEXT,
+  filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  data BLOB NOT NULL,
+  note TEXT,
+  lat REAL,
+  lng REAL,
+  taken_at TEXT,
+  uploaded_by TEXT,
+  uploaded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_order_evidence_order ON order_evidence(company_id, order_id);
+
+CREATE TABLE IF NOT EXISTS order_status_history (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  from_status TEXT,
+  to_status TEXT NOT NULL,
+  note TEXT,
+  changed_by TEXT,
+  changed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_order_history_order ON order_status_history(company_id, order_id, changed_at);
+
+-- ───────────── Subscriptions & billing ─────────────
+CREATE TABLE IF NOT EXISTS subscription_plans (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT,
+  monthly_price REAL NOT NULL DEFAULT 0,
+  yearly_price REAL NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'UZS',
+  max_users INTEGER NOT NULL DEFAULT 1,
+  max_ai_requests INTEGER NOT NULL DEFAULT 0,
+  max_orders INTEGER NOT NULL DEFAULT 0,
+  features TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL UNIQUE REFERENCES companies(id) ON DELETE CASCADE,
+  plan_id TEXT NOT NULL REFERENCES subscription_plans(id),
+  status TEXT NOT NULL DEFAULT 'trialing',
+  billing_period TEXT NOT NULL DEFAULT 'monthly',
+  price REAL NOT NULL DEFAULT 0,
+  discount_pct REAL NOT NULL DEFAULT 0,
+  promo_code TEXT,
+  auto_renew INTEGER NOT NULL DEFAULT 1,
+  started_at TEXT NOT NULL,
+  trial_ends_at TEXT,
+  current_period_start TEXT,
+  current_period_end TEXT,
+  canceled_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS subscription_payments (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  subscription_id TEXT REFERENCES subscriptions(id) ON DELETE SET NULL,
+  plan_id TEXT NOT NULL REFERENCES subscription_plans(id),
+  provider TEXT NOT NULL DEFAULT 'sandbox',
+  provider_txn_id TEXT,
+  amount REAL NOT NULL,
+  discount_amount REAL NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'UZS',
+  status TEXT NOT NULL DEFAULT 'pending',
+  billing_period TEXT NOT NULL DEFAULT 'monthly',
+  promo_code TEXT,
+  payload TEXT,
+  paid_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sub_payments_company ON subscription_payments(company_id, created_at);
+
+CREATE TABLE IF NOT EXISTS subscription_invoices (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  payment_id TEXT REFERENCES subscription_payments(id) ON DELETE SET NULL,
+  number TEXT NOT NULL,
+  amount REAL NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'UZS',
+  status TEXT NOT NULL DEFAULT 'issued',
+  issued_at TEXT NOT NULL,
+  due_at TEXT,
+  paid_at TEXT,
+  UNIQUE(company_id, number)
+);
+
+CREATE TABLE IF NOT EXISTS promo_codes (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  description TEXT,
+  discount_pct REAL NOT NULL,
+  max_uses INTEGER NOT NULL DEFAULT 0,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  valid_from TEXT,
+  valid_until TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ai_usage_monthly (
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  month TEXT NOT NULL,
+  requests INTEGER NOT NULL DEFAULT 0,
+  tokens_in INTEGER NOT NULL DEFAULT 0,
+  tokens_out INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (company_id, month)
+);
+
+-- ───────────── Schema versioning ─────────────
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  applied_at TEXT NOT NULL
 );
 `;

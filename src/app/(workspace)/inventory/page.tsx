@@ -85,7 +85,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   ]}
                   endpoint="/stock/movements"
                 />
-                <StockCountForm warehouses={whOptions} products={countProducts} trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><ClipboardCheck className="h-3.5 w-3.5" /> Inventarizatsiya</span>} />
+                <StockCountForm warehouses={whOptions} products={countProducts} trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><ClipboardCheck className="h-3.5 w-3.5" /> Inventarizatsiya</span>} />
               </>
             )}
           </>

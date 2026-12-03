@@ -57,7 +57,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
               materials={materials}
             />
             <FormModal
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Ish buyurtmasi</span>}
+              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Ish buyurtmasi</span>}
               title="Yangi ish buyurtmasi"
               fields={[
                 { name: 'productId', label: 'Mahsulot', type: 'select', required: true, options: finished },

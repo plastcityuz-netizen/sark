@@ -45,7 +45,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           <>
             {tab === 'projects' && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi loyiha</span>}
+                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi loyiha</span>}
                 title="Yangi loyiha"
                 fields={[
                   { name: 'name', label: 'Nomi', required: true, full: true },
@@ -62,7 +62,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             )}
             {tab === 'tasks' && projects.length > 0 && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Vazifa</span>}
+                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Vazifa</span>}
                 title="Yangi vazifa"
                 fields={[
                   { name: 'title', label: 'Vazifa', required: true, full: true },

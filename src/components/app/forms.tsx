@@ -130,7 +130,7 @@ export function JournalEntryForm({ accounts, trigger }: { accounts: Array<{ valu
         </div>
         <div className="flex justify-end gap-2 border-t border-border bg-surface-2/50 px-5 py-3">
           <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-lg px-3 text-[13px] text-fg-muted">Bekor qilish</button>
-          <button type="submit" disabled={loading || !balanced} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-white disabled:opacity-50">{loading ? 'Saqlanmoqda…' : 'Kiritish'}</button>
+          <button type="submit" disabled={loading || !balanced} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand disabled:opacity-50">{loading ? 'Saqlanmoqda…' : 'Kiritish'}</button>
         </div>
       </form>
     </div>
