@@ -2,7 +2,8 @@
  * Trade routes: master data (catalog), invoices, orders and finance.
  */
 import { badRequest, forbidden, notFound } from '@/lib/core/errors';
-import { todayISO, addDays } from '@/lib/core/dates';
+import { todayISO, addDays, nowISO } from '@/lib/core/dates';
+import { newId } from '@/lib/core/ids';
 import {
   createBranch, createCategory, createCustomer, createDepartment, createEmployee, createPosition, createProduct,
   createSupplier, createWarehouse, getCustomer, getProduct, getSupplier, listBranches, listCategories, listCustomers,
@@ -335,6 +336,23 @@ export const tradeRoutes: RouteTable = {
   'GET /finance/budget': {
     permission: 'finance.view',
     handler: ({ db, ctx, query }) => budgetVsActual(db, ctx.companyId, query.get('from') || `${todayISO().slice(0, 7)}-01`, query.get('to') || todayISO()),
+  },
+  'POST /finance/budget': {
+    permission: 'finance.manage',
+    handler: ({ db, ctx, body }) => {
+      const name = b.str(body.name);
+      const accountId = b.str(body.accountId);
+      if (!name || !accountId) throw badRequest('Byudjet nomi va hisob kerak', 'NAME_REQUIRED');
+      const id = newId('bdg');
+      db.prepare(
+        `INSERT INTO budgets (id, company_id, name, category, account_id, cost_center, period_start, period_end, planned_amount, notes, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        id, ctx.companyId, name, b.str(body.category, 'expense') || null, accountId, b.str(body.costCenter) || null,
+        b.str(body.periodStart, `${todayISO().slice(0, 7)}-01`), b.str(body.periodEnd, `${todayISO().slice(0, 7)}-28`), b.num(body.plannedAmount), b.str(body.notes) || null, ctx.userId, nowISO(),
+      );
+      return { id };
+    },
   },
   'GET /finance/calendar': {
     permission: 'finance.view',
