@@ -234,3 +234,24 @@ function FragmentRow({ row, open, lines, onToggle, onReverse, busy }: { row: Jou
     </>
   );
 }
+
+/* ───────────── Tax setting editor ───────────── */
+
+export function TaxSettingEditor({ id, rate, deadlineDay, isVerified, sourceNote }: { id: string; rate: number; deadlineDay: number; isVerified: boolean; sourceNote: string }) {
+  return (
+    <FormModal
+      trigger={<span className="cursor-pointer text-xs font-medium text-brand hover:underline">Tahrirlash</span>}
+      title="Soliq sozlamasi"
+      size="sm"
+      fields={[
+        { name: 'rate', label: 'Stavka %', type: 'number', required: true, defaultValue: rate, min: 0, max: 100, step: 0.01 },
+        { name: 'deadlineDay', label: 'Muddat kuni', type: 'number', defaultValue: deadlineDay, min: 1, max: 31 },
+        { name: 'isVerified', label: 'Tasdiqlangan', type: 'checkbox', defaultValue: isVerified },
+        { name: 'sourceNote', label: 'Manba izohi', defaultValue: sourceNote, full: true },
+      ]}
+      transform={(v) => ({ id, rate: Number(v.rate), deadlineDay: Number(v.deadlineDay), isVerified: Boolean(v.isVerified), sourceNote: v.sourceNote })}
+      endpoint="/taxes/settings"
+      method="PUT"
+    />
+  );
+}

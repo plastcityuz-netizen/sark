@@ -13,13 +13,21 @@ export interface FilterSpec {
   value: string;
 }
 
+export interface ToggleSpec {
+  name: string;
+  label: string;
+  checked: boolean;
+}
+
 export function ListToolbar({
-  search, filters = [], extra, children,
+  search, filters = [], extra, toggles = [], children,
 }: {
   search?: { value: string; placeholder?: string; name?: string };
   filters?: FilterSpec[];
   /** Filter controls that are not simple selects (e.g. date inputs). */
   extra?: React.ReactNode;
+  /** Boolean URL flags (e.g. `low=1`). */
+  toggles?: ToggleSpec[];
   /** Buttons (create, export…). */
   children?: React.ReactNode;
 }) {
@@ -42,7 +50,7 @@ export function ListToolbar({
     router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
-  const hasFilters = Boolean(search?.value) || filters.some((f) => f.value) || params.has('from') || params.has('to');
+  const hasFilters = Boolean(search?.value) || filters.some((f) => f.value) || toggles.some((t) => t.checked) || params.has('from') || params.has('to');
 
   return (
     <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -82,6 +90,12 @@ export function ListToolbar({
             </option>
           ))}
         </select>
+      ))}
+      {toggles.map((t) => (
+        <label key={t.name} className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs text-fg-muted">
+          <input type="checkbox" checked={t.checked} onChange={(e) => push({ [t.name]: e.target.checked ? '1' : null })} className="h-3.5 w-3.5 accent-[var(--brand)]" />
+          {t.label}
+        </label>
       ))}
       {extra}
       {hasFilters && (

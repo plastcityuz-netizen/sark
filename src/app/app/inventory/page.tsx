@@ -105,12 +105,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             <ListToolbar
               search={{ value: q, placeholder: 'Mahsulot yoki SKU…' }}
               filters={[{ name: 'warehouseId', label: 'Ombor', value: warehouseId, options: whOptions }]}
-              extra={
-                <label className="flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs text-fg-muted">
-                  <input type="checkbox" checked={low} onChange={(e) => { const next = new URLSearchParams(sp as Record<string, string>); if (e.target.checked) next.set('low', '1'); else next.delete('low'); window.location.search = next.toString(); }} className="h-3.5 w-3.5 accent-[var(--brand)]" />
-                  Faqat kam qoldiq
-                </label>
-              }
+              toggles={[{ name: 'low', label: 'Faqat kam qoldiq', checked: low }]}
             />
           </Suspense>
           <DataTable
