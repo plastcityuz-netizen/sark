@@ -11,6 +11,8 @@ import { cashBalance, cashFlow } from '@/lib/accounting/reports';
 import { recalcInvoiceStatus } from './invoices';
 import { getNumberSetting } from './settings';
 import { insertApproval } from './approval-core';
+import { PAYMENT_KIND_LABELS } from '@/lib/labels';
+export { PAYMENT_KIND_LABELS };
 
 export interface CashAccountRow {
   id: string;
@@ -24,17 +26,6 @@ export interface CashAccountRow {
   currency: string;
   is_active: number;
 }
-
-export const PAYMENT_KIND_LABELS: Record<string, string> = {
-  customer_payment: 'Mijoz to‘lovi',
-  supplier_payment: 'Ta’minotchiga to‘lov',
-  expense: 'Xarajat to‘lovi',
-  tax: 'Soliq to‘lovi',
-  payroll: 'Ish haqi to‘lovi',
-  advance: 'Mijoz avansi',
-  transfer: 'Ichki o‘tkazma',
-  other: 'Boshqa',
-};
 
 export interface PaymentInput {
   date: string;

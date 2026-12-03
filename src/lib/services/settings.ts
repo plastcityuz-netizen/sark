@@ -1,5 +1,6 @@
 import type { DB } from '@/lib/db';
 import { tx } from '@/lib/db';
+import type { Row } from '@/lib/db/rows';
 import { newId } from '@/lib/core/ids';
 import { nowISO } from '@/lib/core/dates';
 import { conflict, notFound } from '@/lib/core/errors';
@@ -145,7 +146,7 @@ export function nextDocNumber(db: DB, companyId: string, docType: string, date?:
 }
 
 export function getCompany(db: DB, companyId: string) {
-  const row = db.prepare('SELECT * FROM companies WHERE id=?').get(companyId);
+  const row = db.prepare('SELECT * FROM companies WHERE id=?').get(companyId) as Row<'companies'> | undefined;
   if (!row) throw notFound('Kompaniya topilmadi');
-  return row as Record<string, unknown>;
+  return row;
 }

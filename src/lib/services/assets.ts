@@ -1,20 +1,14 @@
 import type { DB } from '@/lib/db';
 import { tx } from '@/lib/db';
+import type { Row } from '@/lib/db/rows';
 import type { Ctx, JournalLineInput } from '@/lib/types';
 import { newId } from '@/lib/core/ids';
 import { isValidDate, lastDayOfMonth, nowISO, todayISO } from '@/lib/core/dates';
 import { round2, sum2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountBalance, accountByCode, assertPeriodOpen, nextNumber, postEntry } from '@/lib/accounting/engine';
-
-export const ASSET_CATEGORY_LABELS: Record<string, string> = {
-  building: 'Bino va inshootlar',
-  equipment: 'Ishlab chiqarish uskunalari',
-  vehicle: 'Transport vositalari',
-  furniture: 'Mebel va ofis jihozlari',
-  it: 'Kompyuter va IT uskunalar',
-  other: 'Boshqa',
-};
+import { ASSET_CATEGORY_LABELS } from '@/lib/labels';
+export { ASSET_CATEGORY_LABELS };
 
 const CATEGORY_EXPENSE: Record<string, string> = {
   building: '2610',
@@ -98,13 +92,21 @@ export function getAsset(db: DB, companyId: string, id: string) {
        LEFT JOIN suppliers s ON s.id = a.supplier_id
        WHERE a.company_id=? AND a.id=?`,
     )
-    .get(companyId, id) as Record<string, unknown> | undefined;
+    .get(companyId, id) as
+    | (Row<'assets'> & {
+        responsible_name: string | null;
+        expense_account_code: string | null;
+        expense_account_name: string | null;
+        warehouse_name: string | null;
+        supplier_name: string | null;
+      })
+    | undefined;
   if (!asset) throw notFound('Asosiy vosita topilmadi');
   const depreciations = db.prepare('SELECT * FROM asset_depreciations WHERE asset_id=? ORDER BY month DESC').all(id);
   const maintenance = db.prepare('SELECT * FROM asset_maintenance WHERE asset_id=? ORDER BY date DESC').all(id);
   const transfers = db.prepare('SELECT * FROM asset_transfers WHERE asset_id=? ORDER BY date DESC').all(id);
-  const bookValue = round2(Number(asset.purchase_value) - Number(asset.accumulated_depreciation));
-  const monthly = round2((Number(asset.purchase_value) - Number(asset.salvage_value)) / Number(asset.useful_life_months));
+  const bookValue = round2(asset.purchase_value - asset.accumulated_depreciation);
+  const monthly = round2((asset.purchase_value - asset.salvage_value) / asset.useful_life_months);
   return { ...asset, book_value: bookValue, monthly_depreciation: monthly, depreciations, maintenance, transfers };
 }
 

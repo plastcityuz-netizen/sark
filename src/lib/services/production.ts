@@ -9,15 +9,8 @@ import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountBalance, accountByCode, assertPeriodOpen, nextNumber, postEntry } from '@/lib/accounting/engine';
 import { inventoryAccountCode, recordMovement, round4 } from './inventory';
 import { getNumberSetting } from './settings';
-
-export const STAGE_TEMPLATE = ['Tayyorlov va kesish', 'Yig‘ish', 'Elektr montaj', 'Sinov va nazorat', 'Tayyor mahsulot'];
-
-export const PRODUCTION_STATUS_LABELS: Record<string, string> = {
-  planned: 'Rejalashtirilgan',
-  in_progress: 'Jarayonda',
-  completed: 'Yakunlangan',
-  cancelled: 'Bekor qilingan',
-};
+import { PRODUCTION_STATUS_LABELS, STAGE_TEMPLATE } from '@/lib/labels';
+export { PRODUCTION_STATUS_LABELS, STAGE_TEMPLATE };
 
 export const STANDARD_MONTHLY_HOURS = 176;
 
@@ -213,7 +206,18 @@ export function getProductionOrder(db: DB, companyId: string, id: string) {
        LEFT JOIN projects pr ON pr.id = po.project_id
        WHERE po.company_id=? AND po.id=?`,
     )
-    .get(companyId, id) as Record<string, unknown> | undefined;
+    .get(companyId, id) as
+    | (Row<'production_orders'> & {
+        product_name: string;
+        sku: string;
+        unit: string | null;
+        warehouse_name: string;
+        material_warehouse_name: string | null;
+        bom_name: string | null;
+        shift_name: string | null;
+        project_name: string | null;
+      })
+    | undefined;
   if (!order) throw notFound('Ish buyurtmasi topilmadi');
   const stages = db.prepare('SELECT * FROM production_stages WHERE order_id=? ORDER BY sequence').all(id);
   const materials = db

@@ -2,6 +2,8 @@ import type { DB } from '@/lib/db';
 import { round2, sum2 } from '@/lib/core/money';
 import { accountById, unclosedProfit } from './engine';
 import { notFound } from '@/lib/core/errors';
+import { CF_LABELS } from '@/lib/labels';
+export { CF_LABELS };
 
 /* ───────────────────────── Trial balance ───────────────────────── */
 
@@ -418,19 +420,6 @@ export function generalLedger(db: DB, companyId: string, accountId: string, from
 }
 
 /* ───────────────────────── Cash flow (direct) ───────────────────────── */
-
-export const CF_LABELS: Record<string, string> = {
-  operating_customer: 'Mijozlar tushumi',
-  operating_supplier: 'Ta’minotchilarga to‘lovlar',
-  payroll: 'Ish haqi to‘lovlari',
-  operating_tax: 'Soliq to‘lovlari',
-  operating_expense: 'Operatsion xarajatlar',
-  operating_other: 'Boshqa operatsion oqimlar',
-  investing: 'Investitsion faoliyat',
-  financing: 'Moliyaviy faoliyat',
-  internal: 'Ichki o‘tkazmalar',
-  other: 'Boshqa',
-};
 
 export interface CashFlowItem {
   category: string;

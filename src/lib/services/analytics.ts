@@ -5,6 +5,8 @@ import { unprocessable } from '@/lib/core/errors';
 import { accountBalance, accountByCode } from '@/lib/accounting/engine';
 import { balanceSheet, profitAndLoss } from '@/lib/accounting/reports';
 import { inventoryValueFromLedger, lowStockProducts } from './inventory';
+import { PERIOD_LABELS } from '@/lib/labels';
+export { PERIOD_LABELS };
 
 export interface Period {
   key: string;
@@ -14,17 +16,6 @@ export interface Period {
   prevFrom: string;
   prevTo: string;
 }
-
-export const PERIOD_LABELS: Record<string, string> = {
-  today: 'Bugun',
-  week: 'Shu hafta',
-  month: 'Shu oy',
-  last_month: 'O‘tgan oy',
-  quarter: 'Shu chorak',
-  year: 'Shu yil',
-  last30: 'So‘nggi 30 kun',
-  custom: 'Maxsus davr',
-};
 
 export function resolvePeriod(key: string, today: string, from?: string, to?: string): Period {
   const k = key && (key in PERIOD_LABELS) ? key : 'last30';

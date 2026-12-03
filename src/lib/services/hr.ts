@@ -1,5 +1,6 @@
 import type { DB } from '@/lib/db';
 import { tx } from '@/lib/db';
+import type { Row } from '@/lib/db/rows';
 import type { Ctx, JournalLineInput } from '@/lib/types';
 import { newId } from '@/lib/core/ids';
 import { addDays, eachDay, isValidDate, lastDayOfMonth, nowISO, todayISO } from '@/lib/core/dates';
@@ -9,29 +10,8 @@ import { accountByCode, assertPeriodOpen, nextNumber, postEntry } from '@/lib/ac
 import { getTaxRate } from './tax-settings';
 import { createPayment } from './finance';
 import { insertApproval } from './approval-core';
-
-export const ATTENDANCE_STATUS_LABELS: Record<string, string> = {
-  present: 'Ishda',
-  late: 'Kechikdi',
-  absent: 'Kelmadi',
-  leave: 'Ta’tilda',
-  remote: 'Masofadan',
-};
-
-export const LEAVE_TYPE_LABELS: Record<string, string> = {
-  annual: 'Yillik ta’til',
-  sick: 'Kasallik varaqasi',
-  unpaid: 'Haqsiz ta’til',
-  maternity: 'Dekret ta’tili',
-  other: 'Boshqa',
-};
-
-export const PAYROLL_ITEM_LABELS: Record<string, string> = {
-  bonus: 'Bonus',
-  allowance: 'Ustama haq',
-  advance: 'Avans',
-  deduction: 'Jarima / ushlov',
-};
+import { ATTENDANCE_STATUS_LABELS, LEAVE_TYPE_LABELS, PAYROLL_ITEM_LABELS } from '@/lib/labels';
+export { ATTENDANCE_STATUS_LABELS, LEAVE_TYPE_LABELS, PAYROLL_ITEM_LABELS };
 
 export function workingDays(month: string): number {
   const start = `${month}-01`;
@@ -176,7 +156,7 @@ export function createPayrollRun(db: DB, ctx: Ctx, month: string) {
 }
 
 export function getPayrollRun(db: DB, companyId: string, id: string) {
-  const run = db.prepare('SELECT * FROM payroll_runs WHERE company_id=? AND id=?').get(companyId, id) as Record<string, unknown> | undefined;
+  const run = db.prepare('SELECT * FROM payroll_runs WHERE company_id=? AND id=?').get(companyId, id) as Row<'payroll_runs'> | undefined;
   if (!run) throw notFound('Ish haqi hisoboti topilmadi');
   const payslips = db
     .prepare(

@@ -1,28 +1,13 @@
 import type { DB } from '@/lib/db';
 import { tx } from '@/lib/db';
+import type { Row } from '@/lib/db/rows';
 import type { Ctx } from '@/lib/types';
 import { newId } from '@/lib/core/ids';
 import { isValidDate, nowISO, todayISO } from '@/lib/core/dates';
 import { notFound, unprocessable } from '@/lib/core/errors';
 import { nextNumber } from '@/lib/accounting/engine';
-
-export const DOCUMENT_CATEGORY_LABELS: Record<string, string> = {
-  contract: 'Shartnoma',
-  invoice: 'Hisob-faktura',
-  act: 'Dalolatnoma',
-  letter: 'Xat',
-  order: 'Buyruq',
-  report: 'Hisobot',
-  tax: 'Soliq hujjati',
-  other: 'Boshqa',
-};
-
-export const DOCUMENT_STATUS_LABELS: Record<string, string> = {
-  draft: 'Qoralama',
-  active: 'Faol',
-  signed: 'Imzolangan',
-  archived: 'Arxiv',
-};
+import { DOCUMENT_CATEGORY_LABELS, DOCUMENT_STATUS_LABELS } from '@/lib/labels';
+export { DOCUMENT_CATEGORY_LABELS, DOCUMENT_STATUS_LABELS };
 
 export const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
 
@@ -106,7 +91,7 @@ export function getDocument(db: DB, companyId: string, id: string) {
        LEFT JOIN users u ON u.id = d.created_by
        WHERE d.company_id=? AND d.id=?`,
     )
-    .get(companyId, id) as Record<string, unknown> | undefined;
+    .get(companyId, id) as (Row<'documents'> & { counterparty_name: string | null; created_by_name: string | null }) | undefined;
   if (!doc) throw notFound('Hujjat topilmadi');
   const attachments = db
     .prepare('SELECT id, filename, mime_type, size, uploaded_at, uploaded_by FROM attachments WHERE document_id=? ORDER BY uploaded_at')

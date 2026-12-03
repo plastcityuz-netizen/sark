@@ -1,5 +1,6 @@
 import type { DB } from '@/lib/db';
 import { tx } from '@/lib/db';
+import type { Row } from '@/lib/db/rows';
 import type { Ctx, Role } from '@/lib/types';
 import { newId } from '@/lib/core/ids';
 import { nowISO } from '@/lib/core/dates';
@@ -8,13 +9,8 @@ import { APPROVAL_TYPE_LABELS, insertApproval } from './approval-core';
 import { postPaymentRecord } from './finance';
 import { decideLeave } from './hr';
 import { disposeAsset } from './assets';
-
-export const APPROVAL_STATUS_LABELS: Record<string, string> = {
-  pending: 'Kutilmoqda',
-  approved: 'Tasdiqlangan',
-  rejected: 'Rad etilgan',
-  cancelled: 'Bekor qilingan',
-};
+import { APPROVAL_STATUS_LABELS } from '@/lib/labels';
+export { APPROVAL_STATUS_LABELS };
 
 /** Who may decide which request type. */
 export function canDecideApproval(role: Role, type: string): boolean {
@@ -158,7 +154,7 @@ export function getApproval(db: DB, companyId: string, id: string) {
        LEFT JOIN users du ON du.id = a.decided_by
        WHERE a.company_id=? AND a.id=?`,
     )
-    .get(companyId, id) as Record<string, unknown> | undefined;
+    .get(companyId, id) as (Row<'approvals'> & { requested_by_name: string | null; decided_by_name: string | null }) | undefined;
   if (!a) throw notFound('So‘rov topilmadi');
   const history = db
     .prepare(
@@ -166,5 +162,5 @@ export function getApproval(db: DB, companyId: string, id: string) {
        LEFT JOIN users u ON u.id = h.actor_id WHERE h.approval_id=? ORDER BY h.created_at`,
     )
     .all(id);
-  return { ...a, history, type_label: APPROVAL_TYPE_LABELS[String(a.type)] ?? a.type };
+  return { ...a, history, type_label: APPROVAL_TYPE_LABELS[a.type] ?? a.type };
 }

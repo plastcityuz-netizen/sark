@@ -1,11 +1,14 @@
 import type { DB } from '@/lib/db';
 import { tx } from '@/lib/db';
+import type { Row } from '@/lib/db/rows';
 import type { Ctx, ProductRow } from '@/lib/types';
 import { newId } from '@/lib/core/ids';
 import { isValidDate, nowISO } from '@/lib/core/dates';
 import { round2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountByCode, nextNumber } from '@/lib/accounting/engine';
+import { PRODUCT_TYPES, WAREHOUSE_TYPES } from '@/lib/labels';
+export { PRODUCT_TYPES, WAREHOUSE_TYPES };
 
 /**
  * Master data (catalog): customers, suppliers, products, categories,
@@ -148,7 +151,7 @@ export function getCustomer(db: DB, companyId: string, id: string) {
       `SELECT c.*, ${CP_BALANCE_SQL('sales')} AS balance
        FROM customers c WHERE c.company_id=? AND c.id=?`,
     )
-    .get(companyId, id) as Record<string, unknown> | undefined;
+    .get(companyId, id) as (Row<'customers'> & { balance: number }) | undefined;
   if (!row) throw notFound('Mijoz topilmadi');
   const invoices = db
     .prepare(
@@ -257,7 +260,7 @@ export function listSuppliers(db: DB, companyId: string, opts: { search?: string
 export function getSupplier(db: DB, companyId: string, id: string) {
   const row = db
     .prepare(`SELECT c.*, ${CP_BALANCE_SQL('purchase')} AS balance FROM suppliers c WHERE c.company_id=? AND c.id=?`)
-    .get(companyId, id) as Record<string, unknown> | undefined;
+    .get(companyId, id) as (Row<'suppliers'> & { balance: number }) | undefined;
   if (!row) throw notFound('Ta’minotchi topilmadi');
   const invoices = db
     .prepare(
@@ -308,14 +311,6 @@ export function listCategories(db: DB, companyId: string) {
     )
     .all(companyId) as Array<Record<string, unknown>>;
 }
-
-export const PRODUCT_TYPES: Record<ProductRow['type'], string> = {
-  finished: 'Tayyor mahsulot',
-  semi: 'Yarim tayyor mahsulot',
-  raw: 'Xom ashyo',
-  goods: 'Tovar',
-  service: 'Xizmat',
-};
 
 export interface ProductInput {
   sku?: string;
@@ -431,7 +426,7 @@ export function getProduct(db: DB, companyId: string, id: string) {
         COALESCE((SELECT SUM(sb.qty) FROM stock_balances sb WHERE sb.company_id=p.company_id AND sb.product_id=p.id), 0) AS stock
        FROM products p LEFT JOIN product_categories pc ON pc.id = p.category_id WHERE p.company_id=? AND p.id=?`,
     )
-    .get(companyId, id) as Record<string, unknown> | undefined;
+    .get(companyId, id) as (Row<'products'> & { category_name: string | null; stock: number }) | undefined;
   if (!row) throw notFound('Mahsulot topilmadi');
   const balances = db
     .prepare(
@@ -450,14 +445,6 @@ export function getProduct(db: DB, companyId: string, id: string) {
 }
 
 /* ───────────────────────── Branches & warehouses ───────────────────────── */
-
-export const WAREHOUSE_TYPES: Record<string, string> = {
-  main: 'Asosiy',
-  raw: 'Xom ashyo',
-  finished: 'Tayyor mahsulot',
-  goods: 'Tovar',
-  transit: 'Tranzit',
-};
 
 export function createBranch(db: DB, ctx: Ctx, input: { name: string; code?: string; address?: string | null; phone?: string | null }) {
   return tx(db, () => {

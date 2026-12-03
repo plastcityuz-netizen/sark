@@ -1,19 +1,14 @@
 import type { DB } from '@/lib/db';
 import { tx } from '@/lib/db';
+import type { Row } from '@/lib/db/rows';
 import type { Ctx } from '@/lib/types';
 import { newId } from '@/lib/core/ids';
 import { isValidDate, nowISO } from '@/lib/core/dates';
 import { round2 } from '@/lib/core/money';
 import { notFound, unprocessable } from '@/lib/core/errors';
 import { nextNumber } from '@/lib/accounting/engine';
-
-export const PROJECT_STATUS_LABELS: Record<string, string> = {
-  planning: 'Rejalashtirilmoqda',
-  active: 'Faol',
-  on_hold: 'To‘xtatilgan',
-  completed: 'Yakunlangan',
-  cancelled: 'Bekor qilingan',
-};
+import { PROJECT_STATUS_LABELS } from '@/lib/labels';
+export { PROJECT_STATUS_LABELS };
 
 export interface ProjectInput {
   name: string;
@@ -109,10 +104,10 @@ export function projectDetail(db: DB, companyId: string, id: string) {
        LEFT JOIN employees e ON e.id = p.manager_id
        WHERE p.company_id=? AND p.id=?`,
     )
-    .get(companyId, id) as Record<string, unknown> | undefined;
+    .get(companyId, id) as (Row<'projects'> & { customer_name: string | null; manager_name: string | null }) | undefined;
   if (!project) throw notFound('Loyiha topilmadi');
   const fin = projectFinancials(db, companyId, id);
-  const budget = Number(project.budget);
+  const budget = project.budget;
   const tasks = db
     .prepare(
       `SELECT t.*, e.full_name AS assignee_name FROM tasks t

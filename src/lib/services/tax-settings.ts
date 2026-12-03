@@ -2,6 +2,8 @@ import type { DB } from '@/lib/db';
 import { newId } from '@/lib/core/ids';
 import { nowISO } from '@/lib/core/dates';
 import { accountByCode } from '@/lib/accounting/engine';
+import { TAX_TYPE_LABELS } from '@/lib/labels';
+export { TAX_TYPE_LABELS };
 
 export interface TaxSettingRow {
   id: string;
@@ -21,15 +23,6 @@ export interface TaxSettingRow {
   source_note: string | null;
   updated_at: string;
 }
-
-export const TAX_TYPE_LABELS: Record<string, string> = {
-  qqs: 'QQS (qo‘shilgan qiymat solig‘i)',
-  profit: 'Foyda solig‘i',
-  jshds: 'JShDS (daromad solig‘i)',
-  social: 'Ijtimoiy soliq',
-  property: 'Mol-mulk solig‘i',
-  other: 'Boshqa soliq',
-};
 
 /**
  * Rates are never hardcoded in business logic: every calculation looks up the

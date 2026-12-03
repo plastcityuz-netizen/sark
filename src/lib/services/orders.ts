@@ -1,5 +1,6 @@
 import type { DB } from '@/lib/db';
 import { tx } from '@/lib/db';
+import type { Row } from '@/lib/db/rows';
 import type { Ctx, InvoiceType, ProductRow } from '@/lib/types';
 import { newId } from '@/lib/core/ids';
 import { isValidDate, nowISO } from '@/lib/core/dates';
@@ -10,6 +11,8 @@ import { getCounterparty } from './invoices';
 import { getTaxRate } from './tax-settings';
 import { getNumberSetting } from './settings';
 import { insertApproval } from './approval-core';
+import { ORDER_STATUS_LABELS } from '@/lib/labels';
+export { ORDER_STATUS_LABELS };
 
 export interface OrderInput {
   type: InvoiceType;
@@ -21,15 +24,6 @@ export interface OrderInput {
   projectId?: string;
   status?: 'draft' | 'confirmed';
 }
-
-export const ORDER_STATUS_LABELS: Record<string, string> = {
-  draft: 'Qoralama',
-  pending_approval: 'Tasdiqlash kutilmoqda',
-  confirmed: 'Tasdiqlangan',
-  partially_invoiced: 'Qisman hisob-fakturalangan',
-  invoiced: 'Hisob-fakturalangan',
-  cancelled: 'Bekor qilingan',
-};
 
 export function createOrder(db: DB, ctx: Ctx, input: OrderInput) {
   return tx(db, () => {
@@ -149,7 +143,7 @@ export function getOrder(db: DB, companyId: string, id: string) {
        LEFT JOIN suppliers s ON s.id = o.counterparty_id AND o.type='purchase'
        WHERE o.company_id=? AND o.id=?`,
     )
-    .get(companyId, id) as Record<string, unknown> | undefined;
+    .get(companyId, id) as (Row<'orders'> & { counterparty_name: string | null }) | undefined;
   if (!order) throw notFound('Buyurtma topilmadi');
   const lines = db
     .prepare(

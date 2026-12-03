@@ -2,18 +2,8 @@ import type { DB } from '@/lib/db';
 import { newId } from '@/lib/core/ids';
 import { nowISO } from '@/lib/core/dates';
 import { nextNumber } from '@/lib/accounting/engine';
-
-export const APPROVAL_TYPE_LABELS: Record<string, string> = {
-  payment: 'To‘lov',
-  purchase_order: 'Xarid buyurtmasi',
-  sales_order: 'Sotuv buyurtmasi',
-  production_order: 'Ish buyurtmasi',
-  leave: 'Ta’til so‘rovi',
-  asset_disposal: 'Asosiy vositani hisobdan chiqarish',
-  journal_adjustment: 'Buxgalteriya tuzatishi',
-  budget: 'Byudjet o‘zgarishi',
-  other: 'Boshqa',
-};
+import { APPROVAL_TYPE_LABELS } from '@/lib/labels';
+export { APPROVAL_TYPE_LABELS };
 
 export interface ApprovalInput {
   type: string;

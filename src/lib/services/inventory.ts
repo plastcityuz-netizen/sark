@@ -6,6 +6,8 @@ import { isValidDate, nowISO } from '@/lib/core/dates';
 import { round2, sum2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountByCode, nextNumber, postEntry } from '@/lib/accounting/engine';
+import { MOVEMENT_LABELS } from '@/lib/labels';
+export { MOVEMENT_LABELS };
 
 export type MovementType =
   | 'opening'
@@ -20,21 +22,6 @@ export type MovementType =
   | 'adjustment'
   | 'production_issue'
   | 'production_receipt';
-
-export const MOVEMENT_LABELS: Record<MovementType, string> = {
-  opening: 'Boshlang‘ich qoldiq',
-  receipt: 'Kirim',
-  issue: 'Chiqim',
-  sale: 'Sotuv',
-  purchase: 'Xarid',
-  return_in: 'Qaytarish (kirim)',
-  return_out: 'Qaytarish (chiqim)',
-  transfer_out: 'Ko‘chirish (chiqim)',
-  transfer_in: 'Ko‘chirish (kirim)',
-  adjustment: 'Tuzatish',
-  production_issue: 'Ishlab chiqarishga sarf',
-  production_receipt: 'Ishlab chiqarishdan kirim',
-};
 
 const IN_TYPES = new Set<MovementType>(['opening', 'receipt', 'purchase', 'return_in', 'transfer_in', 'production_receipt']);
 
