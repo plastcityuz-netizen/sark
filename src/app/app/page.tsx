@@ -54,8 +54,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const kpis = [
     { label: 'Tushum', value: moneyShort(k.revenue), delta: k.revenueGrowth, tone: tone((k.revenueGrowth ?? 0) >= 0, (k.revenueGrowth ?? 0) < -5), href: '/app/analytics' },
     { label: 'Xarajatlar', value: moneyShort(k.expenses), delta: k.expensesGrowth, tone: tone((k.expensesGrowth ?? 0) <= 0, (k.expensesGrowth ?? 0) > 10), invertDelta: true, href: '/app/analytics' },
-    { label: 'Yalpi foyda', value: moneyShort(k.grossProfit), delta: k.grossProfitGrowth, tone: tone(k.grossProfit > 0, k.grossProfit <= 0), href: '/app/reports?report=profit_loss' },
-    { label: 'Sof foyda', value: moneyShort(k.netProfit), delta: k.netProfitGrowth, tone: tone(k.netProfit > 0, k.netProfit <= 0), href: '/app/reports?report=profit_loss' },
+    { label: 'Yalpi foyda', value: moneyShort(k.grossProfit), delta: k.grossProfitGrowth, tone: tone(k.grossProfit > 0, k.grossProfit <= 0), href: '/app/reports?report=pnl' },
+    { label: 'Sof foyda', value: moneyShort(k.netProfit), delta: k.netProfitGrowth, tone: tone(k.netProfit > 0, k.netProfit <= 0), href: '/app/reports?report=pnl' },
     { label: 'Pul qoldig‘i', value: moneyShort(cashTotal), tone: tone(cashTotal > 0, cashTotal <= 0), hint: `Kassa ${moneyShort(k.cash)} · Bank ${moneyShort(k.bank)}`, href: '/app/payments?tab=accounts' },
     { label: 'Debitorlik', value: moneyShort(k.receivable), tone: tone(d.overdueInvoices.total === 0, d.overdueInvoices.total > 0), hint: d.overdueInvoices.count ? `${d.overdueInvoices.count} ta muddati o‘tgan` : 'Muddati o‘tmagan', href: '/app/invoices?type=sales' },
     { label: 'Kreditorlik', value: moneyShort(k.payable), tone: tone(k.payable < cashTotal, k.payable > cashTotal * 1.5), hint: `${d.upcomingPayments.length} ta yaqin to‘lov`, href: '/app/invoices?type=purchase' },
@@ -191,7 +191,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {/* Financial dynamics + cash forecast */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title="Moliyaviy dinamika" subtitle="Tushum, xarajat va sof foyda" action={<Link href="/app/reports?report=profit_loss" className="text-xs font-medium text-brand hover:underline">P&L hisobot</Link>} />
+          <CardHeader title="Moliyaviy dinamika" subtitle="Tushum, xarajat va sof foyda" action={<Link href="/app/reports?report=pnl" className="text-xs font-medium text-brand hover:underline">P&L hisobot</Link>} />
           <div className="p-4">
             <RevenueExpenseChart data={d.monthly.map((m) => ({ label: monthUz(m.month).slice(0, 3) + ' ' + m.month.slice(2, 4), revenue: m.revenue, expenses: m.expenses, netProfit: m.netProfit }))} />
           </div>

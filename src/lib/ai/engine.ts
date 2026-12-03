@@ -835,8 +835,8 @@ function handleReport(c: Ctx) {
   c.actions.push(
     { type: 'report', label: 'Balans varaqasi', description: `Holat: ${c.today}`, permission: 'reports.view', params: { report: 'balance_sheet', asOf: c.today } },
     { type: 'report', label: 'Foyda va zarar', description: `${c.period.from} … ${c.period.to}`, permission: 'reports.view', params: { report: 'pnl', from: c.period.from, to: c.period.to } },
-    { type: 'report', label: 'Pul oqimi', description: `${c.period.from} … ${c.period.to}`, permission: 'reports.view', params: { report: 'cash_flow', from: c.period.from, to: c.period.to } },
-    { type: 'report', label: 'Mijozlar qarzlari', description: `Holat: ${c.today}`, permission: 'reports.view', params: { report: 'customer_debt', asOf: c.today } },
+    { type: 'report', label: 'Pul oqimi', description: `${c.period.from} … ${c.period.to}`, permission: 'reports.view', params: { report: 'cash-flow', from: c.period.from, to: c.period.to } },
+    { type: 'report', label: 'Mijozlar qarzlari', description: `Holat: ${c.today}`, permission: 'reports.view', params: { report: 'invoices', type: 'sales', asOf: c.today } },
   );
   advice(c, 'Eslatma', 'Har bir hisobot jonli ma’lumotlardan hisoblanadi — yangi yozuv kiritilsa, hisobot darhol yangilanadi.');
   return 'Qaysi hisobotni tayyorlaylik? Quyidagi tugmalardan birini tanlang.';

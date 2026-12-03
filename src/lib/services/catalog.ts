@@ -142,7 +142,7 @@ export function listCustomers(db: DB, companyId: string, opts: { search?: string
             AND i.status IN ('posted','partial','paid') AND i.due_date < date('now')) AS overdue
        FROM customers c WHERE ${where.join(' AND ')} ORDER BY c.name`,
     )
-    .all(params) as Array<Record<string, unknown>>;
+    .all(params) as Array<Row<'customers'> & { balance: number; invoice_count: number; overdue: number }>;
 }
 
 export function getCustomer(db: DB, companyId: string, id: string) {
@@ -254,7 +254,7 @@ export function listSuppliers(db: DB, companyId: string, opts: { search?: string
             AND i.status IN ('posted','partial','paid') AND i.due_date < date('now')) AS overdue
        FROM suppliers c WHERE ${where.join(' AND ')} ORDER BY c.name`,
     )
-    .all(params) as Array<Record<string, unknown>>;
+    .all(params) as Array<Row<'suppliers'> & { balance: number; invoice_count: number; overdue: number }>;
 }
 
 export function getSupplier(db: DB, companyId: string, id: string) {
@@ -309,7 +309,7 @@ export function listCategories(db: DB, companyId: string) {
       `SELECT pc.*, (SELECT COUNT(*) FROM products p WHERE p.company_id=pc.company_id AND p.category_id=pc.id) AS product_count
        FROM product_categories pc WHERE pc.company_id=? ORDER BY pc.name`,
     )
-    .all(companyId) as Array<Record<string, unknown>>;
+    .all(companyId) as Array<Row<'product_categories'> & { product_count: number }>;
 }
 
 export interface ProductInput {
@@ -416,7 +416,7 @@ export function listProducts(db: DB, companyId: string, opts: { search?: string;
        FROM products p LEFT JOIN product_categories pc ON pc.id = p.category_id
        WHERE ${where.join(' AND ')} ORDER BY p.name`,
     )
-    .all(params) as Array<Record<string, unknown>>;
+    .all(params) as Array<Row<'products'> & { category_name: string | null; stock: number; stock_value: number }>;
 }
 
 export function getProduct(db: DB, companyId: string, id: string) {
@@ -466,7 +466,7 @@ export function listBranches(db: DB, companyId: string) {
       `SELECT b.*, (SELECT COUNT(*) FROM warehouses w WHERE w.company_id=b.company_id AND w.branch_id=b.id) AS warehouse_count
        FROM branches b WHERE b.company_id=? ORDER BY b.code`,
     )
-    .all(companyId) as Array<Record<string, unknown>>;
+    .all(companyId) as Array<Row<'branches'> & { warehouse_count: number }>;
 }
 
 export function createWarehouse(db: DB, ctx: Ctx, input: { name: string; code?: string; type?: string; branchId?: string | null; address?: string | null; isActive?: boolean }) {
@@ -498,7 +498,7 @@ export function listWarehouses(db: DB, companyId: string) {
         (SELECT COUNT(DISTINCT sb.product_id) FROM stock_balances sb WHERE sb.company_id=w.company_id AND sb.warehouse_id=w.id AND sb.qty != 0) AS product_count
        FROM warehouses w LEFT JOIN branches b ON b.id = w.branch_id WHERE w.company_id=? ORDER BY w.code`,
     )
-    .all(companyId) as Array<Record<string, unknown>>;
+    .all(companyId) as Array<Row<'warehouses'> & { branch_name: string | null; stock_value: number; product_count: number }>;
 }
 
 /* ───────────────────────── HR master data ───────────────────────── */
@@ -526,7 +526,7 @@ export function listDepartments(db: DB, companyId: string) {
         (SELECT COALESCE(SUM(e.salary), 0) FROM employees e WHERE e.company_id=d.company_id AND e.department_id=d.id AND e.status='active') AS salary_fund
        FROM departments d LEFT JOIN accounts a ON a.id = d.cost_account_id WHERE d.company_id=? ORDER BY d.name`,
     )
-    .all(companyId) as Array<Record<string, unknown>>;
+    .all(companyId) as Array<Row<'departments'> & { cost_account_code: string | null; cost_account_name: string | null; employee_count: number; salary_fund: number }>;
 }
 
 export function createPosition(db: DB, ctx: Ctx, input: { title: string; departmentId?: string | null; baseSalary?: number }) {
@@ -553,7 +553,7 @@ export function listPositions(db: DB, companyId: string) {
         (SELECT COUNT(*) FROM employees e WHERE e.company_id=p.company_id AND e.position_id=p.id AND e.status='active') AS employee_count
        FROM positions p LEFT JOIN departments d ON d.id = p.department_id WHERE p.company_id=? ORDER BY p.title`,
     )
-    .all(companyId) as Array<Record<string, unknown>>;
+    .all(companyId) as Array<Row<'positions'> & { department_name: string | null; employee_count: number }>;
 }
 
 export interface EmployeeInput {
@@ -676,5 +676,5 @@ export function listEmployees(db: DB, companyId: string, opts: { search?: string
        FROM employees e LEFT JOIN departments d ON d.id = e.department_id LEFT JOIN positions p ON p.id = e.position_id
        WHERE ${where.join(' AND ')} ORDER BY e.full_name`,
     )
-    .all(params) as Array<Record<string, unknown>>;
+    .all(params) as Array<Row<'employees'> & { department_name: string | null; position_title: string | null }>;
 }
