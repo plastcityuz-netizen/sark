@@ -62,7 +62,7 @@ import { createDocument } from '@/lib/services/documents';
 import { calculateTaxPeriods, markTaxFiled, payTax } from '@/lib/services/taxes';
 import { decideApproval } from '@/lib/services/approvals';
 import { scanNotifications } from '@/lib/services/notifications';
-import { addEvidence, updateDelivery } from '@/lib/services/delivery';
+import { addEvidence, updateDelivery, verifyEvidence } from '@/lib/services/delivery';
 
 export const DEMO_COMPANY_ID = 'cmp_elektro';
 export const DEMO_COMPANY_2_ID = 'cmp_turon';
@@ -236,7 +236,21 @@ function seedDeliveries(db: DB, companyId: string, actor: Ctx): void {
       vehiclePlate: plates[i % plates.length],
       deliveryNote: i < 2 ? 'To‘liq yetkazib berildi, qabul qiluvchi imzoladi' : null,
     });
-    if (status !== 'assigned') updateDelivery(db, actor, o.id, { deliveryStatus: 'in_transit' });
+    if (status !== 'assigned') {
+      // the goods can only be on the vehicle once the loading photo exists
+      const loading = addEvidence(db, actor, o.id, {
+        filename: `yuklangan-${o.date}.png`,
+        mimeType: 'image/png',
+        dataBase64: makePhoto(640, 480, accents[(i + 2) % accents.length], 7 + i).toString('base64'),
+        kind: 'loading',
+        title: 'Yuk avtomobilga ortilganini tasdiqlovchi rasm',
+        note: 'Yuk ortilgandan keyin olingan rasm',
+        vehiclePlate: plates[i % plates.length],
+      });
+      if (status === 'delivered') verifyEvidence(db, actor, loading.id, { status: 'verified', note: 'Yuk va transport hujjatlari mos' });
+      updateDelivery(db, actor, o.id, { deliveryStatus: 'loaded' });
+      updateDelivery(db, actor, o.id, { deliveryStatus: 'in_transit' });
+    }
     if (status === 'delivered') updateDelivery(db, actor, o.id, { deliveryStatus: 'delivered', receiverName: customer?.name ?? 'Qabul qiluvchi' });
     if (status === 'delivered') {
       const photo = makePhoto(640, 480, accents[i % accents.length], 2 + i);

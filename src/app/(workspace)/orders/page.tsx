@@ -7,7 +7,7 @@ import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
 import { listOrders } from '@/server/queries';
-import { customerOptions, productOptions, supplierOptions } from '@/server/lookups';
+import { branchOptions, customerOptions, productOptions, supplierOptions } from '@/server/lookups';
 import { ORDER_STATUS_LABELS } from '@/lib/labels';
 import { dateUz, money, moneyShort, STATUS_TONE } from '@/lib/format';
 import { param } from '@/lib/period';
@@ -54,6 +54,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             type={type}
             counterparties={type === 'sales' ? customerOptions(db, companyId) : supplierOptions(db, companyId)}
             products={productOptions(db, companyId, type === 'sales' ? 'sale_price' : 'cost_price')}
+            branches={branchOptions(db, companyId)}
+            defaultBranchId={info.branchId ?? ''}
+            companyName={info.company.name}
+            employeeName={info.user.fullName}
             trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi buyurtma</span>}
           />
         ) : undefined}

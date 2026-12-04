@@ -33,6 +33,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const canManage = info.permissions.includes(managePermission);
   const canDelivery = canManage || info.permissions.includes('delivery.manage');
   const canEvidence = canManage || info.permissions.includes('evidence.manage');
+  const canVerify = info.permissions.includes('evidence.verify');
   const canSeeDelivery = info.permissions.includes('delivery.view') || info.permissions.includes(order.type === 'purchase' ? 'purchases.view' : 'sales.view');
   const delivery = canSeeDelivery ? getDelivery(db, info.company.id, order.id) : null;
   const drivers = db
@@ -120,7 +121,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           drivers={drivers}
           canManage={canDelivery}
           canManageEvidence={canEvidence}
-          currentUserId={info.user.id}
+          canVerify={canVerify}
+          actor={{ userId: info.user.id, role: info.role, permissions: info.permissions }}
+          companyName={info.company.name}
         />
       )}
     </div>

@@ -128,12 +128,38 @@ async function main(): Promise<void> {
 
   /* ── delivery & evidence ── */
   console.log('\n■ Yetkazib berish va foto-dalil');
+  type EvidenceMeta = {
+    id: string; kind: string; mime_type: string; size: number; vehicle_plate: string | null; product_summary: string | null;
+    verification_status: string; verified_at: string | null; employee_id: string | null; branch_id: string | null; uploaded_at: string; superseded_at: string | null;
+  };
+  type DeliveryView = {
+    order: { delivery_status: string; vehicle_plate: string | null };
+    evidence: EvidenceMeta[];
+    loading_photo: EvidenceMeta | null;
+    loading_photos: EvidenceMeta[];
+    can_dispatch: boolean;
+    history: Array<{ to_status: string; note: string | null }>;
+  };
+  const WARNING = 'Yuk avtomobilga ortilganini tasdiqlovchi rasm yuklanmagan. Davom etish uchun rasm joylashtiring.';
   const orders = data<Array<{ id: string; type: string; delivery_status: string }>>((await call('/api/orders?type=sales', {}, director)).body);
-  const target = orders.find((o) => o.delivery_status !== 'delivered') ?? orders[0];
-  const delivery = data<{ order: { delivery_status: string }; evidence: unknown[]; history: unknown[] }>((await call(`/api/orders/${target.id}/delivery`, {}, director)).body);
-  check('GET /orders/:id/delivery', typeof delivery.order.delivery_status === 'string');
+  const waiting = orders.filter((o) => o.delivery_status === 'assigned' || o.delivery_status === 'pending');
+  // prefer an order that has no loading photo yet, so the "photo required" gate is exercised
+  // and the test never removes a photo that was already there
+  let target = waiting[0] ?? orders[0];
+  let delivery: DeliveryView | undefined;
+  for (const candidate of waiting) {
+    const view = data<DeliveryView>((await call(`/api/orders/${candidate.id}/delivery`, {}, director)).body);
+    if (view.loading_photo === null && view.loading_photos.length === 0) {
+      target = candidate;
+      delivery = view;
+      break;
+    }
+  }
+  delivery ??= data<DeliveryView>((await call(`/api/orders/${target.id}/delivery`, {}, director)).body);
+  const photosBefore = delivery.loading_photos.length;
+  check('GET /orders/:id/delivery', typeof delivery.order.delivery_status === 'string' && Array.isArray(delivery.loading_photos));
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-  const evidence = data<{ id: string; mime_type: string; size: number }>(
+  const evidence = data<EvidenceMeta>(
     (await call(`/api/orders/${target.id}/evidence`, { method: 'POST', body: JSON.stringify({ filename: 'smoke.png', mimeType: 'image/png', dataBase64: png, kind: 'photo', note: 'smoke test' }) }, director)).body,
   );
   check('POST /orders/:id/evidence — rasm saqlandi', evidence.mime_type === 'image/png' && evidence.size > 0);
@@ -142,10 +168,61 @@ async function main(): Promise<void> {
   check('GET /evidence/:id — binary javob', file.status === 200 && file.headers.get('content-type') === 'image/png' && bytes.length === evidence.size);
   const removed = await call(`/api/evidence/${evidence.id}`, { method: 'DELETE' }, director);
   check('DELETE /evidence/:id', removed.status === 200);
-  const moved = data<{ order: { delivery_status: string } }>(
-    (await call(`/api/orders/${target.id}/delivery`, { method: 'PATCH', body: JSON.stringify({ deliveryStatus: 'in_transit' }) }, director)).body,
+
+  console.log('\n■ Yuk avtomobilga ortilganini tasdiqlovchi rasm');
+  const hasPhoto = delivery.loading_photo !== null;
+  if (hasPhoto) {
+    check('Rasm yuklanmasdan “Yuklangan” → 409 (bu buyurtmada rasm bor)', true);
+  } else {
+    const blocked = await call(`/api/orders/${target.id}/delivery`, { method: 'PATCH', body: JSON.stringify({ deliveryStatus: 'loaded' }) }, director);
+    check(
+      'Rasm yuklanmasdan “Yuklangan” → 409 LOADING_PHOTO_REQUIRED',
+      blocked.status === 409 && errCode(blocked.body) === 'LOADING_PHOTO_REQUIRED' && (blocked.body as { error: { message: string } }).error.message === WARNING,
+      `${blocked.status} ${errCode(blocked.body)}`,
+    );
+    const blockedDispatch = await call(`/api/orders/${target.id}/delivery`, { method: 'PATCH', body: JSON.stringify({ deliveryStatus: 'dispatched' }) }, director);
+    check('Rasm yuklanmasdan “Jo‘natilgan” → 409', blockedDispatch.status === 409 && errCode(blockedDispatch.body) === 'LOADING_PHOTO_REQUIRED', String(blockedDispatch.status));
+  }
+  // the photo falls back to the order's vehicle, so the check needs an order without one
+  await call(`/api/orders/${target.id}/delivery`, { method: 'PATCH', body: JSON.stringify({ vehiclePlate: null }) }, director);
+  const noPlate = await call(`/api/orders/${target.id}/evidence`, { method: 'POST', body: JSON.stringify({ filename: 'yuklangan.png', mimeType: 'image/png', dataBase64: png, kind: 'loading', vehiclePlate: '' }) }, director);
+  check('Avtomobil raqamisiz rasm → 422 VEHICLE_PLATE_REQUIRED', noPlate.status === 422 && errCode(noPlate.body) === 'VEHICLE_PLATE_REQUIRED', `${noPlate.status} ${errCode(noPlate.body)}`);
+  const loading = data<EvidenceMeta>(
+    (await call(`/api/orders/${target.id}/evidence`, { method: 'POST', body: JSON.stringify({ filename: 'yuklangan.png', mimeType: 'image/png', dataBase64: png, kind: 'loading', vehiclePlate: '01 a 123 bc' }) }, director)).body,
   );
-  check('PATCH /orders/:id/delivery — holat o‘zgardi', moved.order.delivery_status === 'in_transit', moved.order.delivery_status);
+  check(
+    'POST /orders/:id/evidence (loading) — rasm va meta-ma’lumotlar saqlandi',
+    loading.kind === 'loading' && loading.vehicle_plate === '01 A 123 BC' && !!loading.product_summary && loading.verification_status === 'pending' && !!loading.employee_id && !!loading.branch_id && !!loading.uploaded_at,
+    JSON.stringify(loading),
+  );
+  const loaded = data<DeliveryView>((await call(`/api/orders/${target.id}/delivery`, { method: 'PATCH', body: JSON.stringify({ deliveryStatus: 'loaded' }) }, director)).body);
+  check('Rasm bor → “Yuklangan”', loaded.order.delivery_status === 'loaded' && loaded.can_dispatch, loaded.order.delivery_status);
+  const dispatched = data<DeliveryView>((await call(`/api/orders/${target.id}/delivery`, { method: 'PATCH', body: JSON.stringify({ deliveryStatus: 'dispatched' }) }, director)).body);
+  check('Rasm bor → “Jo‘natilgan”', dispatched.order.delivery_status === 'dispatched', dispatched.order.delivery_status);
+  const second = data<EvidenceMeta>(
+    (await call(`/api/orders/${target.id}/evidence`, { method: 'POST', body: JSON.stringify({ filename: 'yuklangan-2.png', mimeType: 'image/png', dataBase64: png, kind: 'loading', vehiclePlate: '01 A 123 BC' }) }, director)).body,
+  );
+  const afterReplace = data<DeliveryView>((await call(`/api/orders/${target.id}/delivery`, {}, director)).body);
+  check(
+    'Almashtirish — eski rasm tarixda qoldi',
+    afterReplace.loading_photo?.id === second.id && afterReplace.loading_photos.length === photosBefore + 2 && afterReplace.loading_photos.some((p) => p.id === loading.id && !!p.superseded_at),
+    `${afterReplace.loading_photos.length} ta rasm`,
+  );
+  const verified = data<EvidenceMeta>((await call(`/api/evidence/${second.id}/verify`, { method: 'POST', body: JSON.stringify({ status: 'verified' }) }, director)).body);
+  check('POST /evidence/:id/verify — rasm tasdiqlandi', verified.verification_status === 'verified' && !!verified.verified_at);
+  const rejectedNoNote = await call(`/api/evidence/${second.id}/verify`, { method: 'POST', body: JSON.stringify({ status: 'rejected' }) }, director);
+  check('Rad etishda sabab majburiy → 422', rejectedNoNote.status === 422 && errCode(rejectedNoNote.body) === 'NOTE_REQUIRED', String(rejectedNoNote.status));
+  check('Tarixda yuklash, almashtirish va tasdiqlash yozuvlari bor', afterReplace.history.length >= 3 && afterReplace.history.some((h) => h.note?.includes('almashtirildi')));
+  const rejectedTarget = waiting[1];
+  if (rejectedTarget) {
+    const rejectedPhoto = data<EvidenceMeta>(
+      (await call(`/api/orders/${rejectedTarget.id}/evidence`, { method: 'POST', body: JSON.stringify({ filename: 'rad.png', mimeType: 'image/png', dataBase64: png, kind: 'loading', vehiclePlate: '10 V 789 O‘R' }) }, director)).body,
+    );
+    const rejected = data<EvidenceMeta>((await call(`/api/evidence/${rejectedPhoto.id}/verify`, { method: 'POST', body: JSON.stringify({ status: 'rejected', note: 'Rasm xiralashgan' }) }, director)).body);
+    const blockedAgain = await call(`/api/orders/${rejectedTarget.id}/delivery`, { method: 'PATCH', body: JSON.stringify({ deliveryStatus: 'loaded' }) }, director);
+    check('Rad etilgan rasm bilan “Yuklangan” → 409', rejected.verification_status === 'rejected' && blockedAgain.status === 409 && errCode(blockedAgain.body) === 'LOADING_PHOTO_REQUIRED', String(blockedAgain.status));
+    await call(`/api/evidence/${rejectedPhoto.id}`, { method: 'DELETE' }, director);
+  }
 
   /* ── RBAC ── */
   console.log('\n■ Rollar va ruxsatlar');
@@ -158,6 +235,10 @@ async function main(): Promise<void> {
   check('Haydovchi → /api/settings 403', driverSettings.status === 403);
   const driverDelivery = await call(`/api/orders/${target.id}/delivery`, {}, driver);
   check('Haydovchi → yetkazib berish ma’lumotlari 200', driverDelivery.status === 200, String(driverDelivery.status));
+  const driverVerify = await call(`/api/evidence/${second.id}/verify`, { method: 'POST', body: JSON.stringify({ status: 'verified' }) }, driver);
+  check('Haydovchi → rasmni tasdiqlay olmaydi (403)', driverVerify.status === 403, String(driverVerify.status));
+  const driverDelete = await call(`/api/evidence/${second.id}`, { method: 'DELETE' }, driver);
+  check('Haydovchi → boshqaning tasdiqlangan rasmini o‘chira olmaydi (403)', driverDelete.status === 403, String(driverDelete.status));
   const auditor = await login('auditor@balans.uz');
   const auditorWrite = await call(`/api/orders/${target.id}/delivery`, { method: 'PATCH', body: JSON.stringify({ deliveryStatus: 'assigned' }) }, auditor);
   check('Auditor (faqat ko‘rish) → PATCH 403', auditorWrite.status === 403, String(auditorWrite.status));
@@ -216,6 +297,12 @@ async function main(): Promise<void> {
   check('POST /auth/change-password — joriy parol noto‘g‘ri bo‘lsa 401', change.status === 401 && errCode(change.body) === 'INVALID_PASSWORD', `${change.status} ${errCode(change.body)}`);
 
   /* ── restore ── */
+  // leave the demo orders as they were: no loading photo, waiting for the driver
+  const leftovers = data<DeliveryView>((await call(`/api/orders/${target.id}/delivery`, {}, director)).body);
+  for (const photo of leftovers.loading_photos) await call(`/api/evidence/${photo.id}`, { method: 'DELETE' }, director);
+  await call(`/api/orders/${target.id}/delivery`, { method: 'PATCH', body: JSON.stringify({ deliveryStatus: 'assigned', vehiclePlate: delivery.order.vehicle_plate }) }, director);
+  const restored = data<DeliveryView>((await call(`/api/orders/${target.id}/delivery`, {}, director)).body);
+  check('Sinovdan keyin buyurtma holati tiklandi', restored.order.delivery_status === 'assigned' && restored.loading_photos.length === 0 && restored.order.vehicle_plate === delivery.order.vehicle_plate, `${restored.order.delivery_status} / ${restored.loading_photos.length}`);
   db.prepare("DELETE FROM subscription_payments WHERE id=?").run(checkout.payment.id);
   db.prepare("DELETE FROM subscription_invoices WHERE payment_id=?").run(checkout.payment.id);
   db.prepare('UPDATE promo_codes SET used_count=0 WHERE code=?').run('BALANS70');

@@ -949,6 +949,15 @@ export interface TableRows {
     taken_at: string | null;
     uploaded_by: string | null;
     uploaded_at: string;
+    vehicle_plate: string | null;
+    branch_id: string | null;
+    employee_id: string | null;
+    product_summary: string | null;
+    verification_status: string;
+    verified_by: string | null;
+    verified_at: string | null;
+    verification_note: string | null;
+    superseded_at: string | null;
   };
   order_status_history: {
     id: string;

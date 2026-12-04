@@ -21,7 +21,7 @@ while ((m = re.exec(schema))) {
   const columns: Array<{ name: string; type: string; nullable: boolean }> = [];
   for (const raw of body.split('\n')) {
     const line = raw.trim().replace(/,$/, '');
-    if (!line || /^(UNIQUE|CHECK|FOREIGN|PRIMARY|CONSTRAINT)\b/i.test(line)) continue;
+    if (!line || /^(UNIQUE|CHECK|FOREIGN|PRIMARY|CONSTRAINT)\b/i.test(line) || line.startsWith('--')) continue;
     const cm = /^(\w+)\s+(TEXT|INTEGER|REAL|NUMERIC|BLOB)\b(.*)$/i.exec(line);
     if (!cm) throw new Error(`Cannot parse column in ${name}: ${line}`);
     const [, col, sqlType, rest] = cm;

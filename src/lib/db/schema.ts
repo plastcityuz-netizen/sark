@@ -178,6 +178,7 @@ CREATE TABLE IF NOT EXISTS journal_entries (
   UNIQUE(company_id, number)
 );
 CREATE INDEX IF NOT EXISTS idx_je_company_date ON journal_entries(company_id, date);
+CREATE INDEX IF NOT EXISTS idx_je_company_status_date ON journal_entries(company_id, status, date);
 CREATE INDEX IF NOT EXISTS idx_je_source ON journal_entries(company_id, source_type, source_id);
 
 CREATE TABLE IF NOT EXISTS journal_lines (
@@ -278,6 +279,8 @@ CREATE TABLE IF NOT EXISTS stock_balances (
   PRIMARY KEY (company_id, warehouse_id, product_id)
 );
 
+CREATE INDEX IF NOT EXISTS idx_stock_balances_product ON stock_balances(company_id, product_id);
+
 CREATE TABLE IF NOT EXISTS stock_movements (
   id TEXT PRIMARY KEY,
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -371,6 +374,7 @@ CREATE TABLE IF NOT EXISTS order_lines (
   total REAL NOT NULL DEFAULT 0,
   qty_invoiced REAL NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS idx_order_lines_order ON order_lines(order_id);
 
 CREATE TABLE IF NOT EXISTS invoices (
   id TEXT PRIMARY KEY,
@@ -400,6 +404,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   UNIQUE(company_id, type, number)
 );
 CREATE INDEX IF NOT EXISTS idx_inv_company_date ON invoices(company_id, type, date);
+CREATE INDEX IF NOT EXISTS idx_inv_status_due ON invoices(company_id, type, status, due_date);
 CREATE INDEX IF NOT EXISTS idx_inv_counterparty ON invoices(company_id, type, counterparty_id);
 
 CREATE TABLE IF NOT EXISTS invoice_lines (
@@ -419,6 +424,7 @@ CREATE TABLE IF NOT EXISTS invoice_lines (
   qty_returned REAL NOT NULL DEFAULT 0,
   expense_account_id TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_invoice_lines_invoice ON invoice_lines(invoice_id);
 
 -- ───────────── Finance ─────────────
 CREATE TABLE IF NOT EXISTS cash_accounts (
@@ -464,6 +470,7 @@ CREATE TABLE IF NOT EXISTS payments (
   UNIQUE(company_id, number)
 );
 CREATE INDEX IF NOT EXISTS idx_pay_company_date ON payments(company_id, date);
+CREATE INDEX IF NOT EXISTS idx_pay_company_status_date ON payments(company_id, status, date);
 
 CREATE TABLE IF NOT EXISTS payment_allocations (
   id TEXT PRIMARY KEY,
@@ -997,6 +1004,7 @@ CREATE TABLE IF NOT EXISTS notification_reads (
   read_at TEXT NOT NULL,
   PRIMARY KEY (notification_id, user_id)
 );
+CREATE INDEX IF NOT EXISTS idx_notif_reads_user ON notification_reads(user_id, notification_id);
 
 CREATE TABLE IF NOT EXISTS notification_settings (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1084,9 +1092,20 @@ CREATE TABLE IF NOT EXISTS order_evidence (
   lng REAL,
   taken_at TEXT,
   uploaded_by TEXT,
-  uploaded_at TEXT NOT NULL
+  uploaded_at TEXT NOT NULL,
+  -- loading photo (kind = 'loading'): what was loaded, onto which vehicle, and its review state
+  vehicle_plate TEXT,
+  branch_id TEXT,
+  employee_id TEXT,
+  product_summary TEXT,
+  verification_status TEXT NOT NULL DEFAULT 'pending',
+  verified_by TEXT,
+  verified_at TEXT,
+  verification_note TEXT,
+  superseded_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_order_evidence_order ON order_evidence(company_id, order_id);
+CREATE INDEX IF NOT EXISTS idx_order_evidence_kind ON order_evidence(company_id, order_id, kind, uploaded_at);
 
 CREATE TABLE IF NOT EXISTS order_status_history (
   id TEXT PRIMARY KEY,

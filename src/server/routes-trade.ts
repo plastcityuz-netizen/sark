@@ -13,7 +13,7 @@ import {
 } from '@/lib/services/catalog';
 import { createInvoice, createReturn, getInvoice, postInvoice, voidInvoice } from '@/lib/services/invoices';
 import { createOrder, getOrder, updateOrderStatus } from '@/lib/services/orders';
-import { addEvidence, deleteEvidence, getEvidenceFile, getDelivery, updateDelivery, DELIVERY_STATUSES, EVIDENCE_KINDS } from '@/lib/services/delivery';
+import { addEvidence, deleteEvidence, getEvidenceFile, getDelivery, updateDelivery, verifyEvidence, DELIVERY_STATUSES, EVIDENCE_KINDS } from '@/lib/services/delivery';
 import { canCreateOrder } from '@/lib/services/subscription';
 import {
   budgetVsActual, cashAccountsWithBalance, cashForecast, completeReconciliation, createCashAccount, createPayment,
@@ -278,6 +278,7 @@ export const tradeRoutes: RouteTable = {
         type, counterpartyId: b.str(body.counterpartyId), date: b.str(body.date, todayISO()),
         deliveryDate: b.str(body.deliveryDate) || undefined, notes: b.str(body.notes) || undefined,
         projectId: b.str(body.projectId) || undefined, status: body.status === 'draft' ? 'draft' : 'confirmed',
+        vehiclePlate: b.str(body.vehiclePlate) || null,
         lines: lines(body.lines),
       });
     },
@@ -326,6 +327,7 @@ export const tradeRoutes: RouteTable = {
       const manage = order.type === 'purchase' ? 'purchases.manage' : 'sales.manage';
       if (!has(info, 'evidence.manage') && !has(info, manage)) throw forbidden('Ruxsat etilmagan: evidence.manage', 'FORBIDDEN');
       const kind = b.str(body.kind, 'photo');
+      const isLoading = kind === 'loading';
       return addEvidence(db, ctx, params.id, {
         filename: b.str(body.filename, 'evidence.jpg'),
         mimeType: b.str(body.mimeType, 'image/jpeg'),
@@ -336,7 +338,17 @@ export const tradeRoutes: RouteTable = {
         lat: body.lat === undefined ? null : b.num(body.lat),
         lng: body.lng === undefined ? null : b.num(body.lng),
         takenAt: b.str(body.takenAt) || null,
+        // the loading photo records who loaded what, where and onto which vehicle
+        vehiclePlate: isLoading ? b.str(body.vehiclePlate) || null : null,
+        branchId: isLoading ? b.str(body.branchId) || info.branchId : null,
+        employeeId: isLoading ? info.employeeId : null,
       });
+    },
+  },
+  'POST /evidence/:id/verify': {
+    handler: ({ db, info, ctx, params, body }) => {
+      need(info, 'evidence.verify');
+      return verifyEvidence(db, ctx, params.id, { status: b.str(body.status), note: b.str(body.note) || null });
     },
   },
   'GET /evidence/:id': {

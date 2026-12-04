@@ -88,6 +88,33 @@ export const MIGRATIONS: Migration[] = [
       index(db, 'idx_audit_entity', 'audit_logs', 'company_id, entity_type, entity_id');
     },
   },
+  {
+    version: 5,
+    name: 'loading_photo_and_query_indexes',
+    up: (db) => {
+      // metadata of the "goods loaded onto the vehicle" photo and its review state
+      addColumn(db, 'order_evidence', 'vehicle_plate', 'TEXT');
+      addColumn(db, 'order_evidence', 'branch_id', 'TEXT');
+      addColumn(db, 'order_evidence', 'employee_id', 'TEXT');
+      addColumn(db, 'order_evidence', 'product_summary', 'TEXT');
+      addColumn(db, 'order_evidence', 'verification_status', "TEXT NOT NULL DEFAULT 'pending'");
+      addColumn(db, 'order_evidence', 'verified_by', 'TEXT');
+      addColumn(db, 'order_evidence', 'verified_at', 'TEXT');
+      addColumn(db, 'order_evidence', 'verification_note', 'TEXT');
+      addColumn(db, 'order_evidence', 'superseded_at', 'TEXT');
+      db.exec("UPDATE order_evidence SET verification_status = 'pending' WHERE verification_status IS NULL");
+      // joins and filters that were doing full scans
+      index(db, 'idx_order_evidence_kind', 'order_evidence', 'company_id, order_id, kind, uploaded_at');
+      index(db, 'idx_invoice_lines_invoice', 'invoice_lines', 'invoice_id');
+      index(db, 'idx_order_lines_order', 'order_lines', 'order_id');
+      index(db, 'idx_inv_status_due', 'invoices', 'company_id, type, status, due_date');
+      index(db, 'idx_je_company_status_date', 'journal_entries', 'company_id, status, date');
+      index(db, 'idx_pay_company_status_date', 'payments', 'company_id, status, date');
+      index(db, 'idx_stock_balances_product', 'stock_balances', 'company_id, product_id');
+      index(db, 'idx_notif_reads_user', 'notification_reads', 'user_id, notification_id');
+      index(db, 'idx_orders_type_status', 'orders', 'company_id, type, status, date');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

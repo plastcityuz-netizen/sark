@@ -44,6 +44,7 @@ export const PERMISSIONS = [
   'delivery.manage',
   'evidence.view',
   'evidence.manage',
+  'evidence.verify',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -92,6 +93,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'delivery.manage': 'Yetkazib berish holatini o‘zgartirish',
   'evidence.view': 'Buyurtma foto-dalillarini ko‘rish',
   'evidence.manage': 'Foto-dalil yuklash va o‘chirish',
+  'evidence.verify': 'Yuklangan rasmni tasdiqlash yoki rad etish',
 };
 
 /** Eleven roles, from full system control down to a single employee. */
@@ -164,7 +166,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'settings.manage',
     'subscription.view',
     'delivery.view',
-    'evidence.view',
+    'evidence.view', 'evidence.verify',
   ],
   accountant: [
     ...ACCOUNTANT,
@@ -181,7 +183,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'approvals.view', 'approvals.request',
     'reports.view', 'notifications.view',
     'delivery.view', 'delivery.manage',
-    'evidence.view', 'evidence.manage',
+    'evidence.view', 'evidence.manage', 'evidence.verify',
   ],
   warehouse_manager: [
     'dashboard.view', 'ai.use',
@@ -192,7 +194,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'documents.view', 'documents.manage',
     'approvals.view', 'approvals.request',
     'notifications.view',
-    'delivery.view', 'evidence.view',
+    'delivery.view', 'evidence.view', 'evidence.manage', 'evidence.verify',
   ],
   hr_manager: [
     'dashboard.view', 'ai.use',
