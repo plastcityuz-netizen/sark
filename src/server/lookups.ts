@@ -3,7 +3,7 @@
  */
 import type { DB } from '@/lib/db';
 import type { Option, ProductOption } from '@/components/app/line-form';
-import { listCustomers, listProducts, listSuppliers, listWarehouses } from '@/lib/services/catalog';
+import { listBranches, listCustomers, listProducts, listSuppliers, listWarehouses } from '@/lib/services/catalog';
 import { cashAccountsWithBalance } from '@/lib/services/finance';
 import { moneyShort } from '@/lib/format';
 
@@ -26,6 +26,10 @@ export function productOptions(db: DB, companyId: string, priceField: 'sale_pric
     price: Number(priceField === 'sale_price' ? p.sale_price : p.cost_price),
     unit: String(p.unit),
   }));
+}
+
+export function branchOptions(db: DB, companyId: string): Option[] {
+  return listBranches(db, companyId).filter((b) => b.is_active === 1).map((b) => ({ value: String(b.id), label: String(b.name) }));
 }
 
 export function cashAccountOptions(db: DB, companyId: string): Option[] {

@@ -197,7 +197,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Moliyaviy dinamika" subtitle="Tushum, xarajat, sof foyda va pul oqimi — chiziqli grafik" action={<Link href="/reports?report=pnl" className="text-xs font-medium text-brand hover:underline">P&L hisobot</Link>} />
-          <FinancialLineChart initial={d.series} periodKey={key} from={from} to={to} />
+          {/* remounted when the period changes so the chart always shows the series of the selected period */}
+          <FinancialLineChart key={`${key}|${from ?? ''}|${to ?? ''}|${d.series.granularity}`} initial={d.series} periodKey={key} from={from} to={to} />
         </Card>
 
         <Card>

@@ -10,8 +10,11 @@ import { Camera, CheckCircle2, Clock, Download, Eye, Loader2, MapPin, Pencil, Tr
 import { api, ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { dateTimeUz, dateUz } from '@/lib/format';
+import { compressImage, formatSize, toBase64 } from '@/lib/evidence-client';
+import { canModifyLoadingPhoto } from '@/lib/loading-photo';
 import { Badge, Card, CardHeader } from '@/components/ui/primitives';
 import { Button, Input, Select, Textarea, useToast } from '@/components/ui/controls';
+import { LoadingPhotoCard, type EvidenceItem } from './loading-photo';
 
 export interface DeliveryData {
   order: {
@@ -33,78 +36,49 @@ export interface DeliveryData {
     delivery_lng: number | null;
   };
   driver: { id: string; full_name: string; phone: string | null } | null;
-  evidence: Array<{
-    id: string;
-    kind: string;
-    title: string | null;
-    filename: string;
-    mime_type: string;
-    size: number;
-    note: string | null;
-    lat: number | null;
-    lng: number | null;
-    taken_at: string | null;
-    uploaded_by_name: string | null;
-    uploaded_at: string;
-  }>;
+  evidence: EvidenceItem[];
+  /** The loading photo that currently counts as proof (null when there is none). */
+  loading_photo: EvidenceItem | null;
+  /** Every loading photo of the order, replaced ones included. */
+  loading_photos: EvidenceItem[];
+  can_dispatch: boolean;
   history: Array<{ id: string; from_status: string | null; to_status: string; note: string | null; changed_by_name: string | null; changed_at: string }>;
 }
 
 export const DELIVERY_STATUS_LABELS: Record<string, string> = {
   pending: 'Kutilmoqda',
   assigned: 'Haydovchi tayinlangan',
+  loaded: 'Yuklangan',
+  dispatched: 'Jo‘natilgan',
   in_transit: 'Yo‘lda',
   delivered: 'Yetkazib berildi',
   failed: 'Yetkazilmadi',
   returned: 'Qaytarildi',
 };
 
+/** History entries that are not delivery statuses. */
+const EVENT_LABELS: Record<string, string> = {
+  evidence_removed: 'Dalil o‘chirildi',
+  evidence_verified: 'Rasm tasdiqlandi',
+  evidence_rejected: 'Rasm rad etildi',
+};
+
 const DELIVERY_TONE: Record<string, 'neutral' | 'info' | 'brand' | 'success' | 'danger' | 'warning'> = {
   pending: 'neutral',
   assigned: 'info',
+  loaded: 'brand',
+  dispatched: 'brand',
   in_transit: 'brand',
   delivered: 'success',
   failed: 'danger',
   returned: 'warning',
 };
 
-const STEPS = ['pending', 'assigned', 'in_transit', 'delivered'];
-const KIND_LABELS: Record<string, string> = { photo: 'Foto', signature: 'Imzo', document: 'Hujjat' };
+/** `in_transit` is the status orders had before "loaded → dispatched" existed. */
+const STEPS = ['pending', 'assigned', 'loaded', 'dispatched', 'delivered'];
+const STEP_OF: Record<string, string> = { in_transit: 'dispatched' };
+const KIND_LABELS: Record<string, string> = { photo: 'Foto', signature: 'Imzo', document: 'Hujjat', loading: 'Yuklangan rasm' };
 const MAX_BYTES = 5 * 1024 * 1024;
-
-/** Downscales an image to at most 1600 px and re-encodes it as JPEG. */
-async function compressImage(file: File): Promise<{ blob: Blob; mimeType: string }> {
-  const bitmap = await createImageBitmap(file);
-  const maxSide = 1600;
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Rasmni qayta ishlab bo‘lmadi');
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close?.();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-  if (!blob) throw new Error('Rasmni siqib bo‘lmadi');
-  return { blob, mimeType: 'image/jpeg' };
-}
-
-function toBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Faylni o‘qib bo‘lmadi'));
-    reader.onload = () => resolve(String(reader.result ?? '').split(',')[1] ?? '');
-    reader.readAsDataURL(blob);
-  });
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
 
 export function OrderDelivery({
   orderId,
@@ -112,14 +86,19 @@ export function OrderDelivery({
   drivers,
   canManage,
   canManageEvidence,
-  currentUserId,
+  canVerify,
+  actor,
+  companyName,
 }: {
   orderId: string;
   initial: DeliveryData;
   drivers: Array<{ id: string; full_name: string; phone: string | null }>;
   canManage: boolean;
   canManageEvidence: boolean;
-  currentUserId: string;
+  canVerify: boolean;
+  /** Signed-in user, used to decide whether the loading photo may be replaced. */
+  actor: { userId: string; role: string; permissions: string[] };
+  companyName: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -127,7 +106,7 @@ export function OrderDelivery({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [preview, setPreview] = useState<DeliveryData['evidence'][number] | null>(null);
+  const [preview, setPreview] = useState<EvidenceItem | null>(null);
   const [note, setNote] = useState('');
   const [kind, setKind] = useState<'photo' | 'signature' | 'document'>('photo');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -146,7 +125,16 @@ export function OrderDelivery({
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm((v) => ({ ...v, [k]: e.target.value }));
 
   const status = data.order.delivery_status;
-  const stepIndex = STEPS.indexOf(status);
+  const stepIndex = STEPS.indexOf(STEP_OF[status] ?? status);
+  const loadingPhoto = data.loading_photo;
+  const canModifyLoading = loadingPhoto ? canModifyLoadingPhoto(loadingPhoto, status, actor) : false;
+
+  /** Re-reads delivery, evidence and history from the server. */
+  const refresh = async () => {
+    const fresh = await api.get<DeliveryData>(`/orders/${orderId}/delivery`);
+    setData(fresh);
+    router.refresh();
+  };
 
   const save = async () => {
     setSaving(true);
@@ -258,6 +246,18 @@ export function OrderDelivery({
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <LoadingPhotoCard
+        orderId={orderId}
+        orderNumber={data.order.number}
+        companyName={companyName}
+        photo={loadingPhoto}
+        photos={data.loading_photos}
+        defaultPlate={data.order.vehicle_plate ?? ''}
+        canUpload={canManageEvidence}
+        canModify={canModifyLoading}
+        canVerify={canVerify}
+        onChanged={refresh}
+      />
       <Card className="p-4 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -273,7 +273,7 @@ export function OrderDelivery({
         </div>
 
         {/* stepper */}
-        <div className="mt-4 grid grid-cols-4 gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {STEPS.map((step, i) => {
             const reached = stepIndex >= i && status !== 'failed' && status !== 'returned';
             const current = step === status;
@@ -287,6 +287,7 @@ export function OrderDelivery({
                   'rounded-xl border px-2 py-2 text-left transition disabled:cursor-default',
                   current ? 'border-brand bg-brand-soft' : reached ? 'border-success/40 bg-success-soft/50' : 'border-border bg-surface-2/40',
                   canManage && !current && 'hover:border-brand/50',
+                  (step === 'loaded' || step === 'dispatched') && !data.can_dispatch && !reached && 'opacity-70',
                 )}
               >
                 <div className="flex items-center gap-1.5">
@@ -431,8 +432,8 @@ export function OrderDelivery({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Camera className="h-4 w-4 text-brand" />
-            <h2 className="text-sm font-semibold text-fg">Foto-dalillar</h2>
-            <Badge tone="neutral">{data.evidence.length}</Badge>
+            <h2 className="text-sm font-semibold text-fg">Yetkazish dalillari</h2>
+            <Badge tone="neutral">{data.evidence.filter((ev) => ev.kind !== 'loading').length}</Badge>
           </div>
         </div>
 
@@ -469,7 +470,7 @@ export function OrderDelivery({
         )}
 
         <div className="mt-3 grid grid-cols-3 gap-2">
-          {data.evidence.map((ev) => (
+          {data.evidence.filter((ev) => ev.kind !== 'loading').map((ev) => (
             <button
               key={ev.id}
               type="button"
@@ -481,7 +482,7 @@ export function OrderDelivery({
               <span className="absolute right-1 bottom-1 rounded bg-black/60 px-1 py-0.5 text-[9px] text-white">{KIND_LABELS[ev.kind] ?? ev.kind}</span>
             </button>
           ))}
-          {!data.evidence.length && <p className="col-span-3 py-6 text-center text-xs text-fg-muted">Hozircha dalil yo‘q.</p>}
+          {!data.evidence.some((ev) => ev.kind !== 'loading') && <p className="col-span-3 py-6 text-center text-xs text-fg-muted">Hozircha dalil yo‘q.</p>}
         </div>
       </Card>
 
@@ -494,7 +495,7 @@ export function OrderDelivery({
               <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg-subtle" />
               <div className="min-w-0 flex-1">
                 <div className="text-fg">
-                  {DELIVERY_STATUS_LABELS[h.to_status] ?? (h.to_status === 'evidence_removed' ? 'Dalil o‘chirildi' : h.to_status)}
+                  {DELIVERY_STATUS_LABELS[h.to_status] ?? EVENT_LABELS[h.to_status] ?? h.to_status}
                   {h.from_status && h.from_status !== h.to_status && (
                     <span className="text-fg-subtle"> ({DELIVERY_STATUS_LABELS[h.from_status] ?? h.from_status} →)</span>
                   )}

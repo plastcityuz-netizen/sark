@@ -128,23 +128,61 @@ const EQUITY_SECTIONS: Array<{ key: string; title: string; subtypes: string[] }>
   { key: 'retained', title: 'Taqsimlanmagan foyda (zarar)', subtypes: ['retained_earnings'] },
 ];
 
-export function balanceSheet(db: DB, companyId: string, asOf: string): BalanceSheet {
+/**
+ * One pass over the posted ledger up to `asOf`: the raw balance of every
+ * account plus the movement of the still-open periods. The dashboard needs the
+ * balance sheet, cash/bank/tax and inventory figures at the same date — taken
+ * from this snapshot they cost a single scan instead of one scan per figure.
+ */
+export interface LedgerSnapshot {
+  asOf: string;
+  rows: Array<{
+    id: string; code: string; name: string; type: string; subtype: string | null; normal_side: string;
+    /** debit − credit of all posted lines up to `asOf`. */
+    raw: number;
+    /** debit − credit of the non-closing lines after the last closed period. */
+    unclosed: number;
+  }>;
+  byCode: Map<string, number>;
+  /** Profit of the periods that are not closed yet (same as `unclosedProfit`). */
+  unclosedProfit: number;
+}
+
+export function ledgerSnapshot(db: DB, companyId: string, asOf: string): LedgerSnapshot {
+  const lastClosed = (
+    db
+      .prepare("SELECT MAX(end_date) AS d FROM accounting_periods WHERE company_id=? AND status='closed' AND end_date <= ?")
+      .get(companyId, asOf) as { d: string | null }
+  ).d ?? '';
   const rows = db
     .prepare(
       `SELECT a.id, a.code, a.name, a.type, a.subtype, a.normal_side,
-              COALESCE(SUM(jl.debit - jl.credit), 0) AS raw
+              COALESCE(SUM(jl.debit - jl.credit), 0) AS raw,
+              COALESCE(SUM(CASE WHEN j.is_closing=0 AND j.date > @lastClosed THEN jl.debit - jl.credit ELSE 0 END), 0) AS unclosed
        FROM accounts a
        JOIN journal_lines jl ON jl.account_id = a.id
        JOIN journal_entries j ON j.id = jl.entry_id
-       WHERE a.company_id=? AND j.company_id=? AND j.status='posted' AND j.date <= ?
-         AND a.type IN ('asset','liability','equity')
+       WHERE a.company_id=@companyId AND j.company_id=@companyId AND j.status='posted' AND j.date <= @asOf
        GROUP BY a.id
-       HAVING ABS(SUM(jl.debit - jl.credit)) > 0.005
        ORDER BY a.code`,
     )
-    .all(companyId, companyId, asOf) as Array<{
-    id: string; code: string; name: string; type: string; subtype: string | null; normal_side: string; raw: number;
-  }>;
+    .all({ companyId, asOf, lastClosed }) as LedgerSnapshot['rows'];
+  const byCode = new Map<string, number>();
+  let profit = 0;
+  for (const r of rows) {
+    byCode.set(r.code, round2(r.raw));
+    if (r.type === 'revenue' || r.type === 'expense') profit = round2(profit - r.unclosed);
+  }
+  return { asOf, rows, byCode, unclosedProfit: profit };
+}
+
+export function balanceSheet(db: DB, companyId: string, asOf: string): BalanceSheet {
+  return balanceSheetFromSnapshot(ledgerSnapshot(db, companyId, asOf));
+}
+
+export function balanceSheetFromSnapshot(snapshot: LedgerSnapshot): BalanceSheet {
+  const asOf = snapshot.asOf;
+  const rows = snapshot.rows.filter((r) => (r.type === 'asset' || r.type === 'liability' || r.type === 'equity') && Math.abs(r.raw) > 0.005);
 
   interface Bucket { accountId: string; code: string; name: string; subtype: string | null; amount: number; contra: boolean }
   const assetBuckets: Bucket[] = [];
@@ -184,7 +222,7 @@ export function balanceSheet(db: DB, companyId: string, asOf: string): BalanceSh
   const liabilities = build(LIABILITY_SECTIONS, liabilityBuckets);
   const equity = build(EQUITY_SECTIONS, equityBuckets);
 
-  const currentProfit = unclosedProfit(db, companyId, asOf);
+  const currentProfit = snapshot.unclosedProfit;
   if (Math.abs(currentProfit) > 0.005) {
     equity.push({
       key: 'current',
@@ -452,23 +490,32 @@ export function cashFlow(db: DB, companyId: string, from: string, to: string): C
     .get(companyId, from) as { bal: number };
   const opening = round2(openingRow.bal);
 
-  const cashLines = db
+  // Every posted line of the entries in the range, fetched once: the cash lines
+  // and the lines they are matched against. (Querying the counter lines per
+  // entry turned this statement into an N+1 on large ledgers.) The join order
+  // is fixed so the date range drives the scan.
+  const lines = db
     .prepare(
-      `SELECT jl.id, jl.entry_id, jl.debit, jl.credit
-       FROM journal_lines jl
-       JOIN journal_entries j ON j.id = jl.entry_id
+      `SELECT jl.entry_id, jl.debit, jl.credit, COALESCE(a.cf_category, 'other') AS cf,
+              (a.type='asset' AND a.subtype IN ('cash','bank')) AS is_cash
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
        JOIN accounts a ON a.id = jl.account_id
-       WHERE jl.company_id=? AND j.status='posted' AND j.date BETWEEN ? AND ?
-         AND a.type='asset' AND a.subtype IN ('cash','bank')`,
+       WHERE j.company_id=? AND j.status='posted' AND j.date BETWEEN ? AND ?`,
     )
-    .all(companyId, from, to) as Array<{ id: string; entry_id: string; debit: number; credit: number }>;
+    .all(companyId, from, to) as Array<{ entry_id: string; debit: number; credit: number; cf: string; is_cash: number }>;
 
-  const counterStmt = db.prepare(
-    `SELECT jl.debit, jl.credit, COALESCE(a.cf_category, 'other') AS cf
-     FROM journal_lines jl
-     JOIN accounts a ON a.id = jl.account_id
-     WHERE jl.entry_id=? AND NOT (a.type='asset' AND a.subtype IN ('cash','bank'))`,
-  );
+  const cashLines: Array<{ entry_id: string; debit: number; credit: number }> = [];
+  const countersByEntry = new Map<string, Array<{ debit: number; credit: number; cf: string }>>();
+  for (const l of lines) {
+    if (l.is_cash) {
+      cashLines.push(l);
+      continue;
+    }
+    const list = countersByEntry.get(l.entry_id);
+    if (list) list.push(l);
+    else countersByEntry.set(l.entry_id, [l]);
+  }
 
   const inMap = new Map<string, number>();
   const outMap = new Map<string, number>();
@@ -477,7 +524,7 @@ export function cashFlow(db: DB, companyId: string, from: string, to: string): C
   for (const cl of cashLines) {
     const net = round2(cl.debit - cl.credit); // + inflow, − outflow
     if (Math.abs(net) < 0.005) continue;
-    const counters = counterStmt.all(cl.entry_id) as Array<{ debit: number; credit: number; cf: string }>;
+    const counters = countersByEntry.get(cl.entry_id) ?? [];
     // weight by the opposite side of the entry
     const side = net > 0 ? 'credit' : 'debit';
     const weights = counters.map((c) => (side === 'credit' ? c.credit : c.debit));
@@ -546,10 +593,10 @@ export function ledgerBalanceBySubtype(db: DB, companyId: string, subtype: strin
   const row = db
     .prepare(
       `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS bal
-       FROM journal_lines jl
+       FROM accounts a
+       CROSS JOIN journal_lines jl ON jl.account_id = a.id AND jl.company_id = a.company_id
        JOIN journal_entries j ON j.id = jl.entry_id
-       JOIN accounts a ON a.id = jl.account_id
-       WHERE jl.company_id=? AND j.status='posted' ${asOf ? 'AND j.date <= ?' : ''} AND a.subtype=?`,
+       WHERE a.company_id=? AND j.status='posted' ${asOf ? 'AND j.date <= ?' : ''} AND a.subtype=?`,
     )
     .get(...(asOf ? [companyId, asOf, subtype] : [companyId, subtype])) as { bal: number };
   return round2(row.bal);

@@ -2,8 +2,7 @@ import type { DB } from '@/lib/db';
 import { addDays, addMonths, diffDays, eachMonth, endOfMonth, isValidDate, startOfMonth, startOfQuarter, startOfWeek, startOfYear, todayISO } from '@/lib/core/dates';
 import { growth, round2, sum2 } from '@/lib/core/money';
 import { unprocessable } from '@/lib/core/errors';
-import { accountBalance, accountByCode } from '@/lib/accounting/engine';
-import { balanceSheet, profitAndLoss } from '@/lib/accounting/reports';
+import { balanceSheetFromSnapshot, ledgerSnapshot, profitAndLoss } from '@/lib/accounting/reports';
 import { inventoryValueFromLedger, lowStockProducts } from './inventory';
 import { PERIOD_LABELS } from '@/lib/labels';
 export { PERIOD_LABELS };
@@ -78,42 +77,6 @@ export function resolvePeriod(key: string, today: string, from?: string, to?: st
   return { key: k, label: PERIOD_LABELS[k], from: f, to: t, prevFrom: pf, prevTo: pt };
 }
 
-interface LedgerRow {
-  entry_id: string;
-  date: string;
-  number: string;
-  description: string;
-  source_type: string | null;
-  source_id: string | null;
-  is_closing: number;
-  account_id: string;
-  code: string;
-  name: string;
-  type: string;
-  subtype: string | null;
-  debit: number;
-  credit: number;
-}
-
-function loadLedger(db: DB, companyId: string, from: string, to: string): LedgerRow[] {
-  return db
-    .prepare(
-      `SELECT j.id AS entry_id, j.date, j.number, j.description, j.source_type, j.source_id, j.is_closing,
-              a.id AS account_id, a.code, a.name, a.type, a.subtype, jl.debit, jl.credit
-       FROM journal_lines jl
-       JOIN journal_entries j ON j.id = jl.entry_id
-       JOIN accounts a ON a.id = jl.account_id
-       WHERE jl.company_id=? AND j.status='posted' AND j.date BETWEEN ? AND ?`,
-    )
-    .all(companyId, from, to) as LedgerRow[];
-}
-
-function bucketOf(date: string, gran: 'day' | 'week' | 'month'): string {
-  if (gran === 'day') return date;
-  if (gran === 'month') return date.slice(0, 7);
-  return startOfWeek(date);
-}
-
 export function pickGranularity(from: string, to: string): 'day' | 'week' | 'month' {
   const days = diffDays(from, to) + 1;
   return days <= 45 ? 'day' : days <= 180 ? 'week' : 'month';
@@ -135,6 +98,15 @@ export interface SeriesPoint {
  * from the posted ledger. `granularity` defaults to a sensible bucket for the
  * range; the dashboard lets the user switch it.
  */
+/**
+ * Revenue, expenses, profit and cash movement per day / week / month, computed
+ * from the posted ledger. `granularity` defaults to a sensible bucket for the
+ * range; the dashboard lets the user switch it.
+ *
+ * The aggregation runs in SQL and returns one row per bucket, so a year of
+ * ledger lines is never materialised as JavaScript objects. The join order is
+ * fixed (entries first) so the date range drives the scan.
+ */
 export function financialSeries(
   db: DB,
   companyId: string,
@@ -142,57 +114,46 @@ export function financialSeries(
   to: string,
   granularity?: 'day' | 'week' | 'month',
 ): { granularity: 'day' | 'week' | 'month'; points: SeriesPoint[] } {
-  const rows = loadLedger(db, companyId, from, to);
   const gran = granularity ?? pickGranularity(from, to);
-  const points = new Map<string, { revenue: number; cogs: number; expenses: number; cashIn: number; cashOut: number }>();
-  const ensure = (k: string) => {
-    let p = points.get(k);
-    if (!p) {
-      p = { revenue: 0, cogs: 0, expenses: 0, cashIn: 0, cashOut: 0 };
-      points.set(k, p);
-    }
-    return p;
-  };
-
-  // cash lines grouped by entry to exclude internal transfers
-  const entryCash = new Map<string, { cash: number; nonCash: number }>();
-  for (const r of rows) {
-    const isCash = r.type === 'asset' && (r.subtype === 'cash' || r.subtype === 'bank');
-    const cur = entryCash.get(r.entry_id) ?? { cash: 0, nonCash: 0 };
-    if (isCash) cur.cash++;
-    else cur.nonCash++;
-    entryCash.set(r.entry_id, cur);
-
-    if (r.is_closing) continue;
-    const p = ensure(bucketOf(r.date, gran));
-    if (r.type === 'revenue') p.revenue = round2(p.revenue + r.credit - r.debit);
-    else if (r.type === 'expense') {
-      p.expenses = round2(p.expenses + r.debit - r.credit);
-      if (r.subtype === 'cogs') p.cogs = round2(p.cogs + r.debit - r.credit);
-    }
-  }
-  for (const r of rows) {
-    const isCash = r.type === 'asset' && (r.subtype === 'cash' || r.subtype === 'bank');
-    if (!isCash) continue;
-    const info = entryCash.get(r.entry_id);
-    if (info && info.nonCash === 0) continue; // internal transfer
-    const p = ensure(bucketOf(r.date, gran));
-    if (r.debit > 0) p.cashIn = round2(p.cashIn + r.debit);
-    if (r.credit > 0) p.cashOut = round2(p.cashOut + r.credit);
-  }
-  const seriesPoints: SeriesPoint[] = [...points.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([key, p]) => ({
-      key,
-      label: gran === 'month' ? key : gran === 'week' ? key.slice(5) : key.slice(5).replace('-', '.'),
-      revenue: p.revenue,
-      expenses: p.expenses,
-      grossProfit: round2(p.revenue - p.cogs),
-      netProfit: round2(p.revenue - p.expenses),
-      cashIn: p.cashIn,
-      cashOut: p.cashOut,
-    }));
-  return { granularity: gran, points: seriesPoints };
+  // Monday of the week, like `startOfWeek`
+  const bucket = gran === 'day' ? 'j.date' : gran === 'month' ? "substr(j.date, 1, 7)" : "date(j.date, '-' || ((CAST(strftime('%w', j.date) AS INTEGER) + 6) % 7) || ' days')";
+  const rows = db
+    .prepare(
+      `SELECT ${bucket} AS key,
+              COALESCE(SUM(CASE WHEN j.is_closing=0 AND a.type='revenue' THEN jl.credit - jl.debit ELSE 0 END), 0) AS revenue,
+              COALESCE(SUM(CASE WHEN j.is_closing=0 AND a.type='expense' THEN jl.debit - jl.credit ELSE 0 END), 0) AS expenses,
+              COALESCE(SUM(CASE WHEN j.is_closing=0 AND a.type='expense' AND a.subtype='cogs' THEN jl.debit - jl.credit ELSE 0 END), 0) AS cogs,
+              COALESCE(SUM(CASE WHEN a.type='asset' AND a.subtype IN ('cash','bank') AND jl.debit > 0 AND EXISTS (
+                SELECT 1 FROM journal_lines jl2 JOIN accounts a2 ON a2.id = jl2.account_id
+                WHERE jl2.entry_id = j.id AND NOT (a2.type='asset' AND a2.subtype IN ('cash','bank'))
+              ) THEN jl.debit ELSE 0 END), 0) AS cash_in,
+              COALESCE(SUM(CASE WHEN a.type='asset' AND a.subtype IN ('cash','bank') AND jl.credit > 0 AND EXISTS (
+                SELECT 1 FROM journal_lines jl2 JOIN accounts a2 ON a2.id = jl2.account_id
+                WHERE jl2.entry_id = j.id AND NOT (a2.type='asset' AND a2.subtype IN ('cash','bank'))
+              ) THEN jl.credit ELSE 0 END), 0) AS cash_out
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
+       JOIN accounts a ON a.id = jl.account_id
+       WHERE j.company_id=? AND j.status='posted' AND j.date BETWEEN ? AND ?
+       GROUP BY key
+       ORDER BY key`,
+    )
+    .all(companyId, from, to) as Array<{ key: string; revenue: number; expenses: number; cogs: number; cash_in: number; cash_out: number }>;
+  const points: SeriesPoint[] = rows.map((r) => {
+    const revenue = round2(r.revenue);
+    const expenses = round2(r.expenses);
+    return {
+      key: r.key,
+      label: gran === 'month' ? r.key : gran === 'week' ? r.key.slice(5) : r.key.slice(5).replace('-', '.'),
+      revenue,
+      expenses,
+      grossProfit: round2(revenue - round2(r.cogs)),
+      netProfit: round2(revenue - expenses),
+      cashIn: round2(r.cash_in),
+      cashOut: round2(r.cash_out),
+    };
+  });
+  return { granularity: gran, points };
 }
 
 /** Receivables / payables from the invoice sub-ledger as of a date. */
@@ -229,12 +190,13 @@ export function agingBuckets(rows: Array<{ due_date: string; outstanding: number
   return buckets;
 }
 
-function taxObligations(db: DB, companyId: string, asOf: string): number {
-  const codes = ['4410', '5110', '5120', '5130', '5140'];
+const TAX_CODES = ['4410', '5110', '5120', '5130', '5140'];
+
+/** Tax payable: the credit balances of the tax accounts in a ledger snapshot. */
+function taxObligations(balances: Map<string, number>): number {
   let total = 0;
-  for (const code of codes) {
-    const acc = accountByCode(db, companyId, code);
-    const bal = accountBalance(db, companyId, acc.id, asOf); // debit − credit
+  for (const code of TAX_CODES) {
+    const bal = balances.get(code) ?? 0; // debit − credit
     if (bal < 0) total = round2(total - bal);
   }
   return total;
@@ -286,36 +248,36 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
   const prevExpenses = round2(prev.cogs + prev.operatingExpenses + prev.financialExpense + prev.otherExpense + prev.incomeTax);
 
   const asOf = period.to;
-  const cash = accountBalance(db, companyId, accountByCode(db, companyId, '3000').id, asOf);
-  const bank = round2(
-    accountBalance(db, companyId, accountByCode(db, companyId, '3100').id, asOf) +
-      accountBalance(db, companyId, accountByCode(db, companyId, '3200').id, asOf) +
-      accountBalance(db, companyId, accountByCode(db, companyId, '3300').id, asOf),
-  );
+  // cash, bank, tax, inventory and the balance-sheet check all come from one pass over the ledger
+  const snapshot = ledgerSnapshot(db, companyId, asOf);
+  const balances = snapshot.byCode;
+  const cash = balances.get('3000') ?? 0;
+  const bank = round2((balances.get('3100') ?? 0) + (balances.get('3200') ?? 0) + (balances.get('3300') ?? 0));
   const arRows = outstandingAsOf(db, companyId, 'sales', asOf);
   const apRows = outstandingAsOf(db, companyId, 'purchase', asOf);
   const receivable = sum2(arRows.map((r) => r.outstanding));
   const payable = sum2(apRows.map((r) => r.outstanding));
-  const inventory = inventoryValueFromLedger(db, companyId, asOf);
-  const tax = taxObligations(db, companyId, asOf);
+  let inventory = 0;
+  for (const r of snapshot.rows) {
+    if (r.type === 'asset' && (r.subtype === 'inventory' || r.subtype === 'wip')) inventory = round2(inventory + r.raw);
+  }
+  let tax = 0;
+  for (const code of TAX_CODES) {
+    const bal = balances.get(code) ?? 0;
+    if (bal < 0) tax = round2(tax - bal);
+  }
 
-  // ── Time series from the ledger ──
+  // ── Time series from the ledger (aggregated in SQL) ──
   const series = financialSeries(db, companyId, period.from, period.to, granularity);
-
-  // the period's ledger rows drive the expense structure below
-  const rows = loadLedger(db, companyId, period.from, period.to);
 
   // ── Monthly comparison (trailing 12 months ending at the period end) ──
   const monthsFrom = addMonths(startOfMonth(asOf), -11);
-  const monthlyRows = loadLedger(db, companyId, monthsFrom, asOf);
+  const monthlySeries = financialSeries(db, companyId, monthsFrom, asOf, 'month').points;
   const monthlyMap = new Map<string, { revenue: number; expenses: number }>();
   for (const m of eachMonth(monthsFrom, asOf)) monthlyMap.set(m, { revenue: 0, expenses: 0 });
-  for (const r of monthlyRows) {
-    if (r.is_closing) continue;
-    const p = monthlyMap.get(r.date.slice(0, 7));
-    if (!p) continue;
-    if (r.type === 'revenue') p.revenue = round2(p.revenue + r.credit - r.debit);
-    else if (r.type === 'expense') p.expenses = round2(p.expenses + r.debit - r.credit);
+  for (const p of monthlySeries) {
+    const cur = monthlyMap.get(p.key);
+    if (cur) monthlyMap.set(p.key, { revenue: p.revenue, expenses: p.expenses });
   }
   const monthly = [...monthlyMap.entries()].map(([month, p]) => ({
     month,
@@ -336,10 +298,19 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
     financial: { label: 'Moliyaviy xarajatlar', amount: 0 },
     income_tax: { label: 'Foyda solig‘i', amount: 0 },
   };
-  for (const r of rows) {
-    if (r.is_closing || r.type !== 'expense') continue;
+  const expenseRows = db
+    .prepare(
+      `SELECT a.subtype, COALESCE(SUM(jl.debit - jl.credit), 0) AS amount
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
+       JOIN accounts a ON a.id = jl.account_id
+       WHERE j.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date BETWEEN ? AND ? AND a.type='expense'
+       GROUP BY a.subtype`,
+    )
+    .all(companyId, period.from, period.to) as Array<{ subtype: string | null; amount: number }>;
+  for (const r of expenseRows) {
     const g = expGroups[r.subtype ?? 'other_expense'] ?? expGroups.other_expense;
-    g.amount = round2(g.amount + r.debit - r.credit);
+    g.amount = round2(r.amount);
   }
   const expenseBreakdown = Object.entries(expGroups)
     .map(([key, g]) => ({ key, label: g.label, amount: g.amount, pct: expenses > 0 ? round2((g.amount / expenses) * 100) : 0 }))
@@ -386,11 +357,12 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
   for (const r of arRows) outstandingByCustomer.set(r.counterparty_id, round2((outstandingByCustomer.get(r.counterparty_id) ?? 0) + r.outstanding));
   const customerNames = new Map<string, string>();
   for (const r of arRows) customerNames.set(r.counterparty_id, r.counterparty_name);
-  for (const id of byCustomer.keys()) {
-    if (!customerNames.has(id)) {
-      const c = db.prepare('SELECT name FROM customers WHERE id=?').get(id) as { name: string } | undefined;
-      if (c) customerNames.set(id, c.name);
-    }
+  const unnamed = [...byCustomer.keys()].filter((id) => !customerNames.has(id));
+  if (unnamed.length) {
+    const rowsIn = db
+      .prepare(`SELECT id, name FROM customers WHERE company_id=? AND id IN (${unnamed.map(() => '?').join(',')})`)
+      .all(companyId, ...unnamed) as Array<{ id: string; name: string }>;
+    for (const c of rowsIn) customerNames.set(c.id, c.name);
   }
 
   const salesRevenue = sum2(salesRows.map((s) => s.line_total));
@@ -449,7 +421,7 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
   const daysInPeriod = Math.max(1, diffDays(period.from, period.to) + 1);
   const dso = salesRevenue > 0 ? Math.round((receivable / salesRevenue) * daysInPeriod) : 0;
 
-  const bs = balanceSheet(db, companyId, asOf);
+  const bs = balanceSheetFromSnapshot(snapshot);
   const lowStock = lowStockProducts(db, companyId).slice(0, 8).map((p) => ({ id: p.id, sku: p.sku, name: p.name, qty: p.qty, minStock: p.min_stock, unit: p.unit }));
 
   return {
@@ -502,53 +474,35 @@ export function businessAnalytics(db: DB, companyId: string, periodKey: string, 
   const asOf = period.to;
   const pnl = profitAndLoss(db, companyId, period.from, period.to);
   const prev = profitAndLoss(db, companyId, period.prevFrom, period.prevTo);
-  const bs = balanceSheet(db, companyId, asOf);
+  const snapshot = ledgerSnapshot(db, companyId, asOf);
+  const bs = balanceSheetFromSnapshot(snapshot);
   const days = Math.max(1, diffDays(period.from, period.to) + 1);
   const prevDays = Math.max(1, diffDays(period.prevFrom, period.prevTo) + 1);
 
-  // Monthly trend (trailing 12 months)
+  // Monthly trend (trailing 12 months), aggregated in SQL
   const monthsFrom = addMonths(startOfMonth(asOf), -11);
-  const trendRows = loadLedger(db, companyId, monthsFrom, asOf);
-  const trendMap = new Map<string, { revenue: number; cogs: number; expenses: number; cashIn: number; cashOut: number }>();
-  for (const m of eachMonth(monthsFrom, asOf)) trendMap.set(m, { revenue: 0, cogs: 0, expenses: 0, cashIn: 0, cashOut: 0 });
-  const entryCash = new Map<string, { cash: number; nonCash: number }>();
-  for (const r of trendRows) {
-    const isCash = r.type === 'asset' && (r.subtype === 'cash' || r.subtype === 'bank');
-    const e = entryCash.get(r.entry_id) ?? { cash: 0, nonCash: 0 };
-    if (isCash) e.cash++; else e.nonCash++;
-    entryCash.set(r.entry_id, e);
-    if (r.is_closing) continue;
-    const p = trendMap.get(r.date.slice(0, 7));
-    if (!p) continue;
-    if (r.type === 'revenue') p.revenue = round2(p.revenue + r.credit - r.debit);
-    else if (r.type === 'expense') {
-      p.expenses = round2(p.expenses + r.debit - r.credit);
-      if (r.subtype === 'cogs') p.cogs = round2(p.cogs + r.debit - r.credit);
-    }
-  }
-  for (const r of trendRows) {
-    const isCash = r.type === 'asset' && (r.subtype === 'cash' || r.subtype === 'bank');
-    if (!isCash) continue;
-    const e = entryCash.get(r.entry_id);
-    if (e && e.nonCash === 0) continue;
-    const p = trendMap.get(r.date.slice(0, 7));
-    if (!p) continue;
-    p.cashIn = round2(p.cashIn + r.debit);
-    p.cashOut = round2(p.cashOut + r.credit);
-  }
-  const trend = [...trendMap.entries()].map(([month, p]) => ({
-    month,
-    revenue: p.revenue,
-    cogs: p.cogs,
-    expenses: p.expenses,
-    grossProfit: round2(p.revenue - p.cogs),
-    netProfit: round2(p.revenue - p.expenses),
-    grossMargin: p.revenue > 0 ? round2(((p.revenue - p.cogs) / p.revenue) * 100) : 0,
-    netMargin: p.revenue > 0 ? round2(((p.revenue - p.expenses) / p.revenue) * 100) : 0,
-    cashIn: p.cashIn,
-    cashOut: p.cashOut,
-    netCash: round2(p.cashIn - p.cashOut),
-  }));
+  const trendPoints = new Map(financialSeries(db, companyId, monthsFrom, asOf, 'month').points.map((p) => [p.key, p]));
+  const trend = eachMonth(monthsFrom, asOf).map((month) => {
+    const p = trendPoints.get(month);
+    const revenue = p?.revenue ?? 0;
+    const cogs = p ? round2(revenue - p.grossProfit) : 0;
+    const expenses = p?.expenses ?? 0;
+    const cashIn = p?.cashIn ?? 0;
+    const cashOut = p?.cashOut ?? 0;
+    return {
+      month,
+      revenue,
+      cogs,
+      expenses,
+      grossProfit: round2(revenue - cogs),
+      netProfit: round2(revenue - expenses),
+      grossMargin: revenue > 0 ? round2(((revenue - cogs) / revenue) * 100) : 0,
+      netMargin: revenue > 0 ? round2(((revenue - expenses) / revenue) * 100) : 0,
+      cashIn,
+      cashOut,
+      netCash: round2(cashIn - cashOut),
+    };
+  });
 
   // Sales lines for the period
   const salesLines = db
@@ -600,12 +554,20 @@ export function businessAnalytics(db: DB, companyId: string, periodKey: string, 
   const customerNames = new Map<string, string>();
   for (const r of arRows) customerNames.set(r.counterparty_id, r.counterparty_name);
 
+  const unnamed = [...customerMap.keys()].filter((id) => !customerNames.has(id));
+  if (unnamed.length) {
+    const rowsIn = db
+      .prepare(`SELECT id, name FROM customers WHERE company_id=? AND id IN (${unnamed.map(() => '?').join(',')})`)
+      .all(companyId, ...unnamed) as Array<{ id: string; name: string }>;
+    for (const c of rowsIn) customerNames.set(c.id, c.name);
+  }
+
   const customers = [...customerMap.values()]
     .map((c) => {
       const debt = arByCustomer.get(c.id) ?? { outstanding: 0, overdue: 0, oldest: 0 };
       return {
         id: c.id,
-        name: customerNames.get(c.id) ?? (db.prepare('SELECT name FROM customers WHERE id=?').get(c.id) as { name: string } | undefined)?.name ?? '—',
+        name: customerNames.get(c.id) ?? '—',
         revenue: c.revenue,
         cost: c.cost,
         profit: round2(c.revenue - c.cost),
@@ -634,8 +596,10 @@ export function businessAnalytics(db: DB, companyId: string, periodKey: string, 
     db
       .prepare(
         `SELECT a.id, a.code, a.name, a.subtype, COALESCE(SUM(jl.debit - jl.credit), 0) AS amount
-         FROM journal_lines jl JOIN journal_entries j ON j.id = jl.entry_id JOIN accounts a ON a.id = jl.account_id
-         WHERE jl.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date BETWEEN ? AND ? AND a.type='expense'
+         FROM journal_entries j
+         CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
+         JOIN accounts a ON a.id = jl.account_id
+         WHERE j.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date BETWEEN ? AND ? AND a.type='expense'
          GROUP BY a.id HAVING ABS(SUM(jl.debit - jl.credit)) > 0.01 ORDER BY amount DESC`,
       )
       .all(companyId, f, t) as Array<{ id: string; code: string; name: string; subtype: string | null; amount: number }>;
@@ -651,8 +615,10 @@ export function businessAnalytics(db: DB, companyId: string, periodKey: string, 
   const topExpenseEntries = db
     .prepare(
       `SELECT j.id, j.number, j.date, j.description, jl.debit - jl.credit AS amount, a.code, a.name
-       FROM journal_lines jl JOIN journal_entries j ON j.id = jl.entry_id JOIN accounts a ON a.id = jl.account_id
-       WHERE jl.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date BETWEEN ? AND ? AND a.type='expense' AND a.subtype != 'cogs'
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
+       JOIN accounts a ON a.id = jl.account_id
+       WHERE j.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date BETWEEN ? AND ? AND a.type='expense' AND a.subtype != 'cogs'
        ORDER BY amount DESC LIMIT 10`,
     )
     .all(companyId, period.from, period.to);
@@ -724,7 +690,7 @@ export function businessAnalytics(db: DB, companyId: string, periodKey: string, 
       netProfit: pnl.netProfit, prevNetProfit: prev.netProfit, netProfitGrowth: growth(pnl.netProfit, prev.netProfit),
       grossMargin: pnl.grossMargin, prevGrossMargin: prev.grossMargin,
       netMargin: pnl.netMargin, prevNetMargin: prev.netMargin,
-      cash: cashTotal, receivable, payable, inventory: inventoryValue, tax: taxObligations(db, companyId, asOf),
+      cash: cashTotal, receivable, payable, inventory: inventoryValue, tax: taxObligations(snapshot.byCode),
       totalAssets, totalLiabilities, totalEquity,
       salesInvoices: new Set(salesLines.map((s) => s.invoice_id)).size,
       avgCheck: new Set(salesLines.map((s) => s.invoice_id)).size ? round2(salesRevenue / new Set(salesLines.map((s) => s.invoice_id)).size) : 0,

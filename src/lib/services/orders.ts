@@ -24,6 +24,8 @@ export interface OrderInput {
   notes?: string;
   projectId?: string;
   status?: 'draft' | 'confirmed';
+  /** Vehicle the goods are loaded onto (shown on the loading photo). */
+  vehiclePlate?: string | null;
 }
 
 export function createOrder(db: DB, ctx: Ctx, input: OrderInput) {
@@ -60,14 +62,15 @@ export function createOrder(db: DB, ctx: Ctx, input: OrderInput) {
 
     const id = newId('ord');
     const number = nextNumber(db, ctx.companyId, input.type === 'sales' ? 'sales_order' : 'purchase_order', input.date.slice(0, 4));
+    const plate = input.vehiclePlate?.trim().toUpperCase().replace(/\s+/g, ' ') || null;
     db.prepare(
       `INSERT INTO orders (id, company_id, type, number, counterparty_id, date, delivery_date, status, subtotal,
-        discount_total, tax_total, total, notes, project_id, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        discount_total, tax_total, total, notes, project_id, created_by, created_at, vehicle_plate)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id, ctx.companyId, input.type, number, input.counterpartyId, input.date, input.deliveryDate ?? null,
       needsApproval ? 'pending_approval' : requestedStatus, subtotal, round2(subtotal - net), taxTotal, total,
-      input.notes ?? null, input.projectId ?? null, ctx.userId, nowISO(),
+      input.notes ?? null, input.projectId ?? null, ctx.userId, nowISO(), plate,
     );
     const stmt = db.prepare(
       `INSERT INTO order_lines (id, order_id, product_id, description, qty, price, discount_pct, tax_rate, tax_amount, total, qty_invoiced)

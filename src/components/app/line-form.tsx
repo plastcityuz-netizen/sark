@@ -8,7 +8,10 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
 import { money } from '@/lib/format';
+import { compressImage, evidenceFilename, takenAtOf, toBase64, uploadEvidence } from '@/lib/evidence-client';
+import { LOADING_PHOTO_TITLE } from '@/lib/loading-photo';
 import { useToast } from '@/components/ui/controls';
+import { LoadingPhotoField } from './loading-photo';
 
 export interface Option {
   value: string;
@@ -30,6 +33,7 @@ interface Line {
 
 export function DocumentForm({
   mode, type, counterparties, products, warehouses, trigger, defaultCounterpartyId, defaultStatus,
+  branches, defaultBranchId, companyName, employeeName,
 }: {
   mode: 'invoice' | 'order';
   type: 'sales' | 'purchase';
@@ -39,6 +43,11 @@ export function DocumentForm({
   trigger: ReactNode;
   defaultCounterpartyId?: string;
   defaultStatus?: 'draft' | 'posted' | 'confirmed';
+  /** Orders only: where the loading photo is taken and who stores it. */
+  branches?: Option[];
+  defaultBranchId?: string;
+  companyName?: string;
+  employeeName?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -53,6 +62,15 @@ export function DocumentForm({
   const [notes, setNotes] = useState('');
   const [status, setStatus] = useState<'draft' | 'posted' | 'confirmed'>(defaultStatus ?? (mode === 'invoice' ? 'posted' : 'confirmed'));
   const [lines, setLines] = useState<Line[]>([{ key: 1, productId: '', qty: '1', price: '', discountPct: '0' }]);
+  // loading photo (orders only)
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [vehiclePlate, setVehiclePlate] = useState('');
+  const [branchId, setBranchId] = useState(defaultBranchId ?? '');
+  const [progress, setProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploaded, setUploaded] = useState(false);
+  const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
+  const isOrder = mode === 'order';
 
   const priceOf = (productId: string) => products.find((p) => p.value === productId)?.price ?? 0;
   const totals = useMemo(() => {
@@ -70,10 +88,58 @@ export function DocumentForm({
   const removeLine = (key: number) => setLines((prev) => (prev.length > 1 ? prev.filter((l) => l.key !== key) : prev));
   const patch = (key: number, changes: Partial<Line>) => setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...changes } : l)));
 
+  const close = () => {
+    setOpen(false);
+    setError(null);
+    setUploadError(null);
+    setUploaded(false);
+    setProgress(null);
+    setCreatedOrderId(null);
+    setPhotoFile(null);
+    setVehiclePlate('');
+  };
+
+  /** Uploads the chosen loading photo for an order that already exists. */
+  const uploadPhoto = async (orderId: string, file: File) => {
+    setProgress(0);
+    setUploadError(null);
+    try {
+      const { blob, mimeType } = await compressImage(file);
+      const dataBase64 = await toBase64(blob);
+      await uploadEvidence(
+        orderId,
+        {
+          filename: evidenceFilename(file),
+          mimeType,
+          dataBase64,
+          kind: 'loading',
+          title: LOADING_PHOTO_TITLE,
+          vehiclePlate: vehiclePlate.trim(),
+          branchId: branchId || null,
+          takenAt: takenAtOf(file),
+        },
+        setProgress,
+      );
+      setUploaded(true);
+      return true;
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Rasmni yuklab bo‘lmadi';
+      setUploadError(`Buyurtma yaratildi, lekin rasm yuklanmadi: ${msg}. Rasmni buyurtma sahifasida qayta yuklang.`);
+      return false;
+    } finally {
+      setProgress(null);
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isOrder && photoFile && !vehiclePlate.trim()) {
+      setError('Rasm uchun avtomobil raqamini kiriting');
+      return;
+    }
     setLoading(true);
     setError(null);
+    setUploadError(null);
     try {
       const payload = {
         type,
@@ -82,12 +148,30 @@ export function DocumentForm({
         ...(mode === 'invoice' ? { dueDate: dueDate || undefined, warehouseId: warehouseId || undefined } : { deliveryDate: dueDate || undefined }),
         notes: notes || undefined,
         status,
+        ...(isOrder && vehiclePlate.trim() ? { vehiclePlate: vehiclePlate.trim() } : {}),
         lines: lines.map((l) => ({ productId: l.productId, qty: Number(l.qty), price: l.price === '' ? undefined : Number(l.price), discountPct: Number(l.discountPct) || 0 })),
       };
       const res = await api.post<{ id?: string; invoice?: { id: string }; order?: { id: string }; duplicate?: boolean }>(mode === 'invoice' ? '/invoices' : '/orders', payload);
-      toast(mode === 'invoice' ? 'Hisob-faktura yaratildi' : 'Buyurtma yaratildi');
-      setOpen(false);
       const id = res.invoice?.id ?? res.order?.id ?? res.id;
+      if (isOrder && id && photoFile) {
+        // the order exists now, so the photo can be stored against its id
+        setCreatedOrderId(id);
+        setLoading(false);
+        const ok = await uploadPhoto(id, photoFile);
+        if (ok) {
+          toast('Buyurtma yaratildi va rasm yuklandi');
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          close();
+          router.push(`/orders/${id}`);
+          router.refresh();
+        } else {
+          toast('Buyurtma yaratildi', 'info');
+          router.refresh();
+        }
+        return;
+      }
+      toast(mode === 'invoice' ? 'Hisob-faktura yaratildi' : 'Buyurtma yaratildi');
+      close();
       router.refresh();
       if (id && mode === 'invoice') router.push(`/invoices/${id}`);
     } catch (err) {
@@ -109,7 +193,7 @@ export function DocumentForm({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/45" onClick={() => setOpen(false)} />
+      <div className="absolute inset-0 bg-black/45" onClick={close} />
       <form onSubmit={submit} className="animate-fade relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
         <div className="border-b border-border px-5 py-3.5">
           <h2 className="text-sm font-semibold text-fg">
@@ -245,14 +329,49 @@ export function DocumentForm({
             </table>
           </div>
           <p className="text-[11px] text-fg-subtle">QQS va jami summa serverda hisoblanadi. Xarid hujjatlarida tannarx narxi ko‘rsatiladi.</p>
+
+          {isOrder && (
+            <LoadingPhotoField
+              file={photoFile}
+              onFile={(f) => { setPhotoFile(f); setUploaded(false); setUploadError(null); }}
+              vehiclePlate={vehiclePlate}
+              onVehiclePlate={setVehiclePlate}
+              disabled={loading || createdOrderId !== null}
+              progress={progress}
+              uploaded={uploaded}
+              error={uploadError}
+              context={{ employeeName, companyName, branchName: branches?.find((b) => b.value === branchId)?.label ?? null }}
+              branchOptions={branches}
+              branchId={branchId}
+              onBranchId={setBranchId}
+            />
+          )}
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border bg-surface-2/50 px-5 py-3">
-          <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-lg px-3 text-[13px] text-fg-muted hover:bg-surface-2">
-            Bekor qilish
-          </button>
-          <button type="submit" disabled={loading} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand hover:bg-brand-hover disabled:opacity-60">
-            {loading ? 'Saqlanmoqda…' : 'Saqlash'}
-          </button>
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-2/50 px-5 py-3">
+          {createdOrderId ? (
+            <>
+              <button type="button" onClick={close} className="h-9 rounded-lg px-3 text-[13px] text-fg-muted hover:bg-surface-2">
+                Yopish
+              </button>
+              {uploadError && photoFile && (
+                <button type="button" onClick={() => void uploadPhoto(createdOrderId, photoFile)} disabled={progress !== null} className="h-9 rounded-lg border border-border px-3 text-[13px] font-medium text-fg hover:bg-surface-2 disabled:opacity-60">
+                  Qayta urinish
+                </button>
+              )}
+              <button type="button" onClick={() => { close(); router.push(`/orders/${createdOrderId}`); }} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand hover:bg-brand-hover">
+                Buyurtmaga o‘tish
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={close} className="h-9 rounded-lg px-3 text-[13px] text-fg-muted hover:bg-surface-2">
+                Bekor qilish
+              </button>
+              <button type="submit" disabled={loading || progress !== null} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand hover:bg-brand-hover disabled:opacity-60">
+                {loading ? 'Saqlanmoqda…' : progress !== null ? `Rasm yuklanmoqda… ${progress}%` : 'Saqlash'}
+              </button>
+            </>
+          )}
         </div>
       </form>
     </div>

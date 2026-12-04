@@ -423,10 +423,10 @@ export function inventoryValueFromLedger(db: DB, companyId: string, asOf?: strin
   const row = db
     .prepare(
       `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS bal
-       FROM journal_lines jl
+       FROM accounts a
+       CROSS JOIN journal_lines jl ON jl.account_id = a.id AND jl.company_id = a.company_id
        JOIN journal_entries j ON j.id = jl.entry_id
-       JOIN accounts a ON a.id = jl.account_id
-       WHERE jl.company_id=? AND j.status='posted' ${asOf ? 'AND j.date <= ?' : ''}
+       WHERE a.company_id=? AND j.status='posted' ${asOf ? 'AND j.date <= ?' : ''}
          AND a.type='asset' AND a.subtype IN ('inventory','wip')`,
     )
     .get(...(asOf ? [companyId, asOf] : [companyId])) as { bal: number };

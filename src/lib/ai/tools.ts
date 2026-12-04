@@ -249,8 +249,10 @@ export const CFO_TOOLS: CfoTool[] = [
       const rows = c.db
         .prepare(
           `SELECT a.code, a.name, ROUND(SUM(jl.debit - jl.credit), 2) AS amount
-           FROM journal_lines jl JOIN journal_entries j ON j.id = jl.entry_id JOIN accounts a ON a.id = jl.account_id
-           WHERE jl.company_id=? AND j.status='posted' AND j.is_closing=0 AND a.type='expense' AND j.date BETWEEN ? AND ?
+           FROM journal_entries j
+           CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
+           JOIN accounts a ON a.id = jl.account_id
+           WHERE j.company_id=? AND j.status='posted' AND j.is_closing=0 AND a.type='expense' AND j.date BETWEEN ? AND ?
            GROUP BY a.id HAVING amount > 0.01 ORDER BY amount DESC LIMIT ?`,
         )
         .all(c.companyId, p.from, p.to, intArg(args.limit, 10, 1, 20)) as Array<{ code: string; name: string; amount: number }>;
