@@ -41,7 +41,7 @@ export default async function AiPage() {
           )
         }
       />
-      <AiWorkspace suggestions={SUGGESTED_QUESTIONS} conversations={conversations} allowance={allowance} />
+      <AiWorkspace suggestions={SUGGESTED_QUESTIONS} conversations={conversations} allowance={allowance} userName={info.user.fullName} />
     </div>
   );
 }

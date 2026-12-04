@@ -67,8 +67,8 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-brand text-on-brand hover:bg-brand-hover shadow-sm',
-  secondary: 'bg-surface text-fg border border-border hover:bg-surface-2',
+  primary: 'bg-brand text-on-brand hover:bg-brand-hover shadow-[0_0_20px_-6px_rgb(255_121_0/0.7)]',
+  secondary: 'bg-surface-2/70 text-fg border border-border hover:bg-surface-3 hover:border-border-strong',
   ghost: 'bg-transparent text-fg-muted hover:bg-surface-2 hover:text-fg',
   danger: 'bg-danger text-on-danger hover:opacity-90 shadow-sm',
   success: 'bg-success text-on-success hover:opacity-90 shadow-sm',
@@ -92,7 +92,7 @@ export function Button({ variant = 'primary', size = 'md', loading, icon, childr
       {...rest}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center rounded-lg font-medium transition focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex items-center justify-center rounded-full font-medium transition focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60',
         VARIANT[variant],
         SIZE[size],
         className,
@@ -108,7 +108,7 @@ export function LinkButton({ href, children, variant = 'secondary', size = 'md',
   return (
     <a
       href={href}
-      className={cn('inline-flex items-center justify-center rounded-lg font-medium transition focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none', VARIANT[variant], SIZE[size], className)}
+      className={cn('inline-flex items-center justify-center rounded-full font-medium transition focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none', VARIANT[variant], SIZE[size], className)}
     >
       {icon}
       {children}
@@ -118,7 +118,7 @@ export function LinkButton({ href, children, variant = 'secondary', size = 'md',
 
 /* ───────────── Inputs ───────────── */
 
-const FIELD = 'w-full rounded-lg border border-border bg-surface px-3 text-[13px] text-fg placeholder:text-fg-subtle transition focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none disabled:bg-surface-2 disabled:text-fg-muted';
+const FIELD = 'w-full rounded-xl border border-border bg-surface-2/60 px-3 text-[13px] text-fg placeholder:text-fg-subtle transition focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none disabled:bg-surface-2 disabled:text-fg-muted';
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn(FIELD, 'h-9', className)} />;
@@ -176,8 +176,8 @@ export function Modal({
   const width = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size];
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} />
-      <div role="dialog" aria-modal="true" className={cn('animate-fade relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl', width)}>
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
+      <div role="dialog" aria-modal="true" className={cn('popover animate-fade relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl shadow-2xl', width)}>
         <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-3.5">
           <div>
             <h2 className="text-sm font-semibold text-fg">{title}</h2>

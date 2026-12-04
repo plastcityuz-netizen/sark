@@ -17,7 +17,7 @@ npm run db:seed        # demo ma’lumotlarni qayta yaratish (--reset)
 npm run db:reset       # bazani tozalab, demo ma’lumotlarni qayta yaratish
 npm run typecheck
 npm run test:integrity # buxgalteriya yadrosi tekshiruvlari (43 ta)
-npm run test:api       # API smoke testi (46 ta) — server ishlab turishi kerak
+npm run test:api       # API smoke testi (59 ta) — server ishlab turishi kerak
 ```
 
 `test:api` ishlaydigan serverga so‘rov yuboradi: `API_BASE=http://127.0.0.1:3000 npm run test:api`.
@@ -27,10 +27,11 @@ npm run test:api       # API smoke testi (46 ta) — server ishlab turishi kerak
 - **Buxgalteriya yadrosi**: ikki tomonlama yozuv, hisoblar rejasi, davr yopilishi, bank moslashtirishi, moliyaviy hisobotlar.
 - **Modullar**: sotuv, xarid, buyurtmalar, to‘lovlar, ombor, ishlab chiqarish, HR, soliqlar, aktivlar, loyihalar, hujjatlar, tasdiqlar.
 - **AI CFO**: savolga javob, tahlil, prognoz va tavsiyalar; Gemini ulanganda tool-calling, oqimli javob va ovozli yordamchi.
-- **3D yordamchi**: sakkiz holatli robot (`idle`, `listening`, `thinking`, `speaking`, `happy`, `error`, `warning`, `sleeping`).
+- **3D yordamchi**: sakkiz holatli robot (`idle`, `listening`, `thinking`, `speaking`, `happy`, `error`, `warning`, `sleeping`); WebGL bo‘lmaganda rasm zaxirasi ko‘rsatiladi.
+- **Interfeys**: tungi va kunduzgi mavzu (tanlov brauzerda saqlanadi), shisha panellar, mobil moslashuv.
 - **Obuna va to‘lovlar**: to‘rt tarif, promo-kodlar, Click/Payme (sandbox), to‘lov webhook’i, hisob-fakturalar.
 - **Yetkazib berish**: haydovchi biriktirish, holat tarixi, foto/imzo/hujjat dalillari.
-- **Xavfsizlik**: 11 rol, 43 ta ruxsat, email tasdiqlash, parolni tiklash, rate-limit.
+- **Xavfsizlik**: 11 rol, 44 ta ruxsat, email tasdiqlash, parolni tiklash, rate-limit.
 
 ## Marshrutlar
 
@@ -43,7 +44,7 @@ npm run test:api       # API smoke testi (46 ta) — server ishlab turishi kerak
 | `/sales`, `/purchases`, `/orders`, `/payments`, `/customers`, `/products`, `/invoices` | Savdo va xarid |
 | `/inventory`, `/manufacturing` | Ombor va ishlab chiqarish |
 | `/accounting`, `/finance`, `/taxes`, `/assets` | Moliya |
-| `/hr`, `/projects`, `/documents` | Tashkilot |
+| `/hr`, `/projects`, `/projects/[id]`, `/documents` | Tashkilot |
 | `/notifications`, `/settings`, `/subscription` | Tizim |
 
 Eski `/app/<bo‘lim>` manzillari 308 yo‘naltirish bilan yangi manzilga o‘tadi (`/app/ai` → `/ai-cfo`, `/app/production` → `/manufacturing`).
