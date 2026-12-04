@@ -441,7 +441,7 @@ export function ActionLink({ action }: { action: AiAction }) {
   else if (action.type === 'reminder') href = '/invoices?type=sales&status=overdue';
   else if (typeof p.link === 'string') href = p.link;
   return (
-    <Link href={href} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-xs transition hover:border-brand/40 hover:bg-brand-soft/40">
+    <Link href={href} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-xs transition hover:border-brand/40 hover:bg-brand-soft/40">
       <div className="min-w-0">
         <div className="font-medium text-fg">{action.label}</div>
         {action.description && <div className="truncate text-[11px] text-fg-muted">{action.description}</div>}
@@ -454,7 +454,7 @@ export function ActionLink({ action }: { action: AiAction }) {
 export function EvidenceTable({ rows }: { rows: EvidenceRecord[] }) {
   if (!rows.length) return null;
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-left text-[11px]">
         <thead className="bg-surface-2 text-fg-subtle">
           <tr>
@@ -483,7 +483,7 @@ export function MessageBubble({ message, onSpeak, speaking }: { message: ChatMes
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-brand px-3.5 py-2 text-[13px] text-on-brand shadow-[0_0_24px_-8px_rgb(255_121_0/0.8)]">
+        <div className="btn-primary max-w-[85%] rounded-2xl rounded-br-sm px-3.5 py-2 text-[13px]">
           {message.isVoice && <Mic className="mr-1.5 inline h-3 w-3 opacity-80" />}
           {message.content}
         </div>
@@ -496,7 +496,7 @@ export function MessageBubble({ message, onSpeak, speaking }: { message: ChatMes
     <div className="flex gap-2.5">
       <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[11px] font-bold text-brand">AI</span>
       <div className="min-w-0 max-w-[92%] space-y-2.5">
-        <div className="rounded-2xl rounded-tl-sm border border-border bg-surface-2/50 px-3.5 py-2.5">
+        <div className="rounded-2xl rounded-tl-sm border border-border bg-surface-2/70 px-3.5 py-2.5">
           {tools.length > 0 && (
             <div className="mb-1.5 flex flex-wrap items-center gap-1 text-[10px] text-fg-subtle">
               <span>Manba:</span>
@@ -542,7 +542,7 @@ export function MessageBubble({ message, onSpeak, speaking }: { message: ChatMes
         ))}
         {res?.evidence && res.evidence.length > 0 && <EvidenceTable rows={res.evidence} />}
         {res?.missingData && res.missingData.length > 0 && (
-          <div className="rounded-lg bg-warning-soft px-3 py-2 text-[11px] text-warning">
+          <div className="rounded-xl bg-warning-soft px-3 py-2 text-[11px] text-warning">
             Yetishmayotgan ma’lumot: {res.missingData.join(', ')}
           </div>
         )}
@@ -609,7 +609,7 @@ export function ChatComposer({
           e.preventDefault();
           void submit(text);
         }}
-        className="flex items-center gap-2 rounded-full border border-border bg-surface-2/60 p-1.5 transition focus-within:border-brand/60 focus-within:bg-surface-2"
+        className="flex items-center gap-2 rounded-full border border-border bg-black/40 p-1.5 transition focus-within:border-brand/60 focus-within:shadow-[0_0_0_3px_rgb(155_92_255/0.18)]"
       >
         <button
           type="button"
@@ -619,7 +619,7 @@ export function ChatComposer({
           aria-label={listening ? 'Yozishni to‘xtatish' : 'Ovozli savol'}
           className={cn(
             'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40',
-            listening ? 'bg-danger text-on-danger' : 'bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg',
+            listening ? 'bg-danger text-on-danger' : 'bg-surface-3 text-fg-muted hover:text-fg',
           )}
         >
           {listening && <span className="animate-ring absolute inset-0 rounded-full bg-danger/50" />}
@@ -641,7 +641,7 @@ export function ChatComposer({
           type="submit"
           disabled={!text.trim() || loading}
           aria-label="Yuborish"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand transition hover:bg-brand-hover disabled:opacity-40"
+          className="btn-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>
@@ -723,11 +723,11 @@ export function VoiceAssistant() {
             {messages.map((m) => (
               <MessageBubble key={m.id} message={m} />
             ))}
-            {error && <div className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
+            {error && <div className="rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
           </div>
           <div className="border-t border-border p-2">
             <ChatComposer onSend={send} loading={loading} autoSpeak onVoice={onVoice} />
-            <button onClick={() => router.push('/ai-cfo')} className="mt-1.5 flex w-full items-center justify-center gap-1 text-[11px] font-medium text-brand hover:underline">
+            <button onClick={() => router.push('/ai-cfo')} className="mt-1.5 flex w-full items-center justify-center gap-1 text-[11px] font-medium text-brand transition hover:text-brand-hover">
               <Sparkles className="h-3 w-3" /> To‘liq AI CFO sahifasini ochish
             </button>
           </div>
@@ -735,7 +735,7 @@ export function VoiceAssistant() {
       ) : (
         <button
           onClick={() => setOpen(true)}
-          className="group flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-4 pl-1 shadow-lg transition hover:border-border-strong"
+          className="glass group flex items-center gap-2 rounded-full py-1 pr-4 pl-1 shadow-2xl transition hover:border-brand/50"
           aria-label="Ovozli yordamchi AI CFO"
         >
           <span className="stage relative block h-12 w-12 overflow-hidden rounded-full">

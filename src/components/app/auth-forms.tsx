@@ -25,15 +25,15 @@ const DEMO_ACCOUNTS = [
 ];
 
 const input =
-  'h-11 w-full rounded-full border border-border bg-surface-2/60 px-4 text-sm text-fg placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none';
+  'field h-11 w-full rounded-full px-4 text-sm text-fg placeholder:text-fg-subtle';
 const label = 'mb-1 block text-xs font-medium text-fg-muted';
 const primaryBtn =
-  'flex h-11 w-full items-center justify-center gap-2 rounded-full bg-brand text-sm font-medium text-on-brand shadow-[0_0_24px_-8px_rgb(255_121_0/0.8)] transition hover:bg-brand-hover disabled:opacity-60';
+  'btn-primary flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-medium transition disabled:opacity-60';
 
 function ErrorBox({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+    <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{message}</span>
     </div>
@@ -44,7 +44,7 @@ function BrandMark({ tone = 'brand' }: { tone?: 'brand' | 'dark' }) {
   return (
     <span
       className={`flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold ${
-        tone === 'brand' ? 'bg-brand text-on-brand shadow-[0_0_18px_rgb(255_121_0/0.55)]' : 'bg-surface/20 text-fg'
+        tone === 'brand' ? 'btn-primary' : 'bg-surface-3 text-fg'
       }`}
     >
       B
@@ -136,7 +136,7 @@ export function LoginForm() {
         <h2 className="text-lg font-semibold text-fg">Tizimga kirish</h2>
         <p className="mt-1 text-xs text-fg-muted">Email va parolingizni kiriting.</p>
         {reset === '1' && (
-          <div className="mt-4 flex items-start gap-2 rounded-lg border border-success/30 bg-success-soft px-3 py-2 text-xs text-success">
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-success/30 bg-success-soft px-3 py-2 text-xs text-success">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <span>Parol yangilandi. Yangi parolingiz bilan kiring.</span>
           </div>
@@ -150,7 +150,7 @@ export function LoginForm() {
           <label className="block">
             <span className="flex items-center justify-between">
               <span className={label}>Parol</span>
-              <Link href="/forgot-password" className="mb-1 text-xs font-medium text-brand hover:underline">
+              <Link href="/forgot-password" className="mb-1 text-xs font-medium text-brand transition hover:text-brand-hover">
                 Parolni unutdingizmi?
               </Link>
             </span>
@@ -184,7 +184,7 @@ export function LoginForm() {
           </div>
           <a
             href="/dashboard"
-            className="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-border-strong bg-surface-2/60 text-xs font-medium text-fg transition hover:bg-surface-3"
+            className="btn-secondary mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-medium transition"
           >
             <Play className="h-3.5 w-3.5 text-brand" /> Ro‘yxatdan o‘tish shart emas — demo panelni ochish
           </a>
@@ -192,7 +192,7 @@ export function LoginForm() {
 
         <p className="mt-4 text-center text-xs text-fg-muted">
           Hisobingiz yo‘qmi?{' '}
-          <Link href="/register" className="font-medium text-brand hover:underline">
+          <Link href="/register" className="font-medium text-brand transition hover:text-brand-hover">
             Ro‘yxatdan o‘tish
           </Link>
         </p>
@@ -255,7 +255,7 @@ export function RegisterForm() {
             <div className="text-xs font-semibold text-fg">Sinov rejimi</div>
             <p className="mt-0.5 text-[11px] leading-5 text-fg-muted">
               SMTP sozlanmagan, shuning uchun xat shu yerda ko‘rsatilmoqda:{' '}
-              <a href={result.previewUrl} className="font-medium text-brand hover:underline">
+              <a href={result.previewUrl} className="font-medium text-brand transition hover:text-brand-hover">
                 tasdiqlash havolasini ochish
               </a>
             </p>
@@ -328,7 +328,7 @@ export function RegisterForm() {
       </form>
       <p className="mt-4 text-center text-xs text-fg-muted">
         Hisobingiz bormi?{' '}
-        <Link href="/login" className="font-medium text-brand hover:underline">
+        <Link href="/login" className="font-medium text-brand transition hover:text-brand-hover">
           Kirish
         </Link>
       </p>
@@ -376,7 +376,7 @@ export function ForgotPasswordForm() {
   if (sent) {
     return (
       <AuthCard title="Xat yuborildi" subtitle="Parolni tiklash bo‘yicha ko‘rsatma">
-        <div className="flex items-start gap-2 rounded-lg border border-success/30 bg-success-soft px-3 py-2 text-xs text-success">
+        <div className="flex items-start gap-2 rounded-xl border border-success/30 bg-success-soft px-3 py-2 text-xs text-success">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>Agar {email} manzili ro‘yxatdan o‘tgan bo‘lsa, parolni tiklash havolasi yuborildi. Havola 1 kun amal qiladi.</span>
         </div>
@@ -385,7 +385,7 @@ export function ForgotPasswordForm() {
             <div className="text-xs font-semibold text-fg">Sinov rejimi</div>
             <p className="mt-0.5 text-[11px] leading-5 text-fg-muted">
               SMTP sozlanmagan, shuning uchun xat shu yerda ko‘rsatilmoqda:{' '}
-              <a href={sent.previewUrl} className="font-medium text-brand hover:underline">
+              <a href={sent.previewUrl} className="font-medium text-brand transition hover:text-brand-hover">
                 tiklash havolasini ochish
               </a>
             </p>
@@ -413,7 +413,7 @@ export function ForgotPasswordForm() {
       </form>
       <p className="mt-4 text-center text-xs text-fg-muted">
         Parolingizni esladingizmi?{' '}
-        <Link href="/login" className="font-medium text-brand hover:underline">
+        <Link href="/login" className="font-medium text-brand transition hover:text-brand-hover">
           Kirish
         </Link>
       </p>
@@ -531,7 +531,7 @@ export function VerifyEmailCard() {
         </div>
       )}
       {done && (
-        <div className="flex items-start gap-2 rounded-lg border border-success/30 bg-success-soft px-3 py-2 text-xs text-success">
+        <div className="flex items-start gap-2 rounded-xl border border-success/30 bg-success-soft px-3 py-2 text-xs text-success">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>Email manzilingiz muvaffaqiyatli tasdiqlandi.</span>
         </div>
@@ -539,13 +539,13 @@ export function VerifyEmailCard() {
       {state === 'failed' && (
         <>
           <ErrorBox message={message} />
-          <button onClick={() => void resendLink()} className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border text-xs font-medium text-fg hover:bg-surface-2">
+          <button onClick={() => void resendLink()} className="btn-secondary mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-full text-xs font-medium text-fg transition">
             <Mail className="h-3.5 w-3.5" /> Yangi havolani yuborish
           </button>
           {resend && (
             <p className="mt-2 text-[11px] leading-5 text-fg-muted">
               {resend.startsWith('http') ? (
-                <a href={resend} className="font-medium text-brand hover:underline">
+                <a href={resend} className="font-medium text-brand transition hover:text-brand-hover">
                   Sinov rejimi: tasdiqlash havolasini ochish
                 </a>
               ) : (

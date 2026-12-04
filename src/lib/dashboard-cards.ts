@@ -263,14 +263,14 @@ export function buildMetricCards(data: DashboardData): MetricCard[] {
 
   return [
     {
-      id: 'revenue', label: 'Tushum', icon: 'TrendingUp', color: '#8B5CF6', kind: 'flow',
+      id: 'revenue', label: 'Tushum', icon: 'TrendingUp', color: '#A855F7', kind: 'flow',
       value: k.revenue, prev: p.revenue, invert: false,
       status: revenueStatus, reason: revenueReason,
       explanation: 'Davr ichidagi sotuv, boshqa operatsion va moliyaviy daromadlar yig‘indisi (QQS siz). Buxgalteriya yozuvlaridan hisoblanadi.',
       series: series(data.spark.revenue), href: '/analytics',
     },
     {
-      id: 'expenses', label: 'Xarajatlar', icon: 'TrendingDown', color: '#F0524F', kind: 'flow',
+      id: 'expenses', label: 'Xarajatlar', icon: 'TrendingDown', color: '#FB923C', kind: 'flow',
       value: k.expenses, prev: p.expenses, invert: true,
       status: expensesStatus, reason: expensesReason,
       explanation: 'Sotilgan mahsulot tannarxi, operatsion va moliyaviy xarajatlar hamda foyda solig‘i yig‘indisi.',
@@ -284,21 +284,21 @@ export function buildMetricCards(data: DashboardData): MetricCard[] {
       series: series(data.spark.grossProfit), href: '/reports?report=pnl',
     },
     {
-      id: 'netProfit', label: 'Sof foyda', icon: 'CircleDollarSign', color: '#25C78A', kind: 'flow',
+      id: 'netProfit', label: 'Sof foyda', icon: 'CircleDollarSign', color: '#34D399', kind: 'flow',
       value: k.netProfit, prev: p.netProfit, invert: false,
       status: netStatus, reason: netReason,
       explanation: 'Barcha daromadlar minus barcha xarajatlar, shu jumladan foyda solig‘i.',
       series: series(data.spark.netProfit), href: '/reports?report=pnl',
     },
     {
-      id: 'cash', label: 'Pul qoldig‘i', icon: 'Wallet', color: '#3B82F6', kind: 'balance',
+      id: 'cash', label: 'Pul qoldig‘i', icon: 'Wallet', color: '#60A5FA', kind: 'balance',
       value: cashTotal, prev: p.cash + p.bank, invert: false,
       status: cashStatus, reason: cashReason,
       explanation: `Kassa va bank hisoblaridagi qoldiq davr oxirida. Kassa ${shortMoney(k.cash)} · bank ${shortMoney(k.bank)}.`,
       series: series(data.spark.cash), href: '/payments?tab=accounts',
     },
     {
-      id: 'receivable', label: 'Debitorlik', icon: 'HandCoins', color: '#F5B83D', kind: 'balance',
+      id: 'receivable', label: 'Debitorlik', icon: 'HandCoins', color: '#F472B6', kind: 'balance',
       value: k.receivable, prev: p.receivable, invert: true,
       status: arStatus, reason: arReason,
       explanation: 'Mijozlar to‘lamagan hisob-fakturalar summasi (davr oxirida). Muddati o‘tgan qarz ulushi holatni belgilaydi.',
@@ -312,14 +312,14 @@ export function buildMetricCards(data: DashboardData): MetricCard[] {
       series: series(data.spark.payable), href: '/invoices?type=purchase',
     },
     {
-      id: 'inventory', label: 'Zaxira qiymati', icon: 'Package', color: '#A3E635', kind: 'balance',
+      id: 'inventory', label: 'Zaxira qiymati', icon: 'Package', color: '#2DD4BF', kind: 'balance',
       value: k.inventory, prev: p.inventory, invert: true,
       status: invStatus, reason: invReason,
       explanation: 'Ombordagi xomashyo, tugallanmagan ishlab chiqarish va tayyor mahsulot tannarxi (davr oxirida).',
       series: series(data.spark.inventory), href: '/inventory',
     },
     {
-      id: 'tax', label: 'Soliq majburiyati', icon: 'Landmark', color: '#F472B6', kind: 'balance',
+      id: 'tax', label: 'Soliq majburiyati', icon: 'Landmark', color: '#FBBF24', kind: 'balance',
       value: k.tax, prev: p.tax, invert: true,
       status: taxStatus, reason: taxReason,
       explanation: 'Soliq hisoblaridagi to‘lanmagan qoldiq: QQS, foyda solig‘i, JShDS, ijtimoiy va boshqa soliqlar.',

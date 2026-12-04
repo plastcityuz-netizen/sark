@@ -39,6 +39,15 @@ const ROBOT_WIDTH = 0.7;
 const TYPE_SPEED = 90;
 const SIGNED_PERCENTS = new Set(['growth']);
 
+/** The beams of the robot's stage: colour, width, direction, crossing time, start offset and brightness. */
+const STAGE_BEAMS = [
+  { cls: 'b1', rgb: '168 85 247', w: '22vmax', angle: '-33deg', dur: '38s', delay: '-6s', alpha: '0.55' },
+  { cls: 'b2', rgb: '255 46 154', w: '14vmax', angle: '-27deg', dur: '31s', delay: '-19s', alpha: '0.5' },
+  { cls: 'b3', rgb: '109 40 217', w: '30vmax', angle: '-37deg', dur: '47s', delay: '-30s', alpha: '0.5' },
+  { cls: 'b4', rgb: '217 70 239', w: '10vmax', angle: '-31deg', dur: '27s', delay: '-11s', alpha: '0.4' },
+  { cls: 'b5', rgb: '59 130 246', w: '16vmax', angle: '-35deg', dur: '43s', delay: '-25s', alpha: '0.3' },
+];
+
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** Matches a media query on the client (false while rendering on the server). */
@@ -137,7 +146,7 @@ function StatChart({ chart, shown, limit }: { chart: AiChart; shown: boolean; li
             </div>
             <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-3 sm:h-1.5">
               <div
-                className={cn('h-full rounded-full transition-[width] duration-700 ease-out', item.value < 0 ? 'bg-danger' : 'bg-brand')}
+                className={cn('h-full rounded-full transition-[width] duration-700 ease-out', item.value < 0 ? 'bg-danger' : 'bg-[linear-gradient(90deg,#a855f7,#f472b6)]')}
                 style={{ width: shown ? `${Math.max(3, (Math.abs(item.value) / max) * 100)}%` : '0%', transitionDelay: `${i * 90}ms` }}
               />
             </div>
@@ -449,10 +458,10 @@ export function AiWorkspace({
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
       <section className="card flex h-[calc(100dvh-5.5rem)] min-h-[540px] flex-col overflow-hidden short:min-h-0">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-bg/60 px-3 sm:px-4 short:hidden">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4 short:hidden">
           <span className="text-sm font-semibold text-fg">AI CFO</span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-fg-muted">
-            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: ROBOT_STATE_COLORS[mood] }} />
+            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: ROBOT_STATE_COLORS[mood], boxShadow: `0 0 8px ${ROBOT_STATE_COLORS[mood]}` }} />
             {ROBOT_STATE_LABELS[mood]}
           </span>
           {companyName && <span className="hidden truncate text-[11px] text-fg-subtle sm:inline">{companyName}</span>}
@@ -472,6 +481,18 @@ export function AiWorkspace({
 
         {/* the stage: the robot fills it; the panel opens beside it */}
         <div ref={stageRef} className="stage relative min-h-0 flex-1 overflow-hidden">
+          {/* the stage's own light: beams that travel behind the robot */}
+          <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+            {STAGE_BEAMS.map((b) => (
+              <span key={b.cls} className={`beam ${b.cls}`} style={{ '--beam-rgb': b.rgb, '--beam-w': b.w, '--beam-angle': b.angle, '--beam-dur': b.dur, '--beam-delay': b.delay, '--beam-alpha': b.alpha } as React.CSSProperties} />
+            ))}
+          </div>
+          {/* control-centre frame: a neon line on top, brackets in the corners */}
+          <span aria-hidden className="pointer-events-none absolute inset-x-10 top-0 h-px bg-[linear-gradient(90deg,transparent,rgb(168_85_247/0.8),rgb(244_114_182/0.8),transparent)]" />
+          <span aria-hidden className="pointer-events-none absolute top-3 left-3 h-4 w-4 rounded-tl-md border-t border-l border-brand/50" />
+          <span aria-hidden className="pointer-events-none absolute top-3 right-3 h-4 w-4 rounded-tr-md border-t border-r border-brand/50" />
+          <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 rounded-bl-md border-b border-l border-brand/50" />
+          <span aria-hidden className="pointer-events-none absolute right-3 bottom-3 h-4 w-4 rounded-br-md border-r border-b border-brand/50" />
           <Robot3D
             fill
             eager
@@ -485,7 +506,7 @@ export function AiWorkspace({
           />
 
           {!messages.length && (
-            <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center px-4 text-center sm:top-5">
+            <div className="pointer-events-none absolute inset-x-0 top-6 flex flex-col items-center px-4 text-center sm:top-5">
               <h2 className="text-lg font-light tracking-tight text-white sm:text-2xl">
                 Assalomu alaykum{firstName ? `, ${firstName}` : ''}! <span className="text-white/65">Bugun qanday yordam bera olaman?</span>
               </h2>
@@ -494,14 +515,14 @@ export function AiWorkspace({
 
           {/* the question, while the robot thinks */}
           {lastQuestion && !shown && (
-            <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center px-3">
-              <div className="max-w-[92%] rounded-2xl bg-brand px-3.5 py-2 text-[13px] text-on-brand shadow-[0_0_24px_-8px_rgb(255_121_0/0.8)] sm:max-w-[70%]">{lastQuestion.content}</div>
+            <div className="pointer-events-none absolute inset-x-0 top-5 flex flex-col items-center px-3">
+              <div className="btn-primary max-w-[92%] rounded-2xl px-3.5 py-2 text-[13px] sm:max-w-[70%]">{lastQuestion.content}</div>
             </div>
           )}
 
           {loading && !shown && (
             <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
-              <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[11px] text-white/80 backdrop-blur-sm">
+              <div className="glass flex items-center gap-2 rounded-full px-3 py-1 text-[11px] text-fg-muted">
                 <Loader2 className="h-3 w-3 animate-spin text-brand" />
                 {tools.length ? `O‘qilmoqda: ${tools.map((t) => t.replace(/_/g, ' ')).join(', ')}` : 'Ma’lumotlar tahlil qilinmoqda…'}
               </div>
@@ -524,7 +545,7 @@ export function AiWorkspace({
             ref={panelRef}
             aria-hidden={!panelOpen}
             className={cn(
-              'popover absolute inset-x-2 bottom-2 flex h-[54%] flex-col overflow-hidden rounded-2xl shadow-2xl transition-all duration-500 sm:inset-x-auto sm:inset-y-3 sm:right-3 sm:h-auto sm:w-[54%] short:w-[60%]',
+              'glass absolute inset-x-2 bottom-2 flex h-[54%] flex-col overflow-hidden rounded-3xl shadow-2xl transition-all duration-500 sm:inset-x-auto sm:inset-y-3 sm:right-3 sm:h-auto sm:w-[54%] short:w-[60%]',
               panelOpen ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0 sm:translate-x-10 sm:translate-y-0',
             )}
           >
@@ -642,7 +663,7 @@ export function AiWorkspace({
           </div>
         </div>
 
-        <footer className="shrink-0 border-t border-border bg-bg/60 p-2.5 sm:p-3 short:p-2">
+        <footer className="shrink-0 border-t border-border p-2.5 sm:p-3 short:p-2">
           <ChatComposer onSend={handleSend} loading={loading} placeholder="Savolingizni yozing…" onVoice={onVoice} onAnswered={handleAnswered} />
           <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-fg-subtle short:hidden">
             <span>Mikrofon tugmasi orqali ovozli savol berish mumkin.</span>
@@ -661,7 +682,7 @@ export function AiWorkspace({
         <Card className="p-4">
           <button
             onClick={startOver}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-3 py-2 text-xs font-medium text-on-brand shadow-[0_0_20px_-6px_rgb(255_121_0/0.7)] hover:bg-brand-hover"
+            className="btn-primary flex w-full items-center justify-center gap-2 rounded-full px-3 py-2 text-xs font-medium transition"
           >
             <MessageSquarePlus className="h-4 w-4" /> Yangi suhbat
           </button>
@@ -671,7 +692,7 @@ export function AiWorkspace({
               <div key={c.id} className="group flex items-start gap-1">
                 <button
                   onClick={() => void openConversation(c.id)}
-                  className={cn('min-w-0 flex-1 rounded-lg px-2 py-2 text-left transition hover:bg-surface-2', c.id === conversationId ? 'bg-brand-soft text-brand' : 'text-fg-muted')}
+                  className={cn('min-w-0 flex-1 rounded-xl px-2.5 py-2 text-left transition hover:bg-surface-2', c.id === conversationId ? 'bg-brand-soft text-brand' : 'text-fg-muted')}
                 >
                   <div className="truncate text-xs font-medium">{c.title}</div>
                   <div className="text-[10px] text-fg-subtle">{dateTimeUz(c.updated_at)}</div>

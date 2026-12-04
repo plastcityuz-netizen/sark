@@ -64,7 +64,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         subtitle="Kassa va bank operatsiyalari, hisoblar qoldig‘i"
         actions={
           <>
-            <a href={exportUrl('payments', 'xlsx', { from: param(sp, 'from'), to: param(sp, 'to') })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+            <a href={exportUrl('payments', 'xlsx', { from: param(sp, 'from'), to: param(sp, 'to') })} className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition">
               <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
             </a>
             {canManage && (
@@ -75,7 +75,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 openInvoices={openInvoices(db, companyId)}
                 taxPeriods={taxPeriods}
                 expenseAccounts={expenseAccountOptions(db, companyId)}
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi to‘lov</span>}
+                trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi to‘lov</span>}
               />
             )}
           </>

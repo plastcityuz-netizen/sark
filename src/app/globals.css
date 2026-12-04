@@ -5,86 +5,116 @@
 @custom-variant short (@media (max-height: 540px));
 
 /* ───────────── Design tokens ─────────────
-   The dark theme is the default: it is the product's palette.
-   Adding the `light` class to <html> switches to the day variant. */
+   One dark identity: pure black ground, glass panels, electric purple as the
+   primary accent and neon pink as the secondary one. Adding the `light` class
+   to <html> switches to the day variant of the same glass language. */
 :root {
-  --bg: #000000;
-  --surface: rgb(17 16 26 / 0.74);
-  --surface-2: rgb(255 255 255 / 0.06);
-  --surface-3: rgb(255 255 255 / 0.1);
-  --border: rgb(255 255 255 / 0.09);
-  --border-strong: rgb(255 255 255 / 0.2);
-  --fg: #F5F7FA;
-  --fg-muted: #A9B2C3;
-  --fg-subtle: #7C869A;
-
-  --brand: #FF7900;
-  --brand-hover: #FF8F26;
-  --brand-soft: rgb(255 121 0 / 0.15);
-  --on-brand: #0B0D12;
-
-  --accent: #C084FC;
-  --accent-soft: rgb(192 132 252 / 0.15);
-  --on-accent: #0B0D12;
-
-  --success: #25C78A;
-  --success-soft: rgb(37 199 138 / 0.14);
-  --on-success: #04130D;
-  --warning: #F5B83D;
-  --warning-soft: rgb(245 184 61 / 0.14);
-  --on-warning: #1A1203;
-  --danger: #F0524F;
-  --danger-soft: rgb(240 82 79 / 0.15);
-  --on-danger: #1A0505;
-  --info: #36C8D9;
-  --info-soft: rgb(54 200 217 / 0.14);
-  --on-info: #04161A;
-
-  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 22px 50px -26px rgb(0 0 0 / 0.9);
-  --radius: 1.25rem;
   color-scheme: dark;
+
+  /* ground and surfaces */
+  --bg: #050505;
+  --surface: rgb(12 10 20 / 0.5);
+  --surface-solid: #0c0a14;
+  --surface-2: rgb(255 255 255 / 0.045);
+  --surface-3: rgb(255 255 255 / 0.09);
+  --border: rgb(255 255 255 / 0.08);
+  --border-strong: rgb(255 255 255 / 0.17);
+
+  /* text: white for what matters, soft grey for the rest */
+  --fg: #ffffff;
+  --fg-muted: #b9b9c9;
+  --fg-subtle: #86869c;
+
+  /* accents */
+  --brand: #9b5cff;
+  --brand-hover: #b07cff;
+  --brand-soft: rgb(155 92 255 / 0.16);
+  --on-brand: #ffffff;
+  --accent: #f472b6;
+  --accent-soft: rgb(244 114 182 / 0.16);
+  --on-accent: #200512;
+
+  /* meaning */
+  --success: #34d399;
+  --success-soft: rgb(52 211 153 / 0.14);
+  --on-success: #03150e;
+  --warning: #fbbf24;
+  --warning-soft: rgb(251 191 36 / 0.14);
+  --on-warning: #1a1203;
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.14);
+  --on-danger: #1f0606;
+  --info: #60a5fa;
+  --info-soft: rgb(96 165 250 / 0.14);
+  --on-info: #04101f;
+
+  /* graphs */
+  --chart-purple: #a855f7;
+  --chart-cyan: #22d3ee;
+  --chart-pink: #f472b6;
+  --chart-green: #34d399;
+  --chart-orange: #fb923c;
+  --chart-blue: #60a5fa;
+
+  /* glass */
+  --glass-blur: 18px;
+  --glass-tint: rgb(12 10 20 / 0.5);
+  --glass-sheen:
+    linear-gradient(135deg, rgb(168 85 247 / 0.09) 0%, rgb(168 85 247 / 0) 36%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.05) 0%, rgb(255 255 255 / 0) 30%);
+  --glass-edge: linear-gradient(140deg, rgb(192 132 252 / 0.6) 0%, rgb(244 114 182 / 0.22) 26%, rgb(255 255 255 / 0.06) 50%, rgb(255 255 255 / 0) 72%);
+  --shadow-card: 0 30px 60px -32px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(0 0 0 / 0.3);
+  --radius: 1.5rem;
 }
 
 .light {
-  --bg: #F6F5FB;
-  --surface: rgb(255 255 255 / 0.8);
-  --surface-2: rgb(15 23 42 / 0.05);
-  --surface-3: rgb(15 23 42 / 0.09);
-  --border: rgb(15 23 42 / 0.1);
-  --border-strong: rgb(15 23 42 / 0.2);
-  --fg: #0B0D12;
-  --fg-muted: #55627A;
-  --fg-subtle: #7C889C;
-
-  --brand: #C45600;
-  --brand-hover: #A84800;
-  --brand-soft: rgb(196 86 0 / 0.12);
-  --on-brand: #FFFFFF;
-
-  --accent: #7C3AED;
-  --accent-soft: rgb(124 58 237 / 0.12);
-  --on-accent: #FFFFFF;
-
-  --success: #0E9F6E;
-  --success-soft: rgb(14 159 110 / 0.12);
-  --on-success: #FFFFFF;
-  --warning: #B7791F;
-  --warning-soft: rgb(183 121 31 / 0.14);
-  --on-warning: #FFFFFF;
-  --danger: #D92D2A;
-  --danger-soft: rgb(217 45 42 / 0.1);
-  --on-danger: #FFFFFF;
-  --info: #0E8FA3;
-  --info-soft: rgb(14 143 163 / 0.12);
-  --on-info: #FFFFFF;
-
-  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.7) inset, 0 12px 32px -18px rgb(15 23 42 / 0.22);
   color-scheme: light;
+
+  --bg: #f6f5fb;
+  --surface: rgb(255 255 255 / 0.62);
+  --surface-solid: #ffffff;
+  --surface-2: rgb(15 23 42 / 0.045);
+  --surface-3: rgb(15 23 42 / 0.085);
+  --border: rgb(15 23 42 / 0.09);
+  --border-strong: rgb(15 23 42 / 0.2);
+
+  --fg: #0b0b12;
+  --fg-muted: #4c4c63;
+  --fg-subtle: #77778c;
+
+  --brand: #7c3aed;
+  --brand-hover: #6d28d9;
+  --brand-soft: rgb(124 58 237 / 0.12);
+  --on-brand: #ffffff;
+  --accent: #db2777;
+  --accent-soft: rgb(219 39 119 / 0.12);
+  --on-accent: #ffffff;
+
+  --success: #059669;
+  --success-soft: rgb(5 150 105 / 0.12);
+  --on-success: #ffffff;
+  --warning: #b45309;
+  --warning-soft: rgb(180 83 9 / 0.12);
+  --on-warning: #ffffff;
+  --danger: #dc2626;
+  --danger-soft: rgb(220 38 38 / 0.1);
+  --on-danger: #ffffff;
+  --info: #2563eb;
+  --info-soft: rgb(37 99 235 / 0.1);
+  --on-info: #ffffff;
+
+  --glass-tint: rgb(255 255 255 / 0.62);
+  --glass-sheen:
+    linear-gradient(135deg, rgb(168 85 247 / 0.07) 0%, rgb(168 85 247 / 0) 36%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.85) 0%, rgb(255 255 255 / 0.2) 30%);
+  --glass-edge: linear-gradient(140deg, rgb(139 92 246 / 0.5) 0%, rgb(236 72 153 / 0.22) 26%, rgb(255 255 255 / 0.8) 50%, rgb(255 255 255 / 0) 72%);
+  --shadow-card: 0 28px 56px -30px rgb(88 28 135 / 0.28), 0 2px 8px -3px rgb(15 23 42 / 0.07);
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-solid: var(--surface-solid);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
   --color-border: var(--border);
@@ -111,7 +141,14 @@
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-on-info: var(--on-info);
-  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-chart-purple: var(--chart-purple);
+  --color-chart-cyan: var(--chart-cyan);
+  --color-chart-pink: var(--chart-pink);
+  --color-chart-green: var(--chart-green);
+  --color-chart-orange: var(--chart-orange);
+  --color-chart-blue: var(--chart-blue);
+  --font-sans: var(--font-geist-sans), 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --shadow-card: var(--shadow-card);
   --radius-card: var(--radius);
 }
@@ -119,35 +156,30 @@
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    -webkit-text-size-adjust: 100%;
+    background-color: var(--bg);
   }
   body {
-    background-color: var(--bg);
+    background-color: transparent;
     color: var(--fg);
     font-family: var(--font-sans);
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'tnum';
+    font-feature-settings: 'tnum' 0, 'ss01' 0;
+    letter-spacing: -0.004em;
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.022em;
   }
   * {
     border-color: var(--border);
   }
-  /* The aurora lives on its own fixed layer: the page scrolls without repainting it. */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image:
-      radial-gradient(1100px 560px at 50% -14%, rgb(124 58 237 / 0.3), transparent 62%),
-      radial-gradient(900px 540px at 104% 34%, rgb(236 72 153 / 0.26), transparent 64%),
-      radial-gradient(820px 520px at -8% 62%, rgb(99 102 241 / 0.2), transparent 62%),
-      linear-gradient(118deg, transparent 43%, rgb(244 114 182 / 0.05) 47%, rgb(244 114 182 / 0.3) 50%, rgb(168 85 247 / 0.22) 53%, rgb(168 85 247 / 0.05) 57%, transparent 61%);
-  }
   ::selection {
-    background: color-mix(in oklab, var(--brand) 30%, transparent);
+    background: color-mix(in oklab, var(--brand) 38%, transparent);
+    color: #fff;
   }
   :focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--brand) 70%, transparent);
+    outline: 2px solid color-mix(in oklab, var(--brand) 75%, transparent);
     outline-offset: 2px;
   }
   ::-webkit-scrollbar {
@@ -163,48 +195,297 @@
     border-radius: 999px;
     background-clip: padding-box;
   }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--brand) 45%, var(--border-strong));
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+  /* native pickers follow the dark identity */
+  select option {
+    background-color: var(--surface-solid);
+    color: var(--fg);
+  }
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='month']::-webkit-calendar-picker-indicator {
+    filter: invert(0.8) hue-rotate(180deg);
+    opacity: 0.6;
+  }
+  .light input[type='date']::-webkit-calendar-picker-indicator,
+  .light input[type='month']::-webkit-calendar-picker-indicator {
+    filter: none;
+  }
 }
 
-/* ───────────── Small utilities ───────────── */
+@layer components {
+/* ───────────── Glass ─────────────
+   The glass lives on a z-index:-1 pseudo-element, so a panel never becomes a
+   stacking context or a containing block for fixed overlays inside it. */
+.card,
+.glass,
+.popover {
+  position: relative;
+}
 .card {
-  background-color: var(--surface);
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0) 38%);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
-.light .card {
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 38%);
+.card::before,
+.glass::before,
+.popover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
 }
-/* Large floating panels (sidebar, top bar): translucent with a backdrop blur. */
+.card::before {
+  background: var(--glass-sheen), var(--glass-tint);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+/* the lit edge: a one-pixel gradient border that catches the light */
+.card::after,
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--glass-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+/* Large floating panels (sidebar, top bar): the same glass, a little clearer. */
 .glass {
-  background-color: color-mix(in oklab, var(--surface) 72%, transparent);
   border: 1px solid var(--border);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
-  backdrop-filter: blur(28px) saturate(150%);
 }
-/* Menus and dialogs: nearly opaque so the content behind never shows through. */
+.glass::before {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 45%), rgb(9 7 15 / 0.58);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+}
+.light .glass::before {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.6));
+}
+/* Menus and dialogs: denser, so the content behind never shows through. */
 .popover {
-  background-color: color-mix(in oklab, var(--bg) 82%, var(--surface));
-  border: 1px solid var(--border);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(0 0 0 / 0.35);
 }
-/* Black stage for the 3D robot, with the brand glow behind it. */
-.stage {
-  background-color: #000;
-  background-image:
-    radial-gradient(60% 55% at 50% 62%, rgb(255 121 0 / 0.2), transparent 72%),
-    radial-gradient(70% 60% at 50% 0%, rgb(168 85 247 / 0.22), transparent 70%);
-  border: 1px solid var(--border);
+.popover::before {
+  background: linear-gradient(135deg, rgb(168 85 247 / 0.1) 0%, rgb(168 85 247 / 0) 40%), rgb(13 11 22 / 0.86);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+}
+.light .popover::before {
+  background: linear-gradient(135deg, rgb(168 85 247 / 0.06) 0%, rgb(168 85 247 / 0) 40%), rgb(255 255 255 / 0.94);
 }
 .card-flat {
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+/* An interactive panel lifts a little and its edge lights up. */
+.card-lift {
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.card-lift:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--brand) 40%, var(--border));
+  box-shadow: var(--shadow-card), 0 0 46px -18px rgb(155 92 255 / 0.55);
+}
+
+/* ───────────── Navigation ───────────── */
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 999px;
+  padding: 0.5rem 0.75rem;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.nav-item:hover {
+  color: var(--fg);
+  background-color: var(--surface-2);
+}
+.nav-item .nav-icon {
+  color: var(--fg-subtle);
+  transition: color 0.2s ease, filter 0.2s ease;
+}
+.nav-item:hover .nav-icon {
+  color: var(--fg-muted);
+}
+/* the active item: a faint violet wash and a soft glow */
+.nav-item.on {
+  color: var(--fg);
+  background-image: linear-gradient(90deg, rgb(155 92 255 / 0.2) 0%, rgb(155 92 255 / 0.05) 100%);
+  box-shadow: inset 0 0 0 1px rgb(168 85 247 / 0.3), 0 0 28px -10px rgb(168 85 247 / 0.75);
+}
+.nav-item.on .nav-icon {
+  color: #c4a5ff;
+  filter: drop-shadow(0 0 7px rgb(168 85 247 / 0.85));
+}
+.nav-item.on::before {
+  content: '';
+  position: absolute;
+  left: -0.75rem;
+  top: 50%;
+  width: 3px;
+  height: 1.25rem;
+  margin-top: -0.625rem;
+  border-radius: 3px;
+  background-image: linear-gradient(180deg, #a855f7, #f472b6);
+  box-shadow: 0 0 12px rgb(168 85 247 / 0.9);
+}
+.light .nav-item.on {
+  background-image: linear-gradient(90deg, rgb(124 58 237 / 0.14) 0%, rgb(124 58 237 / 0.03) 100%);
+  box-shadow: inset 0 0 0 1px rgb(124 58 237 / 0.22), 0 6px 18px -12px rgb(124 58 237 / 0.5);
+}
+.light .nav-item.on .nav-icon {
+  color: var(--brand);
+  filter: none;
+}
+/* a round icon button of the top bar */
+.icon-btn {
+  border-radius: 999px;
+  color: var(--fg-muted);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.icon-btn:hover {
+  color: var(--fg);
+  background-color: var(--surface-3);
+}
+
+/* ───────────── Controls ───────────── */
+.btn-primary {
+  background-image: linear-gradient(135deg, #7c3aed 0%, #a855f7 48%, #ec4899 100%);
+  color: #fff;
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.22), 0 10px 28px -12px rgb(168 85 247 / 0.85);
+}
+.btn-primary:hover {
+  background-image: linear-gradient(135deg, #8b4cf5 0%, #b566f9 48%, #f25aa6 100%);
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.28), 0 12px 32px -10px rgb(168 85 247 / 0.95);
+}
+.btn-secondary {
+  background-color: rgb(255 255 255 / 0.05);
+  border: 1px solid var(--border);
+  color: var(--fg);
+}
+.btn-secondary:hover {
+  background-color: rgb(255 255 255 / 0.09);
+  border-color: var(--border-strong);
+}
+.light .btn-secondary {
+  background-color: rgb(255 255 255 / 0.7);
+}
+.light .btn-secondary:hover {
+  background-color: #fff;
+}
+.field {
+  background-color: rgb(0 0 0 / 0.35);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.03);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.field:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.field:focus,
+.field:focus-visible {
+  border-color: color-mix(in oklab, var(--brand) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 22%, transparent), 0 0 24px -8px rgb(155 92 255 / 0.7);
+  outline: none;
+}
+.light .field {
+  background-color: rgb(255 255 255 / 0.8);
+  box-shadow: none;
+}
+select.field {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2386869c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+  background-size: 1rem;
+}
+/* a segmented control (periods, filters) */
+.segmented {
+  background-color: rgb(255 255 255 / 0.04);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.segmented > button,
+.segmented > a {
+  border-radius: 999px;
+  color: var(--fg-muted);
+  transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.segmented > button:hover,
+.segmented > a:hover {
+  color: var(--fg);
+}
+.segmented > .on {
+  color: #fff;
+  background-image: linear-gradient(135deg, rgb(124 58 237 / 0.9), rgb(168 85 247 / 0.9) 55%, rgb(236 72 153 / 0.85));
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.2), 0 6px 18px -8px rgb(168 85 247 / 0.9);
+}
+.light .segmented {
+  background-color: rgb(15 23 42 / 0.05);
+}
+.light .segmented > .on {
+  color: #fff;
+}
+/* tabs: the active one is underlined with a neon line */
+.tab {
+  position: relative;
+  color: var(--fg-muted);
+  transition: color 0.15s ease;
+}
+.tab:hover {
+  color: var(--fg);
+}
+.tab.on {
+  color: var(--fg);
+}
+.tab.on::after {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background-image: linear-gradient(90deg, #a855f7, #f472b6);
+  box-shadow: 0 0 12px rgb(168 85 247 / 0.9);
+}
+/* table header cells stay readable while the rows scroll under them */
+.th-glass {
+  background-color: color-mix(in oklab, var(--surface-solid) 82%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.light .th-glass {
+  background-color: rgb(255 255 255 / 0.86);
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+.text-gradient {
+  background-image: linear-gradient(100deg, #c4b5fd 0%, #a855f7 45%, #f472b6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.light .text-gradient {
+  background-image: linear-gradient(100deg, #6d28d9 0%, #9333ea 45%, #db2777 100%);
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -214,6 +495,193 @@
   scrollbar-width: none;
 }
 
+/* ───────────── The aurora ─────────────
+   A fixed layer behind everything: pure black, large soft lights and diagonal
+   beams that travel slowly across the screen. The lights are painted on a small
+   canvas (see components/app/aurora.tsx) and stretched over the viewport; the
+   CSS below is what is seen before the canvas starts and when motion is
+   switched off. */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(90% 60% at 50% -10%, rgb(109 40 217 / 0.32), transparent 66%),
+    radial-gradient(60% 50% at 100% 30%, rgb(217 70 239 / 0.2), transparent 64%),
+    radial-gradient(55% 50% at 0% 78%, rgb(59 130 246 / 0.16), transparent 64%),
+    linear-gradient(180deg, #0a0614 0%, #07050c 48%, #050505 100%);
+}
+.light .aurora {
+  background-image:
+    radial-gradient(90% 60% at 50% -10%, rgb(167 139 250 / 0.35), transparent 66%),
+    radial-gradient(60% 50% at 100% 30%, rgb(244 114 182 / 0.22), transparent 64%),
+    radial-gradient(55% 50% at 0% 78%, rgb(96 165 250 / 0.2), transparent 64%),
+    linear-gradient(180deg, #f1ecff 0%, #f6f5fb 55%, #f6f5fb 100%);
+}
+.aurora__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+  /* its own layer, so that a new picture does not make the page repaint */
+  will-change: transform;
+}
+.aurora__canvas.is-ready {
+  opacity: 1;
+}
+.aurora__vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(5 5 5 / 0.5) 0%, rgb(5 5 5 / 0) 16%),
+    radial-gradient(125% 105% at 50% 42%, rgb(5 5 5 / 0) 52%, rgb(5 5 5 / 0.55) 100%);
+}
+.light .aurora__vignette {
+  background: radial-gradient(125% 105% at 50% 42%, rgb(246 245 251 / 0) 55%, rgb(246 245 251 / 0.7) 100%);
+}
+/* Film grain: white specks over the dark sky, dark specks over the day sky. */
+.aurora__grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.light .aurora__grain {
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* A beam: a thin bright core inside a soft band of light, fading at both ends.
+   It glides across the screen on its own diagonal. */
+.beam {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260vmax;
+  height: var(--beam-w, 16vmax);
+  margin: calc(var(--beam-w, 16vmax) / -2) 0 0 -130vmax;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--beam-rgb) / 0) 0%,
+    rgb(var(--beam-rgb) / 0.05) 26%,
+    rgb(var(--beam-rgb) / 0.2) 45%,
+    rgb(var(--beam-rgb) / 0.5) 49.2%,
+    rgb(255 255 255 / 0.9) 50%,
+    rgb(var(--beam-rgb) / 0.5) 50.8%,
+    rgb(var(--beam-rgb) / 0.2) 55%,
+    rgb(var(--beam-rgb) / 0.05) 74%,
+    rgb(var(--beam-rgb) / 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: beam-travel var(--beam-dur, 44s) linear var(--beam-delay, 0s) infinite;
+}
+.light .beam {
+  mix-blend-mode: normal;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--beam-rgb) / 0) 0%,
+    rgb(var(--beam-rgb) / 0.05) 26%,
+    rgb(var(--beam-rgb) / 0.12) 45%,
+    rgb(255 255 255 / 0.95) 50%,
+    rgb(var(--beam-rgb) / 0.12) 55%,
+    rgb(var(--beam-rgb) / 0.05) 74%,
+    rgb(var(--beam-rgb) / 0) 100%
+  );
+}
+@keyframes beam-travel {
+  0% {
+    transform: translate3d(-85vmax, 0, 0) rotate(var(--beam-angle, -32deg));
+    opacity: 0;
+  }
+  14% {
+    opacity: var(--beam-alpha, 0.7);
+  }
+  86% {
+    opacity: var(--beam-alpha, 0.7);
+  }
+  100% {
+    transform: translate3d(85vmax, 0, 0) rotate(var(--beam-angle, -32deg));
+    opacity: 0;
+  }
+}
+/* the two beams of the still picture that is seen before the canvas starts */
+.aurora .beam {
+  animation: none;
+  opacity: 0.5;
+}
+.aurora .beam.b1 {
+  transform: translate3d(-28vmax, -6vmax, 0) rotate(-33deg);
+}
+.aurora .beam.b2 {
+  transform: translate3d(34vmax, 14vmax, 0) rotate(-27deg);
+}
+
+/* Black stage for the 3D robot: its own beams cross behind the robot. */
+.stage {
+  position: relative;
+  overflow: hidden;
+  background-color: #050505;
+  background-image:
+    radial-gradient(52% 34% at 50% 100%, rgb(168 85 247 / 0.26), transparent 72%),
+    radial-gradient(40% 36% at 50% 46%, rgb(244 114 182 / 0.1), transparent 72%),
+    linear-gradient(180deg, #0a0614 0%, #06040b 55%, #050505 100%);
+  border: 1px solid var(--border);
+}
+}
+
+/* a faint dot grid that fades out towards the edges of the stage */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgb(168 85 247 / 0.22) 1px, transparent 1.3px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(75% 70% at 50% 55%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(75% 70% at 50% 55%, #000 0%, transparent 78%);
+  opacity: 0.55;
+}
+
+/* Neon glow of the chart lines: a tight bright core and a wider soft halo. */
+.recharts-line.glow-purple,
+.recharts-area.glow-purple > .recharts-area-curve {
+  filter: drop-shadow(0 0 3px rgb(168 85 247 / 0.85)) drop-shadow(0 0 9px rgb(168 85 247 / 0.45));
+}
+.recharts-line.glow-cyan,
+.recharts-area.glow-cyan > .recharts-area-curve {
+  filter: drop-shadow(0 0 3px rgb(34 211 238 / 0.8)) drop-shadow(0 0 9px rgb(34 211 238 / 0.4));
+}
+.recharts-line.glow-pink,
+.recharts-area.glow-pink > .recharts-area-curve {
+  filter: drop-shadow(0 0 3px rgb(244 114 182 / 0.85)) drop-shadow(0 0 9px rgb(244 114 182 / 0.45));
+}
+.recharts-line.glow-green,
+.recharts-area.glow-green > .recharts-area-curve {
+  filter: drop-shadow(0 0 3px rgb(52 211 153 / 0.8)) drop-shadow(0 0 9px rgb(52 211 153 / 0.4));
+}
+.recharts-line.glow-orange,
+.recharts-area.glow-orange > .recharts-area-curve {
+  filter: drop-shadow(0 0 3px rgb(251 146 60 / 0.8)) drop-shadow(0 0 9px rgb(251 146 60 / 0.4));
+}
+.recharts-line.glow-blue,
+.recharts-area.glow-blue > .recharts-area-curve {
+  filter: drop-shadow(0 0 3px rgb(96 165 250 / 0.8)) drop-shadow(0 0 9px rgb(96 165 250 / 0.4));
+}
+.recharts-legend-item-text {
+  color: var(--fg-muted) !important;
+}
+
+/* ───────────── Motion ───────────── */
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
@@ -239,17 +707,59 @@
   animation: canvas-in 0.35s ease-out both;
 }
 
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.skeleton {
+  background-image: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade,
   .animate-ring,
-  .animate-canvas {
+  .animate-canvas,
+  .skeleton {
     animation: none;
+  }
+  .beam {
+    animation: none;
+    opacity: 0.45;
+  }
+  .stage .beam {
+    transform: rotate(var(--beam-angle, -32deg));
+  }
+  .card-lift {
+    transition: none;
+  }
+  .card-lift:hover {
+    transform: none;
+  }
+}
+
+/* phones: the glass is a little denser and blurs less, the beams are fewer */
+@media (max-width: 640px) {
+  :root {
+    --glass-blur: 10px;
+    --radius: 1.25rem;
+  }
+  .glass::before {
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+  .stage .beam.b4,
+  .stage .beam.b5 {
+    display: none;
   }
 }
 
 /* print: hide navigation, show only the document */
 @media print {
-  .no-print { display: none !important; }
-  body { background: #fff; color: #000; }
+  .no-print, .aurora { display: none !important; }
+  html, body { background: #fff; color: #000; }
   .card { box-shadow: none; border-color: #cbd5e1; }
+  .card::before, .card::after, .glass::before, .glass::after, .popover::before { display: none; }
+  .card { background: #fff; }
 }

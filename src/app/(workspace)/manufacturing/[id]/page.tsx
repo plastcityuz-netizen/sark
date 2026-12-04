@@ -36,7 +36,7 @@ export default async function ProductionDetailPage({ params }: { params: Promise
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/manufacturing" className="rounded-lg border border-border p-2 text-fg-muted hover:bg-surface-2" aria-label="Orqaga"><ArrowLeft className="h-4 w-4" /></Link>
+          <Link href="/manufacturing" className="btn-secondary rounded-full p-2 text-fg-muted transition" aria-label="Orqaga"><ArrowLeft className="h-4 w-4" /></Link>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-semibold text-fg">{o.number}</h1>
@@ -71,7 +71,7 @@ export default async function ProductionDetailPage({ params }: { params: Promise
           <div className="space-y-2 p-4">
             <Progress value={o.progress * 100} tone="brand" />
             {stages.map((s) => (
-              <div key={s.id} className="flex items-center justify-between gap-3 rounded-lg bg-surface-2/60 px-3 py-2">
+              <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl bg-surface-2/60 px-3 py-2">
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-fg">{s.sequence}. {s.name}</div>
                   <div className="text-[11px] text-fg-muted">{s.planned_start ? `${dateUz(s.planned_start)} — ${dateUz(s.planned_end ?? s.planned_start)}` : 'Reja yo‘q'}</div>

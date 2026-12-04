@@ -67,7 +67,7 @@ export function ListToolbar({
             onChange={(e) => setText(e.target.value)}
             onBlur={() => text !== (search.value ?? '') && push({ [searchName]: text || null })}
             placeholder={search.placeholder ?? 'Qidirish…'}
-            className="h-9 w-full rounded-lg border border-border bg-surface pr-3 pl-8 text-[13px] text-fg placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+            className="field h-9 w-full rounded-full pr-3 pl-8 text-[13px] text-fg placeholder:text-fg-subtle"
           />
           <svg className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-fg-subtle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="11" cy="11" r="7" />
@@ -81,7 +81,7 @@ export function ListToolbar({
           value={f.value}
           onChange={(e) => push({ [f.name]: e.target.value || null })}
           aria-label={f.label}
-          className={cn('h-9 rounded-lg border border-border bg-surface px-2.5 text-xs text-fg focus:border-brand focus:outline-none', f.value && 'border-brand/50 bg-brand-soft/40')}
+          className={cn('field h-9 rounded-full px-3 text-xs text-fg', f.value && 'border-brand/50')}
         >
           <option value="">{f.label}: barchasi</option>
           {f.options.map((o) => (
@@ -92,7 +92,7 @@ export function ListToolbar({
         </select>
       ))}
       {toggles.map((t) => (
-        <label key={t.name} className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs text-fg-muted">
+        <label key={t.name} className="flex h-9 cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-2/60 px-3 text-xs text-fg-muted transition hover:border-border-strong hover:text-fg">
           <input type="checkbox" checked={t.checked} onChange={(e) => push({ [t.name]: e.target.checked ? '1' : null })} className="h-3.5 w-3.5 accent-[var(--brand)]" />
           {t.label}
         </label>
@@ -105,7 +105,7 @@ export function ListToolbar({
             for (const key of ['tab', 'type', 'period']) if (params.get(key)) next.set(key, params.get(key) as string);
             router.push(next.toString() ? `${pathname}?${next.toString()}` : pathname, { scroll: false });
           }}
-          className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs text-fg-muted hover:bg-surface-2 hover:text-fg"
+          className="icon-btn inline-flex h-9 items-center gap-1 px-2.5 text-xs"
           title="Filtrlarni tozalash"
         >
           <RotateCcw className="h-3.5 w-3.5" /> Tozalash

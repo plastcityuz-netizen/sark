@@ -113,7 +113,7 @@ export function LoadingPhotoField({
     <section className="rounded-xl border border-border bg-surface-2/40 p-4" aria-labelledby="loading-photo-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-soft text-brand">
             <Camera className="h-4 w-4" />
           </span>
           <div>
@@ -131,7 +131,7 @@ export function LoadingPhotoField({
       </div>
 
       {!file && !uploaded && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning" role="alert">
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning" role="alert">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{LOADING_PHOTO_REQUIRED_MESSAGE}</span>
         </div>
@@ -141,7 +141,7 @@ export function LoadingPhotoField({
         <div>
           {file ? (
             <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-2.5">
-              {preview && <img src={preview} alt="Tanlangan rasm" className="h-24 w-24 shrink-0 rounded-lg object-cover" />}
+              {preview && <img src={preview} alt="Tanlangan rasm" className="h-24 w-24 shrink-0 rounded-xl object-cover" />}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-medium text-fg">{file.name}</div>
                 <div className="text-[11px] text-fg-subtle">{formatSize(file.size)} · {file.type || 'rasm'}</div>
@@ -186,7 +186,7 @@ export function LoadingPhotoField({
           <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); resetInputs(); }} />
           <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={(e) => { pick(e.target.files?.[0]); resetInputs(); }} />
           {message && (
-            <div className="mt-2 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
+            <div className="mt-2 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{message}</span>
             </div>
@@ -201,7 +201,7 @@ export function LoadingPhotoField({
           {branchOptions && branchOptions.length > 0 && (
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-fg-muted">Filial</span>
-              <select value={branchId ?? ''} onChange={(e) => onBranchId?.(e.target.value)} disabled={disabled || uploading} className="h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-[13px] text-fg focus:border-brand focus:outline-none">
+              <select value={branchId ?? ''} onChange={(e) => onBranchId?.(e.target.value)} disabled={disabled || uploading} className="field h-9 w-full rounded-xl px-2.5 pr-8 text-[13px] text-fg">
                 <option value="">— tanlang —</option>
                 {branchOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -228,7 +228,7 @@ export function LoadingPhotoField({
         </div>
       )}
       {uploaded && !uploading && (
-        <div className="mt-3 flex items-center gap-2 rounded-lg border border-success/30 bg-success-soft px-3 py-2 text-xs text-success" role="status">
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-success/30 bg-success-soft px-3 py-2 text-xs text-success" role="status">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>Rasm muvaffaqiyatli yuklandi va buyurtmaga biriktirildi.</span>
         </div>
@@ -386,13 +386,13 @@ export function LoadingPhotoCard({
       </div>
 
       {!photo && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning" role="alert">
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning" role="alert">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{LOADING_PHOTO_REQUIRED_MESSAGE}</span>
         </div>
       )}
       {rejected && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
           <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             Rasm rad etilgan{photo?.verification_note ? `: ${photo.verification_note}` : ''}. Davom etish uchun yangi rasm yuklang.
@@ -499,7 +499,7 @@ export function LoadingPhotoCard({
             </div>
           )}
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
+            <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -512,7 +512,7 @@ export function LoadingPhotoCard({
           <h3 className="mb-2 text-xs font-semibold text-fg-muted">Almashtirilgan rasmlar ({replaced.length})</h3>
           <div className="flex flex-wrap gap-2">
             {replaced.map((p) => (
-              <a key={p.id} href={`/api/evidence/${p.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-border bg-surface-2/40 p-1.5 hover:border-border-strong" title={p.filename}>
+              <a key={p.id} href={`/api/evidence/${p.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl border border-border bg-surface-2/40 p-1.5 hover:border-border-strong" title={p.filename}>
                 <img src={`/api/evidence/${p.id}`} alt={p.filename} loading="lazy" className="h-10 w-10 rounded object-cover" />
                 <div className="text-[11px] leading-4">
                   <div className="text-fg-muted">{dateTimeUz(p.uploaded_at)}</div>

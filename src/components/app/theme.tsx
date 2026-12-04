@@ -4,12 +4,14 @@
  * Day / night theme. The dark palette is the default; the `light` class on
  * <html> switches to the day variant. An inline script in the root layout
  * applies the stored choice before the first paint, so there is no flash.
+ * The key is versioned: a choice made on the earlier orange design does not
+ * carry over to the aurora design.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Moon, Sun } from 'lucide-react';
 
 export type Theme = 'light' | 'dark';
-export const THEME_KEY = 'balans-theme';
+export const THEME_KEY = 'balans-theme-v2';
 
 const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({ theme: 'dark', toggle: () => undefined });
 export const useTheme = () => useContext(ThemeContext);
@@ -54,7 +56,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
   return (
-    <button onClick={toggle} className="rounded-full p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Mavzuni almashtirish" title={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}>
+    <button onClick={toggle} className="rounded-full p-2 text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg" aria-label="Mavzuni almashtirish" title={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}>
       {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </button>
   );

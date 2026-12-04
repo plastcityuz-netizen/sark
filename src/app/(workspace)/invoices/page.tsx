@@ -46,7 +46,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const outstanding = total - paid;
 
   const columns: Array<Column<InvoiceRow>> = [
-    { key: 'number', header: 'Raqam', render: (r) => <Link href={`/invoices/${r.id}`} className="font-medium text-brand hover:underline">{r.number}</Link> },
+    { key: 'number', header: 'Raqam', render: (r) => <Link href={`/invoices/${r.id}`} className="font-medium text-brand transition hover:text-brand-hover">{r.number}</Link> },
     { key: 'date', header: 'Sana', render: (r) => dateUz(r.date) },
     { key: 'cp', header: type === 'sales' ? 'Mijoz' : 'Ta’minotchi', render: (r) => <span className="line-clamp-1">{r.counterparty_name ?? '—'}</span> },
     { key: 'due', header: 'Muddat', hideOnMobile: true, render: (r) => <span className={r.status !== 'paid' && r.due_date < new Date().toISOString().slice(0, 10) ? 'font-medium text-danger' : ''}>{dateUz(r.due_date)}</span> },
@@ -63,7 +63,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         subtitle={type === 'sales' ? 'Sotuv hisob-fakturalari, to‘lovlar va qarzdorlik' : 'Xarid hisob-fakturalari va ta’minotchilar qarzi'}
         actions={
           <>
-            <a href={exportUrl('invoices', 'xlsx', { type, from: param(sp, 'from'), to: param(sp, 'to') })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+            <a href={exportUrl('invoices', 'xlsx', { type, from: param(sp, 'from'), to: param(sp, 'to') })} className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition">
               <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
             </a>
             {canManage && (
@@ -74,7 +74,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                 products={productOptions(db, companyId, type === 'sales' ? 'sale_price' : 'cost_price')}
                 warehouses={warehouseOptions(db, companyId)}
                 trigger={
-                  <span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover">
+                  <span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition">
                     <FilePlus2 className="h-3.5 w-3.5" /> Yangi hisob-faktura
                   </span>
                 }

@@ -53,7 +53,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href={`/orders?type=${order.type}`} className="rounded-lg border border-border p-2 text-fg-muted hover:bg-surface-2" aria-label="Orqaga"><ArrowLeft className="h-4 w-4" /></Link>
+          <Link href={`/orders?type=${order.type}`} className="btn-secondary rounded-full p-2 text-fg-muted transition" aria-label="Orqaga"><ArrowLeft className="h-4 w-4" /></Link>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-semibold text-fg">{order.number}</h1>

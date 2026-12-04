@@ -57,12 +57,12 @@ export default async function NotificationsPage({ searchParams }: { searchParams
               <input type="hidden" name="filter" value={filter} />
               <label className="block">
                 <span className="mb-1 block text-[11px] text-fg-muted">Tur</span>
-                <select name="type" defaultValue={type} className="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs">
+                <select name="type" defaultValue={type} className="field h-9 rounded-xl px-2.5 text-xs pr-8">
                   <option value="">Barcha turlar</option>
                   {Object.entries(NOTIFICATION_TYPES).map(([v, meta]) => <option key={v} value={v}>{meta.label}</option>)}
                 </select>
               </label>
-              <button type="submit" className="h-9 rounded-lg bg-brand px-3.5 text-xs font-medium text-on-brand hover:bg-brand-hover">Ko‘rsatish</button>
+              <button type="submit" className="btn-primary h-9 rounded-full px-3.5 text-xs font-medium transition">Ko‘rsatish</button>
               {type && <Link href={`/notifications?filter=${filter}`} className="h-9 px-2 leading-9 text-xs text-fg-muted hover:text-fg">Tozalash</Link>}
             </form>
           </Card>
@@ -88,7 +88,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                       <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-fg-subtle">
                         <span>{dateTimeUz(String(n.created_at))}</span>
                         {n.link ? (
-                          <Link href={String(n.link)} className="inline-flex items-center gap-1 text-brand hover:underline">Ochish <ExternalLink className="h-3 w-3" /></Link>
+                          <Link href={String(n.link)} className="inline-flex items-center gap-1 text-brand transition hover:text-brand-hover">Ochish <ExternalLink className="h-3 w-3" /></Link>
                         ) : null}
                       </div>
                     </div>

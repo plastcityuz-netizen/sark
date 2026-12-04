@@ -64,9 +64,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         subtitle="Jonli ma’lumotlardan hisoblangan moliyaviy hisobotlar va eksport"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <a href={exportHref(def.id, 'xlsx')} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</a>
-            <a href={exportHref(def.id, 'pdf')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><Printer className="h-3.5 w-3.5" /> PDF</a>
-            <a href={exportHref(def.id, 'csv')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><Download className="h-3.5 w-3.5" /> CSV</a>
+            <a href={exportHref(def.id, 'xlsx')} className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</a>
+            <a href={exportHref(def.id, 'pdf')} className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Printer className="h-3.5 w-3.5" /> PDF</a>
+            <a href={exportHref(def.id, 'csv')} className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Download className="h-3.5 w-3.5" /> CSV</a>
           </div>
         }
       />
@@ -91,7 +91,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     </div>
                     <div className="flex shrink-0 gap-1.5">
                       {(['xlsx', 'pdf', 'csv'] as const).map((f) => (
-                        <a key={f} href={exportHref(r.id, f)} className="rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-fg-muted hover:bg-surface-2 hover:text-fg">{f.toUpperCase()}</a>
+                        <a key={f} href={exportHref(r.id, f)} className="btn-secondary rounded-full px-2 py-1 text-[11px] font-medium text-fg-muted hover:text-fg transition">{f.toUpperCase()}</a>
                       ))}
                     </div>
                   </div>
@@ -123,12 +123,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <Card className="p-4">
               <form method="get" className="flex flex-wrap items-end gap-3">
                 <input type="hidden" name="report" value={def.id} />
-                <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Dan</span><input type="date" name="from" defaultValue={from} className="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs" /></label>
-                <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Gacha</span><input type="date" name="to" defaultValue={to} className="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs" /></label>
-                <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Holat sanasi</span><input type="date" name="asOf" defaultValue={asOf} className="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs" /></label>
+                <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Dan</span><input type="date" name="from" defaultValue={from} className="field h-9 rounded-xl px-2.5 text-xs" /></label>
+                <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Gacha</span><input type="date" name="to" defaultValue={to} className="field h-9 rounded-xl px-2.5 text-xs" /></label>
+                <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Holat sanasi</span><input type="date" name="asOf" defaultValue={asOf} className="field h-9 rounded-xl px-2.5 text-xs" /></label>
                 {def.needsAccount && (
                   <label className="block min-w-56"><span className="mb-1 block text-[11px] text-fg-muted">Hisob</span>
-                    <select name="accountId" defaultValue={accountId} className="h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-xs">
+                    <select name="accountId" defaultValue={accountId} className="field h-9 w-full rounded-xl px-2.5 text-xs pr-8">
                       <option value="">— tanlang —</option>
                       {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
                     </select>
@@ -136,12 +136,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 )}
                 {def.id === 'invoices' && (
                   <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Tur</span>
-                    <select name="type" defaultValue={type} className="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs">
+                    <select name="type" defaultValue={type} className="field h-9 rounded-xl px-2.5 text-xs pr-8">
                       <option value="">Barchasi</option><option value="sales">Sotuv</option><option value="purchase">Xarid</option>
                     </select>
                   </label>
                 )}
-                <button type="submit" className="h-9 rounded-lg bg-brand px-3.5 text-xs font-medium text-on-brand hover:bg-brand-hover">Yangilash</button>
+                <button type="submit" className="btn-primary h-9 rounded-full px-3.5 text-xs font-medium transition">Yangilash</button>
               </form>
             </Card>
 

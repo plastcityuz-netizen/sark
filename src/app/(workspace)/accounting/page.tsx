@@ -47,7 +47,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: P
       <PageHeader
         title="Buxgalteriya"
         subtitle="Hisoblar rejasi, provodkalar jurnali va hisobot davrlari"
-        actions={canManage ? <JournalEntryForm accounts={accountOptions} trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Provodka kiritish</span>} /> : undefined}
+        actions={canManage ? <JournalEntryForm accounts={accountOptions} trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Provodka kiritish</span>} /> : undefined}
       />
       <Suspense fallback={null}>
         <Tabs items={[{ id: 'chart', label: 'Hisoblar rejasi', badge: accounts.length }, { id: 'journal', label: 'Provodkalar', badge: journal.length }, { id: 'periods', label: 'Davrlar', badge: periods.length }]} active={tab} />
@@ -63,7 +63,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: P
         <Card className="p-4">
           <Suspense fallback={null}>
             <ListToolbar filters={[{ name: 'accountType', label: 'Tur', value: accountType, options: Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => ({ value, label })) }]}>
-              {canManage && <FormModal trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><Plus className="h-3.5 w-3.5" /> Hisob qo‘shish</span>} title="Yangi hisob" fields={[{ name: 'code', label: 'Kod', required: true, placeholder: '2610' }, { name: 'name', label: 'Nomi', required: true }, { name: 'type', label: 'Tur', type: 'select', defaultValue: 'expense', options: Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => ({ value, label })) }, { name: 'subtype', label: 'Kichik tur', placeholder: 'admin' }]} endpoint="/accounts" size="sm" />}
+              {canManage && <FormModal trigger={<span className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Plus className="h-3.5 w-3.5" /> Hisob qo‘shish</span>} title="Yangi hisob" fields={[{ name: 'code', label: 'Kod', required: true, placeholder: '2610' }, { name: 'name', label: 'Nomi', required: true }, { name: 'type', label: 'Tur', type: 'select', defaultValue: 'expense', options: Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => ({ value, label })) }, { name: 'subtype', label: 'Kichik tur', placeholder: 'admin' }]} endpoint="/accounts" size="sm" />}
             </ListToolbar>
           </Suspense>
           <DataTable

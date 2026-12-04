@@ -46,7 +46,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
         actions={
           canRequest ? (
             <ApprovalRequestForm
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><FilePlus2 className="h-3.5 w-3.5" /> Yangi so‘rov</span>}
+              trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><FilePlus2 className="h-3.5 w-3.5" /> Yangi so‘rov</span>}
               types={types}
               canRequestPayment
             />
@@ -78,7 +78,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
       <Card>
         <DataTable
           columns={[
-            { key: 'number', header: 'Raqam', render: (a: ApprovalRow) => <Link href={`/approvals/${a.id}`} className="tabular font-medium text-brand hover:underline">{a.number}</Link> },
+            { key: 'number', header: 'Raqam', render: (a: ApprovalRow) => <Link href={`/approvals/${a.id}`} className="tabular font-medium text-brand transition hover:text-brand-hover">{a.number}</Link> },
             {
               key: 'title',
               header: 'So‘rov',

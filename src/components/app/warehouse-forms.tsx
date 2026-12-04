@@ -114,12 +114,12 @@ export function FilesField({ files, onChange }: { files: File[]; onChange: (file
   return (
     <div className="rounded-xl border border-dashed border-border bg-surface-2/30 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+        <label className="btn-secondary relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition">
           <Paperclip className="h-3.5 w-3.5" />
           Fayl biriktirish
           <input type="file" multiple accept={FILE_ACCEPT} className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
         </label>
-        <label className="relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+        <label className="btn-secondary relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition">
           <Camera className="h-3.5 w-3.5" />
           Rasm olish
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
@@ -130,7 +130,7 @@ export function FilesField({ files, onChange }: { files: File[]; onChange: (file
       {files.length > 0 && (
         <ul className="mt-2 space-y-1">
           {files.map((file, i) => (
-            <li key={`${file.name}-${file.size}-${i}`} className="flex items-center justify-between gap-2 rounded-lg bg-surface px-2.5 py-1.5 text-xs">
+            <li key={`${file.name}-${file.size}-${i}`} className="flex items-center justify-between gap-2 rounded-xl bg-surface px-2.5 py-1.5 text-xs">
               <span className="flex min-w-0 items-center gap-1.5">
                 <FileText className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
                 <span className="truncate text-fg">{file.name}</span>
@@ -385,7 +385,7 @@ export function StockOperationForm({
                 {isReceipt ? (
                   <Input type="number" min="0" step="any" inputMode="decimal" placeholder="0" value={draft.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} className="text-right" />
                 ) : (
-                  <div className="tabular flex h-9 items-center justify-end rounded-lg border border-border bg-surface-2/40 px-3 text-[13px] text-fg-muted">
+                  <div className="tabular flex h-9 items-center justify-end rounded-xl border border-border bg-surface-2/40 px-3 text-[13px] text-fg-muted">
                     {line.product ? money(line.unitCost, false) : '—'}
                   </div>
                 )}
@@ -407,7 +407,7 @@ export function StockOperationForm({
                 type="button"
                 onClick={() => setLines((prev) => prev.filter((_, j) => j !== i))}
                 disabled={lines.length === 1}
-                className="rounded-lg p-2 text-fg-subtle hover:bg-surface-2 hover:text-danger disabled:opacity-40"
+                className="rounded-xl p-2 text-fg-subtle hover:bg-surface-2 hover:text-danger disabled:opacity-40"
                 aria-label={`${i + 1}-qatorni o‘chirish`}
               >
                 <Trash2 className="h-4 w-4" />
@@ -435,7 +435,7 @@ export function StockOperationForm({
       </div>
 
       {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -636,7 +636,7 @@ export function TransferForm({ warehouses, products, locations, balances, today 
             </div>
             <div className="flex items-center justify-between gap-2 sm:col-span-1 sm:justify-end">
               <span className="text-[11px] text-fg-subtle sm:hidden">{line.product ? `Mavjud ${num(line.available, 2)} ${line.product.unit}` : ''}</span>
-              <button type="button" onClick={() => setLines((prev) => prev.filter((_, j) => j !== i))} disabled={lines.length === 1} className="rounded-lg p-2 text-fg-subtle hover:bg-surface-2 hover:text-danger disabled:opacity-40" aria-label={`${i + 1}-qatorni o‘chirish`}>
+              <button type="button" onClick={() => setLines((prev) => prev.filter((_, j) => j !== i))} disabled={lines.length === 1} className="rounded-xl p-2 text-fg-subtle hover:bg-surface-2 hover:text-danger disabled:opacity-40" aria-label={`${i + 1}-qatorni o‘chirish`}>
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
@@ -661,7 +661,7 @@ export function TransferForm({ warehouses, products, locations, balances, today 
       </div>
 
       {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -968,7 +968,7 @@ export function BalanceLocationSelect({ warehouseId, productId, value, locations
       disabled={busy}
       onChange={(e) => void change(e.target.value)}
       aria-label="Joy"
-      className="h-8 rounded-lg border border-border bg-surface px-2 text-xs text-fg disabled:opacity-60"
+      className="field h-8 rounded-xl px-2 pr-8 text-xs text-fg disabled:opacity-60"
     >
       <option value="">—</option>
       {locations.map((l) => <option key={l.id} value={l.id}>{l.code}</option>)}
@@ -1023,8 +1023,8 @@ export function CountDocuments({ countId, documents, canManage }: {
       {documents.length > 0 && (
         <ul className="space-y-1">
           {documents.map((d) => (
-            <li key={d.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface-2/40 px-2.5 py-1.5 text-xs">
-              <a href={`/api/stock/documents/${d.id}`} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1.5 text-brand hover:underline">
+            <li key={d.id} className="flex items-center justify-between gap-2 rounded-xl bg-surface-2/40 px-2.5 py-1.5 text-xs">
+              <a href={`/api/stock/documents/${d.id}`} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1.5 text-brand transition hover:text-brand-hover">
                 <FileText className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{d.filename}</span>
                 <span className="shrink-0 text-fg-subtle">{formatSize(d.size)}</span>
@@ -1039,7 +1039,7 @@ export function CountDocuments({ countId, documents, canManage }: {
         </ul>
       )}
       {canManage && (
-        <label className="relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+        <label className="btn-secondary relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition">
           <Paperclip className="h-3.5 w-3.5" />
           {busy ? 'Yuklanmoqda…' : 'Fayl biriktirish'}
           <input type="file" multiple accept={FILE_ACCEPT} className="sr-only" disabled={busy} onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />

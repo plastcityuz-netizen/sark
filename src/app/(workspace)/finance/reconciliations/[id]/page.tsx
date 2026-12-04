@@ -34,7 +34,7 @@ export default async function ReconciliationPage({ params }: { params: Promise<{
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/finance?tab=reconciliations" className="rounded-lg border border-border p-2 text-fg-muted hover:bg-surface-2"><ArrowLeft className="h-4 w-4" /></Link>
+          <Link href="/finance?tab=reconciliations" className="btn-secondary rounded-full p-2 text-fg-muted transition"><ArrowLeft className="h-4 w-4" /></Link>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-semibold text-fg">{rec.cash_account_name}</h1>

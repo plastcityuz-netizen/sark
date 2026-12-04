@@ -25,21 +25,21 @@ export function PeriodPicker({ value, from, to, className }: { value: string; fr
 
   return (
     <div className={cn('flex min-w-0 max-w-full flex-wrap items-center gap-1.5', className)}>
-      <div className="no-scrollbar flex max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg border border-border bg-surface p-0.5">
+      <div className="segmented no-scrollbar flex max-w-full min-w-0 items-center gap-0.5 overflow-x-auto p-0.5">
         {ORDER.filter((k) => k !== 'custom').map((k) => (
           <button
             key={k}
             onClick={() => set(k, { from: null, to: null })}
             className={cn(
-              'shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition',
-              value === k ? 'bg-brand text-on-brand shadow-sm' : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
+              'shrink-0 px-2.5 py-1 text-xs font-medium',
+              value === k && 'on',
             )}
           >
             {PERIOD_LABELS[k]}
           </button>
         ))}
       </div>
-      <div className="flex max-w-full min-w-0 items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1">
+      <div className="flex max-w-full min-w-0 items-center gap-1 rounded-full border border-border bg-surface-2/60 px-2.5 py-1 transition focus-within:border-brand/60">
         <Calendar className="h-3.5 w-3.5 text-fg-subtle" />
         <input
           type="date"

@@ -72,10 +72,10 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         actions={
           <>
             {tab === 'customers' && canSales && (
-              <FormModal trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi mijoz</span>} title="Yangi mijoz" fields={[...contactFields, { name: 'region', label: 'Viloyat' }, { name: 'creditLimit', label: 'Kredit limiti', type: 'money' }]} endpoint="/customers" />
+              <FormModal trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi mijoz</span>} title="Yangi mijoz" fields={[...contactFields, { name: 'region', label: 'Viloyat' }, { name: 'creditLimit', label: 'Kredit limiti', type: 'money' }]} endpoint="/customers" />
             )}
             {tab === 'suppliers' && canPurch && (
-              <FormModal trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi ta’minotchi</span>} title="Yangi ta’minotchi" fields={[...contactFields, { name: 'country', label: 'Davlat', defaultValue: 'O‘zbekiston' }]} endpoint="/suppliers" />
+              <FormModal trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi ta’minotchi</span>} title="Yangi ta’minotchi" fields={[...contactFields, { name: 'country', label: 'Davlat', defaultValue: 'O‘zbekiston' }]} endpoint="/suppliers" />
             )}
           </>
         }

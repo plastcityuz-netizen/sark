@@ -55,7 +55,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <>
             {tab === 'budget' && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Byudjet qo‘shish</span>}
+                trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Byudjet qo‘shish</span>}
                 title="Yangi byudjet qatori"
                 fields={[
                   { name: 'name', label: 'Nomi', required: true, placeholder: 'Ma’muriy xarajatlar' },
@@ -72,7 +72,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             )}
             {tab === 'reconciliations' && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Sverka boshlash</span>}
+                trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Sverka boshlash</span>}
                 title="Bank sverkasi"
                 fields={[
                   { name: 'cashAccountId', label: 'Hisob', type: 'select', required: true, options: cashAccountOptions(db, companyId) },
@@ -96,8 +96,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <form className="flex items-center gap-2" method="get">
             <input type="hidden" name="tab" value="budget" />
             <label className="text-xs text-fg-muted">Oy:</label>
-            <input type="month" name="month" defaultValue={month} className="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs" />
-            <button type="submit" className="h-9 rounded-lg border border-border bg-surface px-3 text-xs font-medium hover:bg-surface-2">Ko‘rsatish</button>
+            <input type="month" name="month" defaultValue={month} className="field h-9 rounded-xl px-2.5 text-xs" />
+            <button type="submit" className="btn-secondary h-9 rounded-full px-3 text-xs font-medium transition">Ko‘rsatish</button>
           </form>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Card className="p-3"><Stat label="Reja" value={moneyShort(budget.reduce((a, b) => a + b.planned, 0))} /></Card>
@@ -194,7 +194,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <Card className="p-4">
           <DataTable
             columns={[
-              { key: 'account', header: 'Hisob', render: (r: Recon) => <Link href={`/finance/reconciliations/${r.id}`} className="font-medium text-brand hover:underline">{r.cash_account_name}</Link> },
+              { key: 'account', header: 'Hisob', render: (r: Recon) => <Link href={`/finance/reconciliations/${r.id}`} className="font-medium text-brand transition hover:text-brand-hover">{r.cash_account_name}</Link> },
               { key: 'period', header: 'Davr', render: (r: Recon) => `${dateUz(r.period_start)} — ${dateUz(r.period_end)}` },
               { key: 'statement', header: 'Bank qoldig‘i', align: 'right', render: (r: Recon) => <span className="tabular">{money(r.statement_balance)}</span> },
               { key: 'book', header: 'Kitob qoldig‘i', align: 'right', render: (r: Recon) => <span className="tabular">{money(r.book_balance)}</span> },

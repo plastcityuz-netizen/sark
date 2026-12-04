@@ -36,7 +36,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href={`/invoices?type=${inv.type}`} className="rounded-lg border border-border p-2 text-fg-muted hover:bg-surface-2" aria-label="Orqaga">
+          <Link href={`/invoices?type=${inv.type}`} className="btn-secondary rounded-full p-2 text-fg-muted transition" aria-label="Orqaga">
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
@@ -51,7 +51,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           </div>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
-          <a href={`/api/export/invoices?format=pdf&search=${encodeURIComponent(inv.number)}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+          <a href={`/api/export/invoices?format=pdf&search=${encodeURIComponent(inv.number)}`} className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition">
             <Printer className="h-3.5 w-3.5" /> Chop etish
           </a>
           {canManage && inv.status === 'draft' && <ActionButton endpoint={`/invoices/${inv.id}/post`} label="Provodka qilish" variant="primary" icon={<CheckCircle2 className="h-3.5 w-3.5" />} successMessage="Hisob-faktura provodka qilindi" />}

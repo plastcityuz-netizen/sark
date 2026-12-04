@@ -54,11 +54,11 @@ function StatusPill({ status }: { status: CardStatus }) {
  */
 function Delta({ value, prev, invert }: { value: number; prev: number; invert: boolean }) {
   if (prev === 0) {
-    return <span className="font-medium text-fg-subtle">{value === 0 ? 'o‘zgarmadi' : 'yangi'}</span>;
+    return <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-medium text-fg-subtle">{value === 0 ? 'o‘zgarmadi' : 'yangi'}</span>;
   }
   if (prev < 0 && value >= 0) {
     return (
-      <span className="inline-flex items-center gap-1 font-semibold text-success">
+      <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-1.5 py-0.5 font-semibold text-success">
         <Triangle up /> tiklandi
       </span>
     );
@@ -66,7 +66,7 @@ function Delta({ value, prev, invert }: { value: number; prev: number; invert: b
   const up = value > prev;
   const good = value === prev ? null : up !== invert;
   return (
-    <span className={cn('inline-flex items-center gap-1 font-semibold', good === null ? 'text-fg-muted' : good ? 'text-success' : 'text-danger')}>
+    <span className={cn('inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-semibold', good === null ? 'bg-surface-2 text-fg-muted' : good ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger')}>
       {value !== prev && <Triangle up={up} />}
       {Math.abs(((value - prev) / Math.abs(prev)) * 100).toFixed(1)}%
     </span>
@@ -88,7 +88,7 @@ function Sparkline({
   onActive: (index: number | null) => void;
   onExpand: () => void;
 }) {
-  const gradientId = useId().replace(/:/g, '');
+  const gradientId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const ref = useRef<HTMLButtonElement>(null);
   const points = card.series;
   const n = points.length;
@@ -131,7 +131,7 @@ function Sparkline({
         else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
       }}
       aria-label={`${card.label}: ${n} ta nuqta. Qiymatlarni ko‘rish uchun chapga va o‘ngga o‘ting, kattalashtirish uchun Enter bosing.`}
-      className="group/chart relative block h-16 w-full cursor-pointer rounded-lg text-left focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:outline-none"
+      className="group/chart relative block h-16 w-full cursor-pointer rounded-xl text-left focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:outline-none"
     >
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full overflow-visible" aria-hidden>
         <defs>
@@ -139,9 +139,20 @@ function Sparkline({
             <stop offset="0%" stopColor={card.color} stopOpacity="0.38" />
             <stop offset="100%" stopColor={card.color} stopOpacity="0" />
           </linearGradient>
+          {/* neon glow: a soft copy of the line under the line itself */}
+          <filter id={`${gradientId}-glow`} filterUnits="userSpaceOnUse" x={-24} y={-24} width={W + 48} height={H + 48}>
+            <feGaussianBlur stdDeviation="3.2" result="blur" />
+            <feComponentTransfer in="blur" result="soft">
+              <feFuncA type="linear" slope="0.8" />
+            </feComponentTransfer>
+            <feMerge>
+              <feMergeNode in="soft" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
         </defs>
         {area && <path d={area} fill={`url(#${gradientId})`} />}
-        <path d={line} fill="none" stroke={card.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" stroke={card.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" filter={`url(#${gradientId}-glow)`} />
       </svg>
       {/* end marker, like the reference */}
       <span
@@ -161,14 +172,14 @@ function Sparkline({
             className="pointer-events-none absolute -top-1 z-20 -translate-y-full"
             style={{ left: `${Math.min(84, Math.max(16, xPct(active)))}%` }}
           >
-            <span className="popover block -translate-x-1/2 rounded-lg px-2 py-1 text-[11px] whitespace-nowrap shadow-lg">
+            <span className="popover block -translate-x-1/2 rounded-xl px-2 py-1 text-[11px] whitespace-nowrap shadow-lg">
               <span className="block text-fg-subtle">{point.range}</span>
               <span className="tabular block font-semibold text-fg">{moneyShort(point.value)}</span>
             </span>
           </span>
         </>
       )}
-      <span className="pointer-events-none absolute right-0 bottom-0 rounded-md bg-surface-2/80 px-1.5 py-0.5 text-[10px] text-fg-subtle opacity-0 transition group-hover/chart:opacity-100">
+      <span className="pointer-events-none absolute right-0 bottom-0 rounded-lg bg-surface-2/80 px-1.5 py-0.5 text-[10px] text-fg-subtle opacity-0 transition group-hover/chart:opacity-100">
         Kattalashtirish
       </span>
     </button>
@@ -241,6 +252,16 @@ function BigChart({ card }: { card: MetricCard }) {
               <stop offset="0%" stopColor={card.color} stopOpacity="0.32" />
               <stop offset="100%" stopColor={card.color} stopOpacity="0" />
             </linearGradient>
+            <filter id="big-glow" filterUnits="userSpaceOnUse" x={0} y={0} width={width} height={H}>
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feComponentTransfer in="blur" result="soft">
+                <feFuncA type="linear" slope="0.8" />
+              </feComponentTransfer>
+              <feMerge>
+                <feMergeNode in="soft" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
           {ticks.map((t) => (
             <g key={t}>
@@ -259,7 +280,7 @@ function BigChart({ card }: { card: MetricCard }) {
             ) : null,
           )}
           {area && <path d={area} fill="url(#big-area)" />}
-          <path d={n <= 1 ? `M${LEFT},${yOf(points[0]?.value ?? 0)} L${LEFT + plotW},${yOf(points[0]?.value ?? 0)}` : line} fill="none" stroke={card.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={n <= 1 ? `M${LEFT},${yOf(points[0]?.value ?? 0)} L${LEFT + plotW},${yOf(points[0]?.value ?? 0)}` : line} fill="none" stroke={card.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" filter="url(#big-glow)" />
           {point && active !== null && (
             <>
               <line x1={xOf(active)} x2={xOf(active)} y1={TOP} y2={TOP + plotH} stroke="var(--border-strong)" />
@@ -270,7 +291,7 @@ function BigChart({ card }: { card: MetricCard }) {
       )}
       {point && active !== null && (
         <div
-          className="popover pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-lg px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg"
+          className="popover pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg"
           style={{ left: `${Math.min(width - 70, Math.max(LEFT + 50, xOf(active)))}px` }}
         >
           <div className="text-[11px] text-fg-subtle">{point.range}</div>
@@ -299,10 +320,14 @@ export function MetricCardView({
   const Icon = ICONS[card.icon] ?? TrendingUp;
 
   return (
-    <article className="card relative flex h-full flex-col p-5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Icon className="h-4 w-4 shrink-0" style={{ color: card.color }} aria-hidden />
+    <article className="card card-lift relative flex h-full flex-col p-5">
+      {/* the card's own light, in the colour of its line */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit]" style={{ background: `radial-gradient(115% 85% at 100% 0%, ${card.color}24 0%, transparent 62%)` }} />
+      <div className="relative flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: `${card.color}1f`, color: card.color, boxShadow: `0 0 18px -5px ${card.color}` }}>
+            <Icon className="h-4 w-4" aria-hidden />
+          </span>
           <h3 className="truncate text-sm font-medium text-fg-muted">{card.label}</h3>
           <button
             type="button"
@@ -327,8 +352,8 @@ export function MetricCardView({
         <StatusPill status={card.status} />
       </div>
 
-      <Link href={card.href} className="mt-3 block w-fit rounded-md focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:outline-none">
-        <span className="tabular block text-2xl font-semibold tracking-tight text-fg sm:text-[28px] sm:leading-8">{moneyShort(card.value)}</span>
+      <Link href={card.href} className="mt-3 block w-fit rounded-lg focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:outline-none">
+        <span className="tabular block text-[26px] font-semibold tracking-tight text-fg sm:text-[30px] sm:leading-9">{moneyShort(card.value)}</span>
       </Link>
 
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
@@ -366,7 +391,7 @@ export function MetricCardView({
         description={`${moneyShort(card.value)} · oldingi davr ${moneyShort(card.prev)} (${prevRange})`}
         size="lg"
         footer={
-          <Link href={card.href} className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-xs font-medium text-on-brand hover:bg-brand-hover">
+          <Link href={card.href} className="btn-primary inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition">
             Batafsil <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         }

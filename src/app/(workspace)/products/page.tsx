@@ -52,9 +52,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         subtitle="Tovarlar, xizmatlar va kategoriyalar"
         actions={canManage ? (
           <>
-            <FormModal trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><Plus className="h-3.5 w-3.5" /> Kategoriya</span>} title="Yangi kategoriya" fields={[{ name: 'name', label: 'Nomi', required: true }, { name: 'description', label: 'Izoh', full: true }]} endpoint="/categories" size="sm" />
+            <FormModal trigger={<span className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Plus className="h-3.5 w-3.5" /> Kategoriya</span>} title="Yangi kategoriya" fields={[{ name: 'name', label: 'Nomi', required: true }, { name: 'description', label: 'Izoh', full: true }]} endpoint="/categories" size="sm" />
             <FormModal
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi mahsulot</span>}
+              trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi mahsulot</span>}
               title="Yangi mahsulot"
               fields={[
                 { name: 'name', label: 'Nomi', required: true, full: true },

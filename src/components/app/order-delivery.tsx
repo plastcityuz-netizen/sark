@@ -315,7 +315,7 @@ export function OrderDelivery({
                   type="button"
                   disabled={saving}
                   onClick={() => void changeStatus(s)}
-                  className="rounded-lg border border-border px-2.5 py-1 text-[11px] text-fg-muted hover:border-danger/40 hover:text-danger"
+                  className="rounded-xl border border-border px-2.5 py-1 text-[11px] text-fg-muted hover:border-danger/40 hover:text-danger"
                 >
                   {DELIVERY_STATUS_LABELS[s]} deb belgilash
                 </button>
@@ -515,7 +515,7 @@ export function OrderDelivery({
       {/* ── lightbox ── */}
       {preview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" onClick={() => setPreview(null)}>
-          <div className="max-h-full w-full max-w-3xl overflow-hidden rounded-2xl border border-border bg-surface" onClick={(e) => e.stopPropagation()}>
+          <div className="popover max-h-full w-full max-w-3xl overflow-hidden rounded-3xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
                 <div className="truncate text-sm font-medium text-fg">{preview.title ?? preview.filename}</div>
@@ -528,26 +528,26 @@ export function OrderDelivery({
                 <a
                   href={`/api/evidence/${preview.id}`}
                   download={preview.filename}
-                  className="rounded-lg p-2 text-fg-muted hover:bg-surface-2 hover:text-fg"
+                  className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-fg"
                   title="Yuklab olish"
                 >
                   <Download className="h-4 w-4" />
                 </a>
-                <a href={`/api/evidence/${preview.id}`} target="_blank" rel="noreferrer" className="rounded-lg p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" title="Yangi oynada ochish">
+                <a href={`/api/evidence/${preview.id}`} target="_blank" rel="noreferrer" className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" title="Yangi oynada ochish">
                   <Eye className="h-4 w-4" />
                 </a>
                 {canManageEvidence && (
-                  <button onClick={() => void remove(preview.id)} className="rounded-lg p-2 text-fg-muted hover:bg-surface-2 hover:text-danger" title="O‘chirish">
+                  <button onClick={() => void remove(preview.id)} className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-danger" title="O‘chirish">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 )}
-                <button onClick={() => setPreview(null)} className="rounded-lg p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Yopish">
+                <button onClick={() => setPreview(null)} className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Yopish">
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
             <div className="flex max-h-[70dvh] items-center justify-center bg-black/40 p-2">
-              <img src={`/api/evidence/${preview.id}`} alt={preview.note ?? preview.filename} className="max-h-[68dvh] w-auto rounded-lg object-contain" />
+              <img src={`/api/evidence/${preview.id}`} alt={preview.note ?? preview.filename} className="max-h-[68dvh] w-auto rounded-xl object-contain" />
             </div>
             {preview.note && <p className="border-t border-border px-4 py-2.5 text-xs text-fg-muted">{preview.note}</p>}
           </div>

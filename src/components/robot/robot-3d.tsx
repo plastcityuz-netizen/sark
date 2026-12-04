@@ -87,8 +87,8 @@ interface Pose {
 const hex = (c: string) => parseInt(c.slice(1), 16);
 const arm = (sx: number, sz: number, el: number, ex = 0, up = 0, thumb = 0.3): ArmPose => ({ sx, sz, el, ex, up, thumb });
 
-/** The brand orange never changes: emblem, ear rings and trims. */
-const BRAND = 0xff7900;
+/** The brand violet never changes: emblem, ear rings and trims. */
+const BRAND = 0xa855f7;
 
 const POSES: Record<RobotState, Pose> = {
   // The signature pose: thumbs up, the other hand on the hip.
@@ -413,10 +413,10 @@ export function Robot3D({
     const rimViolet = new THREE.DirectionalLight(0xa855f7, 2.4);
     rimViolet.position.set(-4, 3, -6);
     scene.add(rimViolet);
-    const rimOrange = new THREE.DirectionalLight(0xff7900, 1.5);
-    rimOrange.position.set(5, 0, -5);
-    scene.add(rimOrange);
-    const glowLight = new THREE.PointLight(0xff7900, 1.6, 5);
+    const rimPink = new THREE.DirectionalLight(0xf472b6, 1.6);
+    rimPink.position.set(5, 0, -5);
+    scene.add(rimPink);
+    const glowLight = new THREE.PointLight(0xa855f7, 1.6, 5);
     glowLight.position.set(0, 0.9, 1.7);
     scene.add(glowLight);
 
@@ -428,7 +428,7 @@ export function Robot3D({
     const eyeMaterial = () => new THREE.MeshBasicMaterial({ color: POSES.idle.eye, transparent: true, opacity: 0, toneMapped: false });
     const eyeMats = { arc: eyeMaterial(), ring: eyeMaterial(), line: eyeMaterial(), cross: eyeMaterial() };
     const glowTex = radialTexture('rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
-    const bTex = letterTexture('B', '#ffb054', '#ff7900');
+    const bTex = letterTexture('B', '#f3e8ff', '#a855f7');
     const halo = (color: number, scale: number, opacity = 0.55) => {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
       s.scale.set(scale, scale, 1);
@@ -695,7 +695,7 @@ export function Robot3D({
 
     const sparkGeo = new THREE.OctahedronGeometry(0.06);
     const sparkles = Array.from({ length: 12 }, (_, i) => {
-      const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? BRAND : 0x25c78a, transparent: true, opacity: 0, depthWrite: false }));
+      const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? BRAND : 0x34d399, transparent: true, opacity: 0, depthWrite: false }));
       root.add(m);
       return m;
     });

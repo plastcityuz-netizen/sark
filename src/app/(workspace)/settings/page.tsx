@@ -105,7 +105,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             action={
               canManageUsers ? (
                 <NewUserForm
-                  trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><UserPlus className="h-3.5 w-3.5" /> Foydalanuvchi qo‘shish</span>}
+                  trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><UserPlus className="h-3.5 w-3.5" /> Foydalanuvchi qo‘shish</span>}
                   roles={ROLES}
                   branches={branches}
                   departments={departments}
@@ -138,7 +138,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </div>
               <p className="mt-1 text-xs text-fg-muted">{ROLE_DESCRIPTIONS[role]}</p>
               <details className="group mt-3">
-                <summary className="cursor-pointer list-none text-[11px] font-medium text-brand hover:underline">
+                <summary className="cursor-pointer list-none text-[11px] font-medium text-brand transition hover:text-brand-hover">
                   Ruxsatlar ro‘yxatini ochish
                 </summary>
                 <ul className="mt-2 space-y-1">

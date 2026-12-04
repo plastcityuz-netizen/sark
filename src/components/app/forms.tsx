@@ -87,18 +87,18 @@ export function JournalEntryForm({ accounts, trigger }: { accounts: Array<{ valu
   };
 
   if (!open) return <span onClick={() => setOpen(true)} className="inline-flex">{trigger}</span>;
-  const input = 'h-9 w-full rounded-lg border border-border bg-surface px-2 text-[13px] text-fg focus:border-brand focus:outline-none';
+  const input = 'field h-9 w-full rounded-xl px-2 pr-7 text-[13px] text-fg';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/45" onClick={() => setOpen(false)} />
-      <form onSubmit={submit} className="animate-fade relative z-10 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
+      <form role="dialog" aria-modal="true" onSubmit={submit} className="popover animate-fade relative z-10 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl">
         <div className="border-b border-border px-5 py-3.5">
           <h2 className="text-sm font-semibold text-fg">Qo‘lda provodka</h2>
           <p className="mt-0.5 text-xs text-fg-muted">Debet va kredit jami teng bo‘lishi shart. Yopiq davrga yozib bo‘lmaydi.</p>
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-          {error && <div className="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger"><AlertCircle className="mt-0.5 h-4 w-4" />{error}</div>}
+          {error && <div className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger"><AlertCircle className="mt-0.5 h-4 w-4" />{error}</div>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="block"><span className="mb-1 block text-xs font-medium text-fg-muted">Sana</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={input} /></label>
             <label className="block sm:col-span-2"><span className="mb-1 block text-xs font-medium text-fg-muted">Izoh *</span><input value={description} onChange={(e) => setDescription(e.target.value)} required placeholder="Operatsiya mazmuni" className={input} /></label>
@@ -128,9 +128,9 @@ export function JournalEntryForm({ accounts, trigger }: { accounts: Array<{ valu
             </table>
           </div>
         </div>
-        <div className="flex justify-end gap-2 border-t border-border bg-surface-2/50 px-5 py-3">
-          <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-lg px-3 text-[13px] text-fg-muted">Bekor qilish</button>
-          <button type="submit" disabled={loading || !balanced} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand disabled:opacity-50">{loading ? 'Saqlanmoqda…' : 'Kiritish'}</button>
+        <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+          <button type="button" onClick={() => setOpen(false)} className="btn-secondary h-9 rounded-full px-4 text-[13px] font-medium transition">Bekor qilish</button>
+          <button type="submit" disabled={loading || !balanced} className="btn-primary h-9 rounded-full px-4 text-[13px] font-medium transition disabled:opacity-50">{loading ? 'Saqlanmoqda…' : 'Kiritish'}</button>
         </div>
       </form>
     </div>
@@ -207,7 +207,7 @@ function FragmentRow({ row, open, lines, onToggle, onReverse, busy }: { row: Jou
         <td className="px-3 py-2 text-[13px] text-fg-muted">{row.source_type ?? '—'}</td>
         <td className="px-3 py-2 text-[13px]">{row.status === 'posted' ? <span className="rounded-full bg-info-soft px-2 py-0.5 text-[11px] text-info">Kiritilgan</span> : <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] text-danger">Bekor</span>}</td>
         <td className="tabular px-3 py-2 text-right text-[13px] font-medium">{money(row.total_debit)}</td>
-        <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>{onReverse && <button disabled={busy} onClick={onReverse} className="rounded-lg px-2 py-1 text-xs text-danger hover:bg-danger-soft">Teskari</button>}</td>
+        <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>{onReverse && <button disabled={busy} onClick={onReverse} className="rounded-xl px-2 py-1 text-xs text-danger hover:bg-danger-soft">Teskari</button>}</td>
       </tr>
       {open && (
         <tr className="bg-surface-2/40">
@@ -240,7 +240,7 @@ function FragmentRow({ row, open, lines, onToggle, onReverse, busy }: { row: Jou
 export function TaxSettingEditor({ id, rate, deadlineDay, isVerified, sourceNote }: { id: string; rate: number; deadlineDay: number; isVerified: boolean; sourceNote: string }) {
   return (
     <FormModal
-      trigger={<span className="cursor-pointer text-xs font-medium text-brand hover:underline">Tahrirlash</span>}
+      trigger={<span className="cursor-pointer text-xs font-medium text-brand transition hover:text-brand-hover">Tahrirlash</span>}
       title="Soliq sozlamasi"
       size="sm"
       fields={[
