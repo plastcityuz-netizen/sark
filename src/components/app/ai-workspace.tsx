@@ -1,12 +1,22 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2, MessageSquarePlus, Square, Trash2 } from 'lucide-react';
+/**
+ * AI CFO — the robot's stage.
+ *
+ * The robot fills the stage and answers the question: it listens and thinks in
+ * the middle of the page, then walks aside while the statistics panel appears
+ * next to it, and only then explains the figures (typed out, and spoken when
+ * the question was asked by voice).
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, BarChart3, ChevronDown, Loader2, Maximize2, MessageSquarePlus, Minimize2, Square, Trash2, Volume2, VolumeX } from 'lucide-react';
+import type { AiBlock, AiChart, AiStat } from '@/lib/ai/engine';
 import { api } from '@/lib/api-client';
-import { dateTimeUz } from '@/lib/format';
-import { Card } from '@/components/ui/primitives';
-import { ChatComposer, MessageBubble, RobotPanel, SuggestionChips, useAiChat, useSpeech, type ChatMessage, type VoiceState } from './ai-chat';
-import { robotMood } from '@/components/robot';
+import { cn } from '@/lib/cn';
+import { dateTimeUz, money, moneyShort, num } from '@/lib/format';
+import { Badge, Card } from '@/components/ui/primitives';
+import { Robot3D, ROBOT_STATE_COLORS, ROBOT_STATE_LABELS, robotMood, type RobotAnchor, type RobotPresent } from '@/components/robot';
+import { ActionLink, BLOCK_TONE, ChatComposer, EvidenceTable, SuggestionChips, useAiChat, useSpeech, type ChatMessage, type VoiceState } from './ai-chat';
 
 interface Conversation {
   id: string;
@@ -14,35 +24,371 @@ interface Conversation {
   updated_at: string;
 }
 
+type Aside = RobotAnchor & { present: RobotPresent };
+
+/** Waiting for a question: the robot stands in the middle, a little lower so the greeting clears its head. */
+const IDLE: RobotAnchor = { x: 0, y: -0.03, zoom: 0.86 };
+/** A question has been asked: it comes forward, full size. */
+const LISTENING: RobotAnchor = { x: 0, y: 0, zoom: 0.95 };
+/** Until the panel has been measured (it is laid out by CSS, the robot follows). */
+const FALLBACK_ASIDE: Aside = { x: -0.54, y: 0, zoom: 0.9, present: 'right' };
+/** The robot's size on the stage at zoom 1: height and width as a fraction of the stage height. */
+const ROBOT_HEIGHT = 0.82;
+const ROBOT_WIDTH = 0.7;
+/** Characters per second the explanation is typed at. */
+const TYPE_SPEED = 90;
+const SIGNED_PERCENTS = new Set(['growth']);
+
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/** Matches a media query on the client (false while rendering on the server). */
+function useMedia(query: string): boolean {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const sync = () => setMatches(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, [query]);
+  return matches;
+}
+
+const TONE_TEXT: Record<string, string> = {
+  brand: 'text-brand',
+  success: 'text-success',
+  danger: 'text-danger',
+  warning: 'text-warning',
+  info: 'text-info',
+  neutral: 'text-fg',
+};
+
+/** The figure itself and its unit, so the unit can be set smaller than the number. */
+function statParts(stat: AiStat, value: number): [string, string] {
+  if (stat.kind === 'money') return [moneyShort(value, false), 'so‘m'];
+  if (stat.kind === 'percent') {
+    const sign = SIGNED_PERCENTS.has(stat.key) ? (value > 0 ? '+' : value < 0 ? '−' : '') : '';
+    return [`${sign}${Math.abs(value).toFixed(1).replace('.', ',')}`, '%'];
+  }
+  return [num(value), ''];
+}
+
+/** Counts up to the figure while the tile fades in. */
+function useCountUp(value: number, active: boolean, duration = 700): number {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setShown(0);
+      return;
+    }
+    if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setShown(value);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      setShown(value * (1 - (1 - p) ** 3));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, active, duration]);
+  return shown;
+}
+
+function StatTile({ stat, shown }: { stat: AiStat; shown: boolean }) {
+  const numeric = typeof stat.value === 'number';
+  const value = useCountUp(typeof stat.value === 'number' ? stat.value : 0, shown);
+  const [figure, unit] = numeric ? statParts(stat, value) : [stat.value, ''];
+  return (
+    <div className={cn('rounded-xl border border-border bg-surface-2/60 px-3 py-1.5 transition-all duration-500 lg:py-2.5', shown ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0')}>
+      <div className="short:flex short:items-baseline short:justify-between short:gap-2">
+        <div className="min-w-0 truncate text-[11px] text-fg-muted">{stat.label}</div>
+        <div className={cn('tabular truncate text-base font-semibold lg:mt-0.5 lg:text-xl short:mt-0 short:shrink-0 short:text-sm', TONE_TEXT[stat.tone ?? 'neutral'])} title={numeric ? String(stat.value) : undefined}>
+          {figure}
+          {unit && <span className="ml-1 text-xs font-normal text-fg-subtle">{unit}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatChart({ chart, shown, limit }: { chart: AiChart; shown: boolean; limit?: number }) {
+  const max = Math.max(...chart.items.map((i) => Math.abs(i.value)), 1);
+  const items = limit ? chart.items.slice(0, limit) : chart.items;
+  const hidden = chart.items.length - items.length;
+  return (
+    <div className={cn('rounded-xl border border-border bg-surface-2/40 px-3 py-2 transition-all duration-500 sm:py-2.5', shown ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0')}>
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-fg-muted sm:mb-2">
+        <BarChart3 className="h-3.5 w-3.5 text-brand" />
+        {chart.title}
+        {hidden > 0 && <span className="ml-auto font-normal text-fg-subtle">+{hidden} ta</span>}
+      </div>
+      <div className="space-y-1.5 sm:space-y-2">
+        {items.map((item, i) => (
+          <div key={`${item.label}-${i}`}>
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="truncate text-fg-muted" title={item.label}>
+                {item.label}
+              </span>
+              <span className="tabular shrink-0 font-medium text-fg">{chart.kind === 'money' ? moneyShort(item.value) : num(item.value)}</span>
+            </div>
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-3 sm:h-1.5">
+              <div
+                className={cn('h-full rounded-full transition-[width] duration-700 ease-out', item.value < 0 ? 'bg-danger' : 'bg-brand')}
+                style={{ width: shown ? `${Math.max(3, (Math.abs(item.value) / max) * 100)}%` : '0%', transitionDelay: `${i * 90}ms` }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BlockCard({ block, shown }: { block: AiBlock; shown: boolean }) {
+  return (
+    <div className={cn('rounded-xl border border-border bg-surface-2/40 px-3 py-2 transition-all duration-500', shown ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0')}>
+      <div className="flex items-center gap-2">
+        <Badge tone={BLOCK_TONE[block.label] ?? 'neutral'}>{block.label}</Badge>
+        <span className="min-w-0 text-xs font-semibold text-fg">{block.title}</span>
+        {block.amount !== undefined && <span className="tabular ml-auto shrink-0 text-xs font-semibold text-fg">{moneyShort(block.amount)}</span>}
+      </div>
+      <p className="mt-1 text-xs leading-5 text-fg-muted">{block.text}</p>
+    </div>
+  );
+}
+
 export function AiWorkspace({
   suggestions,
   conversations,
   allowance,
   userName,
+  companyName,
 }: {
   suggestions: string[];
   conversations: Conversation[];
   allowance?: { used: number; limit: number; remaining: number; status: string } | null;
   /** Shown in the greeting. */
   userName?: string;
+  companyName?: string;
 }) {
   const { messages, loading, error, conversationId, send, stop, reset, load } = useAiChat();
-  const { speak, speaking } = useSpeech();
+  const { speak, speaking, stopSpeaking } = useSpeech();
   const [history, setHistory] = useState(conversations);
   const [voice, setVoice] = useState<VoiceState>({ listening: false, speaking: false, transcribing: false });
   const [celebrate, setCelebrate] = useState(false);
-  const onVoice = useCallback((v: VoiceState) => setVoice(v), []);
+  /** The answer on the panel. */
+  const [shownId, setShownId] = useState<string | null>(null);
+  /** The user enlarged the robot: the panel is tucked away. */
+  const [zoomed, setZoomed] = useState(false);
+  const [statsStep, setStatsStep] = useState(0);
+  const [explaining, setExplaining] = useState(false);
+  const [typed, setTyped] = useState(0);
+  const [blocksStep, setBlocksStep] = useState(0);
+  const [aside, setAside] = useState<Aside>(FALLBACK_ASIDE);
+  const [more, setMore] = useState(false);
+  /** Small screens: the panel shows the figures and the explanation together, the chart and details below. */
+  const narrow = useMedia('(max-width: 639px), (max-height: 540px)');
+  const stageRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const typedRef = useRef(0);
+  const presentedRef = useRef<string | null>(null);
+  const pendingSpeech = useRef<string | null>(null);
+  const [speechTick, setSpeechTick] = useState(0);
+  const instantRef = useRef(false);
+  const explainRef = useRef<HTMLDivElement>(null);
+  const scrollHold = useRef(0);
+  /** Keeps the newest text in view unless the reader has just scrolled the panel themselves. */
+  const reveal = useCallback((el: HTMLElement | null) => {
+    if (!el || Date.now() < scrollHold.current) return;
+    el.scrollIntoView({ block: 'nearest' });
+  }, []);
+  const holdScroll = useCallback(() => {
+    scrollHold.current = Date.now() + 4000;
+  }, []);
+  const syncMore = useCallback(() => {
+    const el = listRef.current;
+    if (el) setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 32);
+  }, []);
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onVoice = useCallback((v: VoiceState) => setVoice(v), []);
 
-  // follow new messages inside the chat card only (never scroll the page itself)
-  useEffect(() => {
-    const list = listRef.current;
-    if (list && messages.length) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+  /* ── what is on the panel ── */
+  const lastAnswer = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.role === 'assistant' && !m.streaming) return m;
+    }
+    return null;
   }, [messages]);
+  const shown = useMemo(() => messages.find((m) => m.id === shownId) ?? null, [messages, shownId]);
+  const shownIndex = shown ? messages.findIndex((m) => m.id === shown.id) : -1;
+  const questionOf = useCallback(
+    (index: number) => {
+      for (let i = index - 1; i >= 0; i--) if (messages[i].role === 'user') return messages[i];
+      return null;
+    },
+    [messages],
+  );
+  const question = shownIndex >= 0 ? questionOf(shownIndex) : null;
+  const res = shown?.response;
+  const explanation = res?.explanation || shown?.content || '';
+  const stats = res?.stats ?? [];
+  const chart = res?.chart ?? null;
+  const blocks = res?.blocks ?? [];
+  const evidence = res?.evidence ?? [];
+  const actions = res?.actions ?? [];
+  const notes = [...(res?.missingData ?? []), ...(res?.providerNote ? [res.providerNote] : [])];
+  const statsTotal = stats.length + (chart && !narrow ? 1 : 0);
+  const blocksTotal = blocks.length + (evidence.length ? 1 : 0) + (actions.length ? 1 : 0) + (notes.length ? 1 : 0);
+  const typedDone = typed >= explanation.length;
+  const revealed = !!shown && statsStep >= statsTotal && typedDone && blocksStep >= blocksTotal;
+  const panelOpen = !!shown && !zoomed;
+  const waiting = !messages.length;
+  const pending = messages.find((m) => m.streaming);
+  const lastQuestion = useMemo(() => [...messages].reverse().find((m) => m.role === 'user') ?? null, [messages]);
+  const earlier = useMemo(() => messages.filter((m) => m.role === 'assistant' && !m.streaming && m.id !== shownId).slice(-4), [messages, shownId]);
 
-  useEffect(() => () => {
+  /* ── the robot follows the panel: wherever CSS puts it, the robot stands beside it ── */
+  useIsomorphicLayoutEffect(() => {
+    const stage = stageRef.current;
+    const panel = panelRef.current;
+    if (!stage || !panel) return;
+    const measure = () => {
+      const sw = stage.clientWidth || 1;
+      const sh = stage.clientHeight || 1;
+      const side = panel.offsetLeft >= sw * 0.3;
+      // the free space beside the panel decides how large the robot can stand there
+      const freeW = side ? panel.offsetLeft : sw;
+      const freeH = side ? sh : panel.offsetTop;
+      const zoom = 0.92 * Math.max(0.3, Math.min(1, freeW / (ROBOT_WIDTH * ROBOT_HEIGHT * sh), freeH / (ROBOT_HEIGHT * sh)));
+      setAside({ x: side ? panel.offsetLeft / sw - 1.012 : 0, y: side ? 0 : panel.offsetTop / sh - 1, zoom, present: side ? 'right' : 'down' });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, []);
+
+  /* ── presentation timeline ── */
+  const present = useCallback((id: string, instant = false) => {
+    instantRef.current = instant;
+    setShownId(id);
+    setZoomed(false);
+    setStatsStep(instant ? 999 : 0);
+    typedRef.current = instant ? 1e9 : 0;
+    setTyped(instant ? 1e9 : 0);
+    setBlocksStep(instant ? 999 : 0);
+    setExplaining(instant);
+  }, []);
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [shownId]);
+
+  // a new answer has arrived: the robot steps aside and the statistics come up one by one
+  useEffect(() => {
+    if (!lastAnswer || lastAnswer.id === presentedRef.current) return;
+    presentedRef.current = lastAnswer.id;
+    present(lastAnswer.id);
+  }, [lastAnswer, present]);
+
+  useEffect(() => {
+    if (!shownId || instantRef.current) return;
+    let next: ReturnType<typeof setTimeout>;
+    let n = 0;
+    const first = setTimeout(function tick() {
+      n += 1;
+      setStatsStep(n);
+      if (n < statsTotal) next = setTimeout(tick, 170);
+    }, 520);
+    return () => {
+      clearTimeout(first);
+      clearTimeout(next);
+    };
+  }, [shownId, statsTotal]);
+
+  // the statistics are on screen: now the robot explains them
+  useEffect(() => {
+    if (!shownId || explaining || statsStep < statsTotal) return;
+    const timer = setTimeout(() => setExplaining(true), statsTotal ? 600 : 380);
+    return () => clearTimeout(timer);
+  }, [shownId, explaining, statsStep, statsTotal]);
+
+  useEffect(() => {
+    if (!explaining || !shown) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(100, now - last);
+      last = now;
+      typedRef.current = Math.min(explanation.length, typedRef.current + (dt * TYPE_SPEED) / 1000);
+      setTyped(typedRef.current);
+      if (typedRef.current < explanation.length) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [explaining, explanation, shown]);
+
+  useEffect(() => {
+    if (!explaining || typedDone) return;
+    reveal(explainRef.current);
+  }, [explaining, typed, typedDone, reveal]);
+
+  // …and the detail cards follow the explanation
+  useEffect(() => {
+    if (!explaining || !typedDone || blocksStep >= blocksTotal) return;
+    const timer = setTimeout(() => setBlocksStep((n) => n + 1), 240);
+    return () => clearTimeout(timer);
+  }, [explaining, typedDone, blocksStep, blocksTotal]);
+
+  // more detail waits under the explanation: offer a way down to it
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || !panelOpen) return;
+    syncMore();
+    const ro = new ResizeObserver(syncMore);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [panelOpen, shownId, typed, blocksStep, statsStep, syncMore]);
+
+  useEffect(() => {
+    if (!revealed) return;
+    setCelebrate(true);
     if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+    celebrateTimer.current = setTimeout(() => setCelebrate(false), 2400);
+  }, [revealed, shownId]);
+
+  useEffect(
+    () => () => {
+      if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+    },
+    [],
+  );
+
+  // a question asked by voice is answered out loud once the explanation starts
+  useEffect(() => {
+    if (!explaining || !pendingSpeech.current) return;
+    const text = pendingSpeech.current;
+    pendingSpeech.current = null;
+    void speak(text);
+  }, [explaining, speechTick, speak]);
+
+  /* ── actions ── */
+  const clearPresentation = useCallback(() => {
+    setShownId(null);
+    setZoomed(false);
+    setExplaining(false);
+    setStatsStep(0);
+    typedRef.current = 0;
+    setTyped(0);
+    setBlocksStep(0);
+    setCelebrate(false);
+    pendingSpeech.current = null;
   }, []);
 
   const refreshHistory = useCallback(async () => {
@@ -55,76 +401,257 @@ export function AiWorkspace({
   }, []);
 
   const handleSend = useCallback(
-    async (question: string, isVoice: boolean) => {
-      const answer = await send(question, isVoice);
-      if (answer) {
-        setCelebrate(true);
-        if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
-        celebrateTimer.current = setTimeout(() => setCelebrate(false), 2600);
-        void refreshHistory();
-      }
+    async (q: string, isVoice: boolean) => {
+      clearPresentation();
+      const answer = await send(q, isVoice);
+      if (answer) void refreshHistory();
       return answer;
     },
-    [refreshHistory, send],
+    [clearPresentation, refreshHistory, send],
   );
+
+  const handleAnswered = useCallback((answer: string, isVoice: boolean) => {
+    if (!isVoice) return;
+    pendingSpeech.current = answer;
+    setSpeechTick((n) => n + 1);
+  }, []);
+
+  const startOver = useCallback(() => {
+    clearPresentation();
+    presentedRef.current = null;
+    reset();
+  }, [clearPresentation, reset]);
 
   const openConversation = async (id: string) => {
     const res = await api.get<{ messages: Array<{ id: string; role: string; content: string; is_voice: number }> }>(`/ai/conversations/${id}`);
     const items: ChatMessage[] = res.messages.map((m) => ({ id: m.id, role: m.role === 'user' ? 'user' : 'assistant', content: m.content, isVoice: m.is_voice === 1 }));
+    clearPresentation();
+    presentedRef.current = null;
     load(items, id);
   };
 
   const deleteConversation = async (id: string) => {
     await api.del(`/ai/conversations/${id}`);
     setHistory((prev) => prev.filter((c) => c.id !== id));
-    if (id === conversationId) reset();
+    if (id === conversationId) startOver();
   };
 
-  const last = messages[messages.length - 1];
   const firstName = userName?.trim().split(/\s+/)[0] ?? '';
-  const warning = !!last && last.role === 'assistant' && !last.streaming && ((last.response?.missingData?.length ?? 0) > 0 || !!last.response?.providerNote);
-  const state = robotMood({
+  const talking = (explaining && !revealed) || voice.speaking || speaking;
+  const mood = robotMood({
     error,
     loading: loading || voice.transcribing,
     listening: voice.listening,
-    speaking: voice.speaking || speaking,
+    speaking: talking,
     celebrate,
-    warning,
+    warning: !!res && notes.length > 0,
   });
+  const tools = pending?.tools ?? [];
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-      <Card className="flex h-[calc(100dvh-13rem)] min-h-[560px] flex-col lg:col-span-3">
-        {/* the robot stays in view while the conversation scrolls underneath */}
-        <div className="flex shrink-0 justify-center border-b border-border py-3">
-          <RobotPanel state={state} size={messages.length ? 132 : 220} />
-        </div>
-        <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-          {!messages.length ? (
-            <div className="flex min-h-full flex-col items-center justify-center gap-5 px-2 py-2 text-center">
-              <div>
-                <h2 className="text-2xl font-light tracking-tight text-fg sm:text-3xl">Assalomu alaykum{firstName ? `, ${firstName}` : ''}!</h2>
-                <p className="mt-1.5 text-base font-light text-fg-muted sm:text-lg">Bugun qanday yordam bera olaman?</p>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
+      <section className="card flex h-[calc(100dvh-5.5rem)] min-h-[540px] flex-col overflow-hidden short:min-h-0">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-bg/60 px-3 sm:px-4 short:hidden">
+          <span className="text-sm font-semibold text-fg">AI CFO</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-fg-muted">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: ROBOT_STATE_COLORS[mood] }} />
+            {ROBOT_STATE_LABELS[mood]}
+          </span>
+          {companyName && <span className="hidden truncate text-[11px] text-fg-subtle sm:inline">{companyName}</span>}
+          <div className="ml-auto flex items-center gap-1.5">
+            {speaking && (
+              <button onClick={stopSpeaking} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-fg-muted hover:text-fg">
+                <VolumeX className="h-3.5 w-3.5 text-brand" /> Ovozni to‘xtatish
+              </button>
+            )}
+            {messages.length > 0 && (
+              <button onClick={startOver} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-fg-muted hover:text-fg">
+                <MessageSquarePlus className="h-3.5 w-3.5" /> Yangi suhbat
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* the stage: the robot fills it; the panel opens beside it */}
+        <div ref={stageRef} className="stage relative min-h-0 flex-1 overflow-hidden">
+          <Robot3D
+            fill
+            eager
+            quality="high"
+            state={mood}
+            anchor={panelOpen ? aside : waiting ? IDLE : LISTENING}
+            present={panelOpen ? aside.present : null}
+            onClick={shown ? () => setZoomed((z) => !z) : undefined}
+            label={`AI CFO yordamchi — ${ROBOT_STATE_LABELS[mood]}`}
+            className="absolute inset-0"
+          />
+
+          {!messages.length && (
+            <>
+              <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center px-4 text-center sm:top-5">
+                <h2 className="text-lg font-light tracking-tight text-white sm:text-2xl">
+                  Assalomu alaykum{firstName ? `, ${firstName}` : ''}! <span className="text-white/65">Bugun qanday yordam bera olaman?</span>
+                </h2>
               </div>
-              <div className="max-w-3xl">
-                <SuggestionChips items={suggestions} onPick={(q) => void handleSend(q, false)} />
+              <div className="absolute inset-x-0 bottom-3">
+                <SuggestionChips items={suggestions.slice(0, 6)} onPick={(q) => void handleSend(q, false)} onStage />
+              </div>
+            </>
+          )}
+
+          {/* the question, while the robot thinks */}
+          {lastQuestion && !shown && (
+            <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center px-3">
+              <div className="max-w-[92%] rounded-2xl bg-brand px-3.5 py-2 text-[13px] text-on-brand shadow-[0_0_24px_-8px_rgb(255_121_0/0.8)] sm:max-w-[70%]">{lastQuestion.content}</div>
+            </div>
+          )}
+
+          {loading && !shown && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
+              <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[11px] text-white/80 backdrop-blur-sm">
+                <Loader2 className="h-3 w-3 animate-spin text-brand" />
+                {tools.length ? `O‘qilmoqda: ${tools.map((t) => t.replace(/_/g, ' ')).join(', ')}` : 'Ma’lumotlar tahlil qilinmoqda…'}
               </div>
             </div>
-          ) : (
-            messages.map((m) => (
-              <MessageBubble key={m.id} message={m} onSpeak={speak} speaking={speaking} />
-            ))
           )}
-          {loading && !messages.some((m) => m.streaming) && (
-            <div className="flex items-center gap-2 text-xs text-fg-muted">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Tahlil qilinmoqda…
-            </div>
+
+          {error && <div className="absolute inset-x-3 bottom-3 mx-auto max-w-md rounded-xl bg-danger-soft px-3 py-2 text-center text-xs text-danger">{error}</div>}
+
+          {shown && zoomed && (
+            <button
+              onClick={() => setZoomed(false)}
+              className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white/85 backdrop-blur-sm hover:bg-black/70"
+            >
+              <Minimize2 className="h-3.5 w-3.5 text-brand" /> Statistikaga qaytish
+            </button>
           )}
-          {error && <div className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
+
+          {/* statistics + explanation, beside the robot */}
+          <div
+            ref={panelRef}
+            aria-hidden={!panelOpen}
+            className={cn(
+              'popover absolute inset-x-2 bottom-2 flex h-[54%] flex-col overflow-hidden rounded-2xl shadow-2xl transition-all duration-500 sm:inset-x-auto sm:inset-y-3 sm:right-3 sm:h-auto sm:w-[54%] short:w-[60%]',
+              panelOpen ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0 sm:translate-x-10 sm:translate-y-0',
+            )}
+          >
+            {shown && (
+              <button
+                onClick={() => setZoomed(true)}
+                className="absolute top-1.5 right-1.5 z-10 rounded-full p-1.5 text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                title="Robotni kattalashtirish"
+                aria-label="Robotni kattalashtirish"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {shown && (
+              <div ref={listRef} onScroll={syncMore} onWheel={holdScroll} onTouchMove={holdScroll} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 sm:space-y-3 sm:p-4">
+                {question && (
+                  <div className="hidden pr-7 sm:block">
+                    <div className="text-[11px] text-fg-subtle">Savol</div>
+                    <div className="text-sm font-medium text-fg">{question.content}</div>
+                  </div>
+                )}
+
+                {stats.length > 0 && (
+                  <div className={cn('grid grid-cols-2 gap-2', !narrow && (stats.length > 4 ? 'sm:grid-cols-3' : 'sm:grid-cols-4 lg:grid-cols-2'))}>
+                    {stats.map((stat, i) => (
+                      <StatTile key={stat.key} stat={stat} shown={i < statsStep} />
+                    ))}
+                  </div>
+                )}
+                {chart && !narrow && <StatChart chart={chart} shown={statsStep > stats.length} />}
+
+                <div ref={explainRef} className={cn('rounded-2xl border border-brand/30 bg-brand-soft/25 px-3.5 py-3 transition-opacity duration-300 short:px-3 short:py-2', typed > 0 ? 'opacity-100' : 'opacity-0')}>
+                  <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold text-brand">
+                    <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+                    AI CFO izohi
+                    <button
+                      onClick={() => (speaking ? stopSpeaking() : void speak(explanation))}
+                      className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-normal text-fg-muted hover:bg-surface-2"
+                      title="Ovoz chiqarish"
+                    >
+                      {speaking ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />} {speaking ? 'To‘xtatish' : 'Eshitish'}
+                    </button>
+                  </div>
+                  <p className="text-[13px] leading-5 whitespace-pre-line text-fg sm:text-[14px] sm:leading-6 short:text-[12px] short:leading-4">
+                    {explanation.slice(0, Math.floor(typed))}
+                    {!typedDone && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-brand align-middle" />}
+                  </p>
+                </div>
+
+                {chart && narrow && <StatChart chart={chart} shown={typedDone} limit={3} />}
+
+                {blocks.map((block, i) => (
+                  <BlockCard key={`${shown.id}-${i}`} block={block} shown={i < blocksStep} />
+                ))}
+
+                {evidence.length > 0 && (
+                  <details className={cn('rounded-xl border border-border px-3 py-2 transition-opacity duration-500', blocksStep > blocks.length ? 'opacity-100' : 'opacity-0')}>
+                    <summary className="cursor-pointer text-xs font-medium text-fg-muted">Manbalar ({evidence.length})</summary>
+                    <div className="mt-2">
+                      <EvidenceTable rows={evidence} />
+                    </div>
+                  </details>
+                )}
+
+                {actions.length > 0 && (
+                  <div className={cn('space-y-1.5 transition-opacity duration-500', blocksStep > blocks.length + (evidence.length ? 1 : 0) ? 'opacity-100' : 'opacity-0')}>
+                    {actions.map((action, i) => (
+                      <ActionLink key={i} action={action} />
+                    ))}
+                  </div>
+                )}
+
+                {notes.length > 0 && (
+                  <div className={cn('flex gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[11px] text-warning transition-opacity duration-500', blocksStep >= blocksTotal ? 'opacity-100' : 'opacity-0')}>
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    <span>{notes.join(' ')}</span>
+                  </div>
+                )}
+
+                {res?.period && (
+                  <div className="text-[10px] text-fg-subtle">
+                    {res.period.label} · {res.mode === 'demo' ? 'hisoblangan tahlil' : res.mode === 'gemini' ? 'Gemini AI javobi' : 'AI model javobi'}
+                  </div>
+                )}
+
+                {earlier.length > 0 && (
+                  <div className="border-t border-border pt-2">
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">Oldingi javoblar</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {earlier.map((m) => {
+                        const q = questionOf(messages.findIndex((x) => x.id === m.id));
+                        return (
+                          <button
+                            key={m.id}
+                            onClick={() => present(m.id, true)}
+                            className="max-w-full truncate rounded-full border border-border bg-surface-2/60 px-2.5 py-1 text-[11px] text-fg-muted transition hover:border-border-strong hover:text-fg"
+                          >
+                            {q?.content ?? 'Javob'}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            {shown && blocksTotal > 0 && more && (
+              <button
+                onClick={() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })}
+                className="flex shrink-0 items-center justify-center gap-1.5 border-t border-border bg-surface-2/80 py-1.5 text-[11px] font-medium text-fg-muted hover:text-fg"
+              >
+                <ChevronDown className="h-3.5 w-3.5 text-brand" /> Batafsil izohlar ({blocksTotal})
+              </button>
+            )}
+          </div>
         </div>
-        <div className="border-t border-border p-3">
-          <ChatComposer onSend={handleSend} loading={loading} placeholder="Masalan: Bu oy qancha foyda qildik?" onVoice={onVoice} />
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-fg-subtle">
+
+        <footer className="shrink-0 border-t border-border bg-bg/60 p-2.5 sm:p-3 short:p-2">
+          <ChatComposer onSend={handleSend} loading={loading} placeholder="Savolingizni yozing…" onVoice={onVoice} onAnswered={handleAnswered} />
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-fg-subtle short:hidden">
             <span>Mikrofon tugmasi orqali ovozli savol berish mumkin.</span>
             {loading ? (
               <button onClick={stop} className="inline-flex items-center gap-1 text-fg-muted hover:text-danger">
@@ -134,13 +661,13 @@ export function AiWorkspace({
               <span className="tabular">AI so‘rovlar: {allowance.used} / {allowance.limit}</span>
             ) : null}
           </div>
-        </div>
-      </Card>
+        </footer>
+      </section>
 
-      <div className="space-y-4">
+      <aside className="space-y-4">
         <Card className="p-4">
           <button
-            onClick={reset}
+            onClick={startOver}
             className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-3 py-2 text-xs font-medium text-on-brand shadow-[0_0_20px_-6px_rgb(255_121_0/0.7)] hover:bg-brand-hover"
           >
             <MessageSquarePlus className="h-4 w-4" /> Yangi suhbat
@@ -151,7 +678,7 @@ export function AiWorkspace({
               <div key={c.id} className="group flex items-start gap-1">
                 <button
                   onClick={() => void openConversation(c.id)}
-                  className={`min-w-0 flex-1 rounded-lg px-2 py-2 text-left transition hover:bg-surface-2 ${c.id === conversationId ? 'bg-brand-soft text-brand' : 'text-fg-muted'}`}
+                  className={cn('min-w-0 flex-1 rounded-lg px-2 py-2 text-left transition hover:bg-surface-2', c.id === conversationId ? 'bg-brand-soft text-brand' : 'text-fg-muted')}
                 >
                   <div className="truncate text-xs font-medium">{c.title}</div>
                   <div className="text-[10px] text-fg-subtle">{dateTimeUz(c.updated_at)}</div>
@@ -173,13 +700,13 @@ export function AiWorkspace({
         <Card className="p-4">
           <div className="text-xs font-semibold text-fg">Qanday ishlaydi?</div>
           <ul className="mt-2 space-y-1.5 text-[11px] leading-5 text-fg-muted">
-            <li>• Savol o‘zbek tilida yoziladi yoki ovoz bilan aytiladi.</li>
+            <li>• Savol yoziladi yoki ovoz bilan aytiladi — robot o‘ylab, chetga suriladi.</li>
+            <li>• Statistika paneli robotning yonida ochiladi, so‘ng robot ularni izohlaydi.</li>
             <li>• Tahlil faqat sizning kompaniyangiz yozuvlariga asoslanadi.</li>
-            <li>• Javobdagi “Manba” teglari qaysi ma’lumotlar o‘qilganini ko‘rsatadi.</li>
-            <li>• Harakat tugmalari tegishli hisobot yoki hujjatni ochadi.</li>
+            <li>• Korxona, xodimlar, mahsulotlar va hamkorlar haqida ham so‘rash mumkin.</li>
           </ul>
         </Card>
-      </div>
+      </aside>
     </div>
   );
 }

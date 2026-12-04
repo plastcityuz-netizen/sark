@@ -439,6 +439,57 @@ export const CFO_TOOLS: CfoTool[] = [
       };
     },
   },
+  {
+    anyOf: ['dashboard.view'],
+    declaration: {
+      name: 'get_company_profile',
+      description: 'Facts about the company / the plant itself: name, legal form, tax id (STIR), business activity, address and contacts, director and chief accountant, branches, warehouses, departments, headcount, product assortment, customers and suppliers, production orders. Use for "tell me about the company", "what does the plant produce", "how many people work here", "where are we located", "who is the director".',
+      parameters: { type: 'object', properties: {} },
+    },
+    run: (c) => {
+      const company = c.db.prepare('SELECT * FROM companies WHERE id=?').get(c.companyId) as Record<string, unknown> | undefined;
+      if (!company) return { error: 'Company not found' };
+      const count = (sql: string) => (c.db.prepare(sql).get(c.companyId) as { n: number }).n;
+      const departments = c.db
+        .prepare(
+          `SELECT d.name, COUNT(e.id) AS headcount FROM departments d
+           LEFT JOIN employees e ON e.department_id = d.id AND e.status = 'active'
+           WHERE d.company_id=? GROUP BY d.id ORDER BY headcount DESC`,
+        )
+        .all(c.companyId);
+      const products = c.db
+        .prepare(
+          `SELECT p.name, p.sku, p.type, p.unit, p.sale_price, COALESCE(SUM(sb.qty), 0) AS stock_qty
+           FROM products p LEFT JOIN stock_balances sb ON sb.product_id = p.id AND sb.company_id = p.company_id
+           WHERE p.company_id=? AND p.is_active=1 GROUP BY p.id ORDER BY p.type='finished' DESC, p.name`,
+        )
+        .all(c.companyId);
+      const production = c.db.prepare('SELECT status, COUNT(*) AS orders FROM production_orders WHERE company_id=? GROUP BY status').all(c.companyId);
+      return {
+        name: company.name,
+        legal_form: company.legal_form,
+        stir: company.stir,
+        business_activity: company.business_type,
+        founded: String(company.created_at ?? '').slice(0, 4),
+        address: company.address,
+        phone: company.phone,
+        email: company.email,
+        website: company.website,
+        director: company.director,
+        chief_accountant: company.chief_accountant,
+        currency: company.currency,
+        branches: c.db.prepare('SELECT name, code, address FROM branches WHERE company_id=? AND is_active=1').all(c.companyId),
+        warehouses: c.db.prepare('SELECT name, code, type FROM warehouses WHERE company_id=? AND is_active=1').all(c.companyId),
+        departments,
+        employees_active: count("SELECT COUNT(*) AS n FROM employees WHERE company_id=? AND status='active'"),
+        products,
+        customers_active: count('SELECT COUNT(*) AS n FROM customers WHERE company_id=? AND is_active=1'),
+        suppliers_active: count('SELECT COUNT(*) AS n FROM suppliers WHERE company_id=? AND is_active=1'),
+        cash_accounts: c.db.prepare('SELECT name, type, bank_name FROM cash_accounts WHERE company_id=? AND is_active=1').all(c.companyId),
+        production_orders: production,
+      };
+    },
+  },
 ];
 
 /** Tool declarations the signed-in user is allowed to call. */

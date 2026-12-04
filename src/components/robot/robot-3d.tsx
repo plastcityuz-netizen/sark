@@ -8,16 +8,21 @@
  * procedurally. Eight states (see `robot-state.ts`) drive eye shape and colour,
  * pose, gestures and particle effects; changes are blended smoothly.
  *
- * The component is always loaded through the idle-deferred loader in
- * `./index.tsx` so the WebGL bundle never blocks a page, and the render loop
- * pauses while the robot is off-screen, the tab is hidden or the user prefers
- * reduced motion.
+ * The component is always loaded through the deferred loader in `./index.tsx`
+ * so the WebGL bundle never blocks a page, and the render loop pauses while the
+ * robot is off-screen, the tab is hidden or the user prefers reduced motion.
+ *
+ * On the AI CFO stage the robot fills the whole area (`fill`), stands wherever
+ * `anchor` says — it walks aside when there is a panel to present — and
+ * gestures towards that panel while it speaks. The render resolution follows
+ * the device pixel ratio and steps down by itself if frames get slow.
  */
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ROBOT_STATE_COLORS, type RobotState } from './robot-state';
+import { ROBOT_STATE_COLORS, type RobotAnchor, type RobotPresent, type RobotState } from './robot-state';
+import { RobotPoster } from './robot-poster';
 
 /* ───────────── Poses ───────────── */
 
@@ -58,6 +63,8 @@ interface Pose {
   hop: number;
   lean: number;
   sway: number;
+  /** Extra turn of the whole body (towards the panel while presenting). */
+  bodyYaw?: number;
   headTilt: number;
   headPitch: number;
   headYaw: number;
@@ -134,6 +141,48 @@ const POSES: Record<RobotState, Pose> = {
     rings: 0, dots: 0, sparkles: 0, zzz: 1, glow: 0.2, pulseFreq: 0.6,
   },
 };
+
+/** One moment of a presentation: where the arms are and where the robot looks. */
+interface Gesture {
+  armA: ArmPose;
+  armB: ArmPose;
+  headYaw: number;
+  headPitch: number;
+  bodyYaw: number;
+  lookX: number;
+  lookY: number;
+}
+
+/**
+ * The robot cycles through these while it explains the statistics panel: it
+ * points at the panel, turns back to the user, counts a point on its fingers —
+ * the way a person presents a chart.
+ */
+const GESTURES: Record<RobotPresent, Gesture[]> = {
+  // the panel is on the viewer's right
+  right: [
+    { armA: arm(-0.08, 0.22, -0.3, 0.1), armB: arm(-0.4, 1.2, 0.5, 0.25, 0, 0.25), headYaw: 0.24, headPitch: 0.02, bodyYaw: 0.13, lookX: 0.06, lookY: 0 },
+    { armA: arm(-0.15, 0.8, -1.75), armB: arm(-0.55, 0.8, 1.25, 0.35, 0, 0.3), headYaw: 0.06, headPitch: -0.03, bodyYaw: 0.05, lookX: 0, lookY: 0 },
+    { armA: arm(-0.1, 0.3, -0.4, 0.1), armB: arm(-0.3, 0.4, 2.2, 0.9, 0.6, 0.5), headYaw: 0.16, headPitch: 0, bodyYaw: 0.09, lookX: 0.04, lookY: 0 },
+    { armA: arm(-0.1, 0.3, -0.4, 0.1), armB: arm(-0.45, 1.05, 0.75, 0.2, 0, 0.25), headYaw: 0.27, headPitch: 0.04, bodyYaw: 0.14, lookX: 0.07, lookY: 0 },
+  ],
+  // the panel is below the robot (phones held upright)
+  down: [
+    { armA: arm(-0.5, 0.55, -0.9, 0.15, 0, 0.3), armB: arm(-0.5, 0.55, 0.9, 0.15, 0, 0.3), headYaw: 0.05, headPitch: 0.16, bodyYaw: 0, lookX: 0, lookY: -0.05 },
+    { armA: arm(-0.2, 0.3, -0.5, 0.1), armB: arm(-0.35, 0.45, 2.0, 0.8, 0.5, 0.4), headYaw: 0.1, headPitch: -0.02, bodyYaw: 0, lookX: 0, lookY: 0 },
+    { armA: arm(-0.55, 0.7, -0.6, 0.15, 0, 0.3), armB: arm(-0.55, 0.7, 0.6, 0.15, 0, 0.3), headYaw: 0, headPitch: 0.2, bodyYaw: 0, lookX: 0, lookY: -0.06 },
+  ],
+};
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const mixArm = (a: ArmPose, b: ArmPose, k: number): ArmPose => ({
+  sx: mix(a.sx, b.sx, k),
+  sz: mix(a.sz, b.sz, k),
+  el: mix(a.el, b.el, k),
+  ex: mix(a.ex, b.ex, k),
+  up: mix(a.up, b.up, k),
+  thumb: mix(a.thumb, b.thumb, k),
+});
 
 const NUM_KEYS = [
   'arc', 'ring', 'line', 'cross', 'eyeScale', 'eyeOpen', 'lookX', 'lookY', 'mouth', 'bobAmp', 'bobFreq', 'hop', 'lean', 'sway',
@@ -262,8 +311,10 @@ function letterTexture(letter: string, color: string, glow?: string): THREE.Canv
 
 export interface Robot3DProps {
   state?: RobotState;
-  /** Width and height in pixels. */
+  /** Width and height in pixels (ignored when `fill` is set). */
   size?: number;
+  /** Fill the parent element instead of using `size`. */
+  fill?: boolean;
   className?: string;
   /** Drag to rotate the robot. */
   interactive?: boolean;
@@ -271,17 +322,47 @@ export interface Robot3DProps {
   label?: string;
   /** Image shown when WebGL is unavailable. */
   fallbackSrc?: string;
+  /** Where the robot stands inside its stage; it walks there. */
+  anchor?: RobotAnchor;
+  /** A statistics panel is being presented to the right of / below the robot. */
+  present?: RobotPresent | null;
+  /** `high` renders at up to 2× device resolution (the AI CFO stage); `low` keeps small launchers cheap. */
+  quality?: 'low' | 'high';
 }
 
-export function Robot3D({ state = 'idle', size = 220, className, interactive = true, onClick, label = 'AI CFO yordamchi', fallbackSrc = '/ai-robot.png' }: Robot3DProps) {
+const CENTER: RobotAnchor = { x: 0, y: 0, zoom: 1 };
+
+export function Robot3D({
+  state = 'idle',
+  size = 220,
+  fill = false,
+  className,
+  interactive = true,
+  onClick,
+  label = 'AI CFO yordamchi',
+  fallbackSrc = '/ai-robot.png',
+  anchor = CENTER,
+  present = null,
+  quality = 'low',
+}: Robot3DProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<RobotState>(state);
+  const anchorRef = useRef<RobotAnchor>(anchor);
+  const presentRef = useRef<RobotPresent | null>(present);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  useEffect(() => {
+    anchorRef.current = anchor;
+  }, [anchor]);
+
+  useEffect(() => {
+    presentRef.current = present;
+  }, [present]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -290,12 +371,16 @@ export function Robot3D({ state = 'idle', size = 220, className, interactive = t
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: quality === 'high' ? 'high-performance' : 'low-power' });
     } catch {
       setFailed(true);
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Sharp on any screen: render at the device's own resolution (capped at 2×),
+    // and step down if frames get slow (see the frame loop).
+    const maxRatio = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.5);
+    let pixelRatio = maxRatio;
+    renderer.setPixelRatio(pixelRatio);
     renderer.setClearColor(0x000000, 0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -392,6 +477,7 @@ export function Robot3D({ state = 'idle', size = 220, className, interactive = t
     const shoeGeo = new THREE.SphereGeometry(1, 36, 16, 0, Math.PI * 2, 0, Math.PI / 2);
     const soleGeo = new THREE.CylinderGeometry(1, 1, 0.14, 40);
     const trimGeo = new THREE.CylinderGeometry(1, 1, 0.04, 40);
+    const legs: Array<{ group: THREE.Group; side: number }> = [];
     for (const side of [-1, 1]) {
       const leg = new THREE.Group();
       leg.position.set(side * 0.45, -1.2, 0);
@@ -418,6 +504,7 @@ export function Robot3D({ state = 'idle', size = 220, className, interactive = t
       foot.add(shoe, trim, sole);
       leg.add(thigh, knee, shin, foot);
       body.add(leg);
+      legs.push({ group: leg, side });
     }
 
     // arms
@@ -621,7 +708,7 @@ export function Robot3D({ state = 'idle', size = 220, className, interactive = t
     });
 
     /* ── animation state ── */
-    const cur: Pose = { ...POSES[stateRef.current], armA: { ...POSES[stateRef.current].armA }, armB: { ...POSES[stateRef.current].armB } };
+    const cur: Pose = { ...POSES[stateRef.current], armA: { ...POSES[stateRef.current].armA }, armB: { ...POSES[stateRef.current].armB }, bodyYaw: 0 };
     const targetColor = new THREE.Color(cur.eye);
     let blinkAt = 2.5;
     let blinkUntil = 0;
@@ -636,14 +723,25 @@ export function Robot3D({ state = 'idle', size = 220, className, interactive = t
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const clock = new THREE.Clock();
 
+    // where the robot stands, and how fast it is getting there
+    const curAnchor = { ...anchorRef.current };
+    const anchorVel = { x: 0, y: 0, zoom: 0 };
+    let walk = 0;
+    let stepPhase = 0;
+    let viewW = 1;
+    let viewH = 1;
+    let lastFrameAt = 0;
+    let slowFrames = 0;
+    let fastFrames = 0;
+
     const resize = () => {
-      const w = Math.max(1, wrap.clientWidth);
-      const h = Math.max(1, wrap.clientHeight);
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      // keep the robot fully in frame for wide containers
-      camera.fov = w / h < 0.9 ? 30 + (0.9 - w / h) * 26 : 30;
-      camera.updateProjectionMatrix();
+      viewW = Math.max(1, wrap.clientWidth);
+      viewH = Math.max(1, wrap.clientHeight);
+      renderer.setSize(viewW, viewH, false);
+      camera.aspect = viewW / viewH;
+      // keep the robot fully in frame for narrow containers
+      camera.fov = viewW / viewH < 0.9 ? 30 + (0.9 - viewW / viewH) * 26 : 30;
+      camera.setViewOffset(viewW, viewH, -curAnchor.x * viewW * 0.5, -curAnchor.y * viewH * 0.5, viewW, viewH);
     };
     resize();
     const ro = new ResizeObserver(() => {
@@ -703,29 +801,113 @@ export function Robot3D({ state = 'idle', size = 220, className, interactive = t
     /* ── frame ── */
     const qIdentity = new THREE.Quaternion();
     const qThumbUp = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
+    const qParent = new THREE.Quaternion();
+    const target: Pose = { ...POSES.idle, armA: POSES.idle.armA, armB: POSES.idle.armB, bodyYaw: 0 };
+    const ANCHOR_KEYS = ['x', 'y', 'zoom'] as const;
     const frame = () => {
       raf = requestAnimationFrame(frame);
       if (!visible) return;
       const dt = Math.min(clock.getDelta(), 0.1);
       const t = clock.elapsedTime;
-      const target = POSES[stateRef.current];
+      const motion = reducedMotion ? 0 : 1;
       const k = reducedMotion ? 1 : 1 - Math.exp(-dt * 6);
 
+      // adaptive resolution: stay sharp, but never let the page stutter
+      const now = performance.now();
+      const frameMs = lastFrameAt ? now - lastFrameAt : 16;
+      lastFrameAt = now;
+      if (frameMs < 250) {
+        slowFrames = frameMs > 27 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+        fastFrames = frameMs < 14 ? fastFrames + 1 : 0;
+        if (slowFrames > 40 && pixelRatio > 1) {
+          pixelRatio = Math.max(1, pixelRatio - 0.25);
+          slowFrames = 0;
+          fastFrames = 0;
+          renderer.setPixelRatio(pixelRatio);
+          renderer.setSize(viewW, viewH, false);
+        } else if (fastFrames > 900 && pixelRatio < maxRatio) {
+          pixelRatio = Math.min(maxRatio, pixelRatio + 0.25);
+          fastFrames = 0;
+          renderer.setPixelRatio(pixelRatio);
+          renderer.setSize(viewW, viewH, false);
+        }
+      }
+
+      // the pose this frame is heading for: the state, plus the presentation gestures
+      const state = stateRef.current;
+      const base = POSES[state];
+      Object.assign(target, base);
+      target.bodyYaw = base.bodyYaw ?? 0;
+      const present = presentRef.current;
+      if (present && (state === 'speaking' || state === 'idle' || state === 'warning')) {
+        const list = GESTURES[present];
+        const ph = t / 2.8;
+        const i = Math.floor(ph) % list.length;
+        const f = ph - Math.floor(ph);
+        // hold each gesture, then move to the next one like a person would
+        const g = Math.min(1, Math.max(0, (f - 0.62) / 0.38));
+        const blend = g * g * (3 - 2 * g);
+        const g0 = list[i];
+        const g1 = list[(i + 1) % list.length];
+        target.armA = mixArm(g0.armA, g1.armA, blend);
+        target.armB = mixArm(g0.armB, g1.armB, blend);
+        target.headYaw = base.headYaw + mix(g0.headYaw, g1.headYaw, blend);
+        target.headPitch = base.headPitch + mix(g0.headPitch, g1.headPitch, blend);
+        target.bodyYaw = mix(g0.bodyYaw, g1.bodyYaw, blend);
+        target.lookX = mix(g0.lookX, g1.lookX, blend);
+        target.lookY = mix(g0.lookY, g1.lookY, blend);
+        target.waveB = base.waveB + 0.06;
+      }
+
       for (const key of NUM_KEYS) cur[key] += (target[key] - cur[key]) * k;
+      cur.bodyYaw = (cur.bodyYaw ?? 0) + ((target.bodyYaw ?? 0) - (cur.bodyYaw ?? 0)) * k;
       for (const key of ARM_KEYS) {
         cur.armA[key] += (target.armA[key] - cur.armA[key]) * k;
         cur.armB[key] += (target.armB[key] - cur.armB[key]) * k;
       }
-      targetColor.setHex(target.eye);
+      targetColor.setHex(base.eye);
       for (const m of Object.values(eyeMats)) m.color.lerp(targetColor, k);
       glowLight.color.copy(eyeMats.arc.color);
       glowLight.intensity = 0.6 + cur.glow * 1.4;
 
-      const motion = reducedMotion ? 0 : 1;
+      // walking to another spot on the stage: a critically damped spring, with steps
+      const goal = anchorRef.current;
+      if (reducedMotion) {
+        curAnchor.x = goal.x;
+        curAnchor.y = goal.y;
+        curAnchor.zoom = goal.zoom;
+        anchorVel.x = anchorVel.y = anchorVel.zoom = 0;
+      } else {
+        const x = 5.5 * dt;
+        const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+        for (const key of ANCHOR_KEYS) {
+          const change = curAnchor[key] - goal[key];
+          const temp = (anchorVel[key] + 5.5 * change) * dt;
+          anchorVel[key] = (anchorVel[key] - 5.5 * temp) * exp;
+          curAnchor[key] = goal[key] + (change + temp) * exp;
+        }
+      }
+      const walkGoal = Math.min(1, Math.abs(anchorVel.x) * 2.4);
+      walk += (walkGoal - walk) * (reducedMotion ? 1 : 1 - Math.exp(-dt * 10));
+      if (walk > 0.01) stepPhase += dt * (4 + 5.5 * walk);
+      const stride = Math.sin(stepPhase) * walk * motion;
+      for (const leg of legs) {
+        leg.group.rotation.x = stride * leg.side * 0.34;
+        leg.group.position.y = -1.2 + Math.max(0, Math.cos(stepPhase) * leg.side) * 0.08 * walk * motion;
+      }
+      camera.zoom = Math.max(0.2, curAnchor.zoom);
+      camera.setViewOffset(viewW, viewH, -curAnchor.x * viewW * 0.5, -curAnchor.y * viewH * 0.5, viewW, viewH);
+
+      const breath = Math.sin(t * 1.7) * motion;
       const bob = cur.hop > 0.5 ? Math.abs(Math.sin(t * 5.2)) * cur.bobAmp : Math.sin(t * cur.bobFreq * 2.2) * cur.bobAmp;
-      root.position.y = bob * motion;
+      root.position.y = (bob + Math.abs(Math.sin(stepPhase)) * 0.06 * walk) * motion;
       root.rotation.x = cur.lean;
-      root.rotation.y = 0.28 + userYaw + Math.sin(t * 0.45) * cur.sway * motion;
+      root.rotation.z = -Math.sign(anchorVel.x) * 0.05 * walk * motion;
+      root.rotation.y = 0.28 + userYaw + Math.sin(t * 0.45) * cur.sway * motion + (cur.bodyYaw ?? 0);
+      body.rotation.z = (Math.sin(t * 0.7) * 0.012 + stride * 0.04) * motion;
+      chest.position.y = -0.56 + breath * 0.012;
+      armA.shoulder.position.y = -0.3 + breath * 0.014;
+      armB.shoulder.position.y = -0.3 + breath * 0.014;
 
       const talkNod = cur.mouth * Math.sin(t * 9.5) * 0.025 * motion;
       head.rotation.z = cur.headTilt + Math.sin(t * 0.8) * 0.02 * motion;
@@ -733,10 +915,9 @@ export function Robot3D({ state = 'idle', size = 220, className, interactive = t
       head.rotation.y = cur.headYaw + Math.sin(t * cur.headYawFreq * 2.2) * cur.headYawAmp * motion + pointerX * 0.3;
 
       const wave = Math.sin(t * 3.1) * motion;
-      const qParent = new THREE.Quaternion();
-      armA.shoulder.rotation.set(cur.armA.sx, 0, -cur.armA.sz - wave * cur.waveA * 0.5);
+      armA.shoulder.rotation.set(cur.armA.sx - stride * 0.22, 0, -cur.armA.sz - wave * cur.waveA * 0.5);
       armA.elbow.rotation.set(cur.armA.ex, 0, -cur.armA.el - wave * cur.waveA);
-      armB.shoulder.rotation.set(cur.armB.sx, 0, cur.armB.sz + wave * cur.waveB * 0.5);
+      armB.shoulder.rotation.set(cur.armB.sx + stride * 0.22, 0, cur.armB.sz + wave * cur.waveB * 0.5);
       armB.elbow.rotation.set(cur.armB.ex, 0, cur.armB.el + wave * cur.waveB);
       // the hand follows the forearm unless the pose asks for an upright fist (thumbs-up)
       qParent.copy(armA.shoulder.quaternion).multiply(armA.elbow.quaternion).invert();
@@ -867,18 +1048,15 @@ export function Robot3D({ state = 'idle', size = 220, className, interactive = t
       envTarget.dispose();
       renderer.dispose();
     };
-  }, [interactive]);
+  }, [interactive, quality]);
+
+  const box = fill ? { width: '100%', height: '100%' } : { width: size, height: size };
 
   if (failed) {
     return (
-      <img
-        src={fallbackSrc}
-        alt={label}
-        width={size}
-        height={size}
-        className={className}
-        style={{ width: size, height: size, objectFit: 'contain' }}
-      />
+      <div role="img" aria-label={label} className={`relative overflow-hidden ${className ?? ''}`} style={box}>
+        <RobotPoster src={fallbackSrc} alt={label} anchor={anchor} animated />
+      </div>
     );
   }
 
@@ -888,10 +1066,10 @@ export function Robot3D({ state = 'idle', size = 220, className, interactive = t
       role="img"
       aria-label={label}
       onClick={onClick}
-      className={className}
-      style={{ width: size, height: size, touchAction: interactive ? 'pan-y' : undefined, cursor: onClick ? 'pointer' : interactive ? 'grab' : undefined }}
+      className={`relative overflow-hidden ${className ?? ''}`}
+      style={{ ...box, touchAction: interactive ? 'pan-y' : undefined, cursor: onClick ? 'pointer' : interactive ? 'grab' : undefined }}
     >
-      <canvas ref={canvasRef} aria-hidden className="block h-full w-full" />
+      <canvas ref={canvasRef} aria-hidden className="animate-canvas block h-full w-full" />
     </div>
   );
 }

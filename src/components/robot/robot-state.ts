@@ -47,6 +47,19 @@ export const ROBOT_STATE_COLORS: Record<RobotState, string> = {
   sleeping: '#8A96AB',
 };
 
+/**
+ * Where the robot stands on its stage: `x` / `y` run from −1 to 1 (0 is the
+ * centre, −1 is the left / top edge) and `zoom` 1 fills the stage height.
+ */
+export interface RobotAnchor {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** The statistics panel sits to the right of / below the robot: it gestures towards it. */
+export type RobotPresent = 'right' | 'down';
+
 export interface RobotMoodInput {
   loading?: boolean;
   listening?: boolean;

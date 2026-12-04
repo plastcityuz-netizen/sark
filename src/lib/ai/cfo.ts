@@ -73,6 +73,7 @@ function systemInstruction(input: CfoInput, periodLabel: string, toolNames: stri
     "6. Ma'lumot yetishmasa yoki vosita xato qaytarsa, buni ochiq ayt va qaysi ma'lumot kerakligini ko'rsat.",
     "7. Markdown jadval yozma. Qalin (**) va oddiy ro'yxat (-) ishlatish mumkin.",
     "8. Foydalanuvchi savoliga to'g'ridan-to'g'ri javob ber; suhbatni boshlash yoki salomlashish shart emas.",
+    "9. Korxona, zavod yoki kompaniya haqidagi savollar (xodimlar, mahsulotlar, manzil, rahbar, bo'limlar, hamkorlar) uchun get_company_profile vositasidan foydalan.",
   ].join('\n');
 }
 
@@ -87,6 +88,16 @@ function historyToContents(history: Array<{ role: string; content: string }>): G
     out.push({ role, parts: [{ text }] });
   }
   return out;
+}
+
+/** Headline figures and links for the statistics panel, computed from the ledger for the same question. */
+function panelFigures(input: CfoInput): Pick<AiResponse, 'stats' | 'chart' | 'actions'> {
+  try {
+    const a = analyze(input.db, input.companyId, input.question, { periodKey: input.periodKey });
+    return { stats: a.stats, chart: a.chart, actions: a.actions };
+  } catch {
+    return { stats: [], chart: null, actions: [] };
+  }
 }
 
 async function fallback(input: CfoInput, note?: string): Promise<CfoResponse> {
@@ -200,10 +211,13 @@ export async function askCfo(input: CfoInput): Promise<CfoResponse> {
     return {
       intent: 'gemini',
       answer: answer.trim(),
+      explanation: answer.trim(),
       blocks: [],
       evidence: [],
       actions: [],
       metrics: {},
+      stats: [],
+      chart: null,
       missingData: [],
       period: { from: period.from, to: period.to, label: period.label },
       mode: 'gemini',
@@ -217,13 +231,18 @@ export async function askCfo(input: CfoInput): Promise<CfoResponse> {
   recordAiUsage(input.db, input.companyId, tokensIn, tokensOut);
   if (!answer.trim()) return fallback(input, 'Gemini bo‘sh javob qaytardi — hisoblangan tahlil ko‘rsatildi.');
 
+  // the model's prose is the explanation; the headline figures and the links come from the ledger
+  const panel = panelFigures(input);
   return {
     intent: 'gemini',
     answer: answer.trim(),
+    explanation: answer.trim(),
     blocks: [],
     evidence: [],
-    actions: [],
+    actions: panel.actions,
     metrics: {},
+    stats: panel.stats,
+    chart: panel.chart,
     missingData: [],
     period: { from: period.from, to: period.to, label: period.label },
     mode: 'gemini',
