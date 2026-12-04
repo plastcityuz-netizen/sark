@@ -6,13 +6,13 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Bell, Building2, ChevronDown, LogOut, Menu, Search, Settings, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { api, ApiError } from '@/lib/api-client';
 import { useToast } from '@/components/ui/controls';
 import { Avatar } from '@/components/ui/primitives';
-import { pageTitle, visibleNav, type NavItem } from './nav';
+import { isNavActive, pageTitle, visibleNav, type NavItem } from './nav';
 import { ThemeProvider, ThemeToggle } from './theme';
 
 export interface ShellUser {
@@ -42,16 +42,15 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [mobileOpen, setMobileOpen] = useState(false);
   const groups = useMemo(() => visibleNav(permissions), [permissions]);
   const title = pageTitle(pathname);
+  const tab = searchParams.get('tab');
 
   useEffect(() => setMobileOpen(false), [pathname]);
 
-  const isActive = (item: NavItem) => {
-    const base = item.href.split('?')[0];
-    return base === '/dashboard' ? pathname === '/dashboard' : pathname === base || pathname.startsWith(`${base}/`);
-  };
+  const isActive = (item: NavItem) => isNavActive(item, pathname, tab);
 
   const sidebar = (
     <nav className="flex h-full flex-col">
@@ -80,9 +79,10 @@ export function AppShell({
                 const active = isActive(item);
                 const count = item.badgeKey ? badges[item.badgeKey] : 0;
                 return (
-                  <li key={`${item.href}${item.query ?? ''}`}>
+                  <li key={`${item.href}?${item.tab ?? ''}`}>
                     <Link
-                      href={`${item.href}${item.query ?? ''}`}
+                      href={item.tab ? `${item.href}?tab=${item.tab}` : item.href}
+                      aria-current={active ? 'page' : undefined}
                       className={cn(
                         'group flex items-center gap-2.5 rounded-full border px-3 py-2 text-[13px] font-medium transition',
                         active

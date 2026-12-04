@@ -182,7 +182,9 @@ export function listStockBalances(db: DB, companyId: string, opts: { warehouseId
     .prepare(
       `SELECT p.id AS product_id, p.sku, p.name, p.type, p.unit, p.cost_price, p.sale_price, p.min_stock,
               w.id AS warehouse_id, w.name AS warehouse_name, w.type AS warehouse_type,
-              COALESCE(sb.qty, 0) AS qty, ROUND(COALESCE(sb.qty, 0) * p.cost_price, 2) AS value
+              COALESCE(sb.qty, 0) AS qty, ROUND(COALESCE(sb.qty, 0) * p.cost_price, 2) AS value,
+              sb.location_id, sb.qty IS NOT NULL AS has_balance,
+              (SELECT COALESCE(SUM(t.qty), 0) FROM stock_balances t WHERE t.company_id = p.company_id AND t.product_id = p.id) AS total_qty
        FROM products p
        JOIN warehouses w ON w.company_id = p.company_id
        LEFT JOIN stock_balances sb ON sb.company_id = p.company_id AND sb.product_id = p.id AND sb.warehouse_id = w.id
@@ -191,7 +193,8 @@ export function listStockBalances(db: DB, companyId: string, opts: { warehouseId
     )
     .all(params) as Array<{
       product_id: string; sku: string; name: string; type: string; unit: string; cost_price: number; sale_price: number; min_stock: number;
-      warehouse_id: string; warehouse_name: string; warehouse_type: string; qty: number; value: number;
+      warehouse_id: string; warehouse_name: string; warehouse_type: string; qty: number; value: number; location_id: string | null;
+      has_balance: number; total_qty: number;
     }>;
 }
 

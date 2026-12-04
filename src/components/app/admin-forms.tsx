@@ -8,11 +8,12 @@
  */
 import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Save } from 'lucide-react';
+import { Building2, Pencil, Plus, Save } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
 import { dateTimeUz } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/auth/permissions';
-import { Button, Field, FormModal, Input, Select, Textarea, useToast, type FormFieldSpec } from '@/components/ui/controls';
+import { Button, Field, FormModal, Input, Modal, Select, Textarea, useToast, type FormFieldSpec } from '@/components/ui/controls';
+import { Badge, Card, CardHeader } from '@/components/ui/primitives';
 
 /* ───────────── Documents ───────────── */
 
@@ -251,6 +252,177 @@ export function CompanySettingsForm({
 }
 
 /* ───────────── Settings: users ───────────── */
+
+/* ───────────── Branches ───────────── */
+
+export interface BranchRow {
+  id: string;
+  name: string;
+  code: string;
+  address: string;
+  phone: string;
+  isActive: boolean;
+  warehouseCount: number;
+}
+
+/** Branch list with create / edit. A branch with staff or warehouses cannot be deactivated. */
+export function BranchesManager({ branches, canManage }: { branches: BranchRow[]; canManage: boolean }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [editing, setEditing] = useState<BranchRow | null>(null);
+  const [open, setOpen] = useState(false);
+  const [values, setValues] = useState({ name: '', code: '', address: '', phone: '' });
+  const [error, setError] = useState<string | null>(null);
+
+  const start = (row: BranchRow | null) => {
+    setEditing(row);
+    setValues({ name: row?.name ?? '', code: row?.code ?? '', address: row?.address ?? '', phone: row?.phone ?? '' });
+    setError(null);
+    setOpen(true);
+  };
+  const close = () => {
+    setOpen(false);
+    setEditing(null);
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(editing?.id ?? 'new');
+    setError(null);
+    try {
+      if (editing) {
+        await api.patch(`/branches/${editing.id}`, { name: values.name, address: values.address, phone: values.phone });
+        toast(`${values.name}: saqlandi`);
+      } else {
+        await api.post('/branches', { name: values.name, code: values.code || undefined, address: values.address, phone: values.phone });
+        toast(`${values.name}: qo‘shildi`);
+      }
+      close();
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Xatolik yuz berdi');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggle = async (row: BranchRow) => {
+    setBusy(row.id);
+    try {
+      await api.patch(`/branches/${row.id}`, { isActive: !row.isActive });
+      toast(`${row.name}: ${row.isActive ? 'faolsizlantirildi' : 'faollashtirildi'}`);
+      router.refresh();
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'Xatolik yuz berdi', 'danger');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <>
+    <Card>
+      <CardHeader
+        title="Filiallar"
+        subtitle={canManage ? 'Yangi filial qo‘shish, nom va manzilni tahrirlash' : 'Ro‘yxat faqat ko‘rish uchun'}
+        action={
+          canManage ? (
+            <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => start(null)}>
+              Filial qo‘shish
+            </Button>
+          ) : undefined
+        }
+      />
+      <div className="p-3">
+        {branches.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 py-10 text-center">
+            <Building2 className="h-8 w-8 text-fg-subtle" />
+            <div className="text-sm font-medium text-fg">Filiallar yo‘q</div>
+            <p className="max-w-sm text-xs text-fg-muted">Birinchi filialni qo‘shing — omborlar, xodimlar va hujjatlar shu filialga biriktiriladi.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-y border-border text-[11px] uppercase tracking-wider text-fg-subtle">
+                  <th className="px-3 py-2">Kod</th>
+                  <th className="px-3 py-2">Nomi</th>
+                  <th className="px-3 py-2">Manzil</th>
+                  <th className="px-3 py-2">Telefon</th>
+                  <th className="px-3 py-2 text-right">Omborlar</th>
+                  <th className="px-3 py-2">Holat</th>
+                  {canManage && <th className="px-3 py-2 text-right">Amal</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {branches.map((b) => (
+                  <tr key={b.id} className="align-top hover:bg-surface-2/30">
+                    <td className="px-3 py-2 font-mono text-[11px] text-fg-muted">{b.code}</td>
+                    <td className="px-3 py-2 font-medium text-fg">{b.name}</td>
+                    <td className="px-3 py-2 text-fg-muted">{b.address || '—'}</td>
+                    <td className="px-3 py-2 tabular text-fg-muted">{b.phone || '—'}</td>
+                    <td className="px-3 py-2 text-right tabular text-fg">{b.warehouseCount}</td>
+                    <td className="px-3 py-2">
+                      <Badge tone={b.isActive ? 'success' : 'neutral'}>{b.isActive ? 'Faol' : 'Faol emas'}</Badge>
+                    </td>
+                    {canManage && (
+                      <td className="px-3 py-2 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => start(b)}>
+                            Tahrir
+                          </Button>
+                          <Button size="sm" variant="ghost" loading={busy === b.id} onClick={() => toggle(b)}>
+                            {b.isActive ? 'Faolsizlantirish' : 'Faollashtirish'}
+                          </Button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <Modal
+        open={open}
+        onClose={close}
+        title={editing ? 'Filialni tahrirlash' : 'Yangi filial'}
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={close}>
+              Bekor qilish
+            </Button>
+            <Button type="submit" form="branch-form" loading={busy !== null}>
+              Saqlash
+            </Button>
+          </>
+        }
+      >
+        <form id="branch-form" onSubmit={save} className="space-y-3">
+          {error && <div className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
+          <Field label="Nomi" required>
+            <Input value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} required placeholder="Chilonzor filiali" />
+          </Field>
+          {!editing && (
+            <Field label="Kod" hint="Bo‘sh qoldirilsa avtomatik beriladi">
+              <Input value={values.code} onChange={(e) => setValues({ ...values, code: e.target.value })} placeholder="BR-02" />
+            </Field>
+          )}
+          <Field label="Manzil">
+            <Input value={values.address} onChange={(e) => setValues({ ...values, address: e.target.value })} placeholder="Toshkent sh., Chilonzor tumani" />
+          </Field>
+          <Field label="Telefon">
+            <Input value={values.phone} onChange={(e) => setValues({ ...values, phone: e.target.value })} placeholder="+998 71 000 00 00" />
+          </Field>
+        </form>
+      </Modal>
+    </Card>
+    </>
+  );
+}
 
 export interface UserRow {
   id: string;

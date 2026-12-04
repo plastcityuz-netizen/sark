@@ -7,7 +7,7 @@ import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
-import { buildReport, defaultRange, REPORT_LIST } from '@/server/report-data';
+import { buildReport, defaultLedgerAccountId, defaultRange, REPORT_LIST } from '@/server/report-data';
 import { chartOfAccounts } from '@/server/queries';
 import { dateUz, money, num } from '@/lib/format';
 import { param } from '@/lib/period';
@@ -43,7 +43,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const from = param(sp, 'from', range.from);
   const to = param(sp, 'to', range.to);
   const asOf = param(sp, 'asOf', todayISO());
-  const accountId = param(sp, 'accountId');
+  const chosenAccount = param(sp, 'accountId');
+  // the ledger needs an account: open the busiest one until the user picks another
+  const accountId = chosenAccount || (def.needsAccount ? defaultLedgerAccountId(db, companyId) ?? '' : '');
   const type = param(sp, 'type');
   const accounts = chartOfAccounts(db, companyId, asOf);
   const report = buildReport(db, companyId, def.id, { from, to, asOf, accountId: accountId || undefined, type: type || undefined });

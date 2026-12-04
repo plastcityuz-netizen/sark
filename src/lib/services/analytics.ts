@@ -1,5 +1,5 @@
 import type { DB } from '@/lib/db';
-import { addDays, addMonths, diffDays, eachMonth, endOfMonth, isValidDate, startOfMonth, startOfQuarter, startOfWeek, startOfYear, todayISO } from '@/lib/core/dates';
+import { addDays, addMonths, diffDays, eachDay, eachMonth, endOfMonth, isValidDate, startOfMonth, startOfQuarter, startOfWeek, startOfYear, todayISO } from '@/lib/core/dates';
 import { growth, round2, sum2 } from '@/lib/core/money';
 import { unprocessable } from '@/lib/core/errors';
 import { balanceSheetFromSnapshot, ledgerSnapshot, profitAndLoss } from '@/lib/accounting/reports';
@@ -87,6 +87,8 @@ export interface SeriesPoint {
   label: string;
   revenue: number;
   expenses: number;
+  /** Cost of goods sold only (the expense accounts with subtype `cogs`). */
+  cogs: number;
   grossProfit: number;
   netProfit: number;
   cashIn: number;
@@ -121,6 +123,7 @@ export function financialSeries(
     .prepare(
       `SELECT ${bucket} AS key,
               COALESCE(SUM(CASE WHEN j.is_closing=0 AND a.type='revenue' THEN jl.credit - jl.debit ELSE 0 END), 0) AS revenue,
+              COALESCE(SUM(CASE WHEN j.is_closing=0 AND a.type='revenue' AND a.subtype='sales' THEN jl.credit - jl.debit ELSE 0 END), 0) AS sales,
               COALESCE(SUM(CASE WHEN j.is_closing=0 AND a.type='expense' THEN jl.debit - jl.credit ELSE 0 END), 0) AS expenses,
               COALESCE(SUM(CASE WHEN j.is_closing=0 AND a.type='expense' AND a.subtype='cogs' THEN jl.debit - jl.credit ELSE 0 END), 0) AS cogs,
               COALESCE(SUM(CASE WHEN a.type='asset' AND a.subtype IN ('cash','bank') AND jl.debit > 0 AND EXISTS (
@@ -138,22 +141,158 @@ export function financialSeries(
        GROUP BY key
        ORDER BY key`,
     )
-    .all(companyId, from, to) as Array<{ key: string; revenue: number; expenses: number; cogs: number; cash_in: number; cash_out: number }>;
+    .all(companyId, from, to) as Array<{ key: string; revenue: number; sales: number; expenses: number; cogs: number; cash_in: number; cash_out: number }>;
   const points: SeriesPoint[] = rows.map((r) => {
     const revenue = round2(r.revenue);
     const expenses = round2(r.expenses);
+    const cogs = round2(r.cogs);
     return {
       key: r.key,
       label: gran === 'month' ? r.key : gran === 'week' ? r.key.slice(5) : r.key.slice(5).replace('-', '.'),
       revenue,
       expenses,
-      grossProfit: round2(revenue - round2(r.cogs)),
+      cogs,
+      // gross profit is sales revenue less cost of goods sold — the same identity as the P&L
+      grossProfit: round2(round2(r.sales) - cogs),
       netProfit: round2(revenue - expenses),
       cashIn: round2(r.cash_in),
       cashOut: round2(r.cash_out),
     };
   });
   return { granularity: gran, points };
+}
+
+export interface PeriodBucket {
+  key: string;
+  label: string;
+  from: string;
+  to: string;
+}
+
+const MONTH_SHORT = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
+const dayMonth = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
+
+/** Every bucket of a range at the given granularity, including the empty ones. */
+export function periodBuckets(from: string, to: string, granularity: 'day' | 'week' | 'month'): PeriodBucket[] {
+  const out: PeriodBucket[] = [];
+  if (granularity === 'day') {
+    for (const d of eachDay(from, to)) out.push({ key: d, label: dayMonth(d), from: d, to: d });
+    return out;
+  }
+  if (granularity === 'week') {
+    let start = startOfWeek(from);
+    for (let guard = 0; start <= to && guard < 400; guard++) {
+      const end = addDays(start, 6);
+      out.push({ key: start, label: `${dayMonth(start)}–${dayMonth(end)}`, from: start < from ? from : start, to: end > to ? to : end });
+      start = addDays(start, 7);
+    }
+    return out;
+  }
+  for (const m of eachMonth(from, to)) {
+    const start = `${m}-01`;
+    const end = endOfMonth(start);
+    out.push({ key: m, label: `${MONTH_SHORT[Number(m.slice(5, 7)) - 1] ?? m} ${m.slice(0, 4)}`, from: start < from ? from : start, to: end > to ? to : end });
+  }
+  return out;
+}
+
+/** Running total of dated deltas, sampled at the end of every bucket. */
+function sweep(opening: number, deltas: Array<{ date: string; delta: number }>, buckets: PeriodBucket[]): number[] {
+  const out: number[] = [];
+  let i = 0;
+  let running = opening;
+  for (const b of buckets) {
+    while (i < deltas.length && deltas[i].date <= b.to) {
+      running += deltas[i].delta;
+      i++;
+    }
+    out.push(running);
+  }
+  return out;
+}
+
+type BalanceKind = 'cash' | 'inventory' | 'tax';
+
+function balanceKind(type: string, subtype: string | null, code: string): BalanceKind | null {
+  if (type === 'asset' && (subtype === 'cash' || subtype === 'bank')) return 'cash';
+  if (type === 'asset' && (subtype === 'inventory' || subtype === 'wip')) return 'inventory';
+  if (TAX_CODES.includes(code)) return 'tax';
+  return null;
+}
+
+/**
+ * Cash, inventory and tax balances at the end of every bucket. The closing
+ * balance of each account comes from the ledger snapshot; the in-range
+ * movements are walked backwards from it, so the last point is the KPI value.
+ */
+function ledgerBalanceSeries(
+  db: DB,
+  companyId: string,
+  from: string,
+  to: string,
+  buckets: PeriodBucket[],
+  snapshot: ReturnType<typeof ledgerSnapshot>,
+): { cash: number[]; inventory: number[]; tax: number[] } {
+  const rows = db
+    .prepare(
+      `SELECT j.date AS date, a.code AS code, SUM(jl.debit - jl.credit) AS delta
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
+       JOIN accounts a ON a.id = jl.account_id
+       WHERE j.company_id=? AND j.status='posted' AND j.date BETWEEN ? AND ?
+         AND ((a.type='asset' AND a.subtype IN ('cash','bank')) OR (a.type='asset' AND a.subtype IN ('inventory','wip')) OR a.code IN (${TAX_CODES.map(() => '?').join(',')}))
+       GROUP BY j.date, a.code ORDER BY j.date`,
+    )
+    .all(companyId, from, to, ...TAX_CODES) as Array<{ date: string; code: string; delta: number }>;
+
+  const accounts = new Map<string, { kind: BalanceKind; end: number; deltas: Array<{ date: string; delta: number }> }>();
+  for (const r of snapshot.rows) {
+    const kind = balanceKind(r.type, r.subtype, r.code);
+    if (kind) accounts.set(r.code, { kind, end: snapshot.byCode.get(r.code) ?? 0, deltas: [] });
+  }
+  for (const r of rows) accounts.get(r.code)?.deltas.push({ date: r.date, delta: r.delta });
+
+  const cash = buckets.map(() => 0);
+  const inventory = buckets.map(() => 0);
+  const tax = buckets.map(() => 0);
+  for (const acc of accounts.values()) {
+    const moved = acc.deltas.reduce((a, d) => a + d.delta, 0);
+    const series = sweep(round2(acc.end - moved), acc.deltas, buckets);
+    for (let i = 0; i < buckets.length; i++) {
+      if (acc.kind === 'cash') cash[i] += series[i];
+      else if (acc.kind === 'inventory') inventory[i] += series[i];
+      else if (series[i] < 0) tax[i] -= series[i];
+    }
+  }
+  return { cash: cash.map(round2), inventory: inventory.map(round2), tax: tax.map(round2) };
+}
+
+/**
+ * Receivable / payable balance at the end of every bucket, from the same
+ * invoice sub-ledger as `outstandingAsOf`. An allocation counts from the later
+ * of its payment date and its invoice date, which is exactly when both are on
+ * the books.
+ */
+function subledgerSeries(db: DB, companyId: string, type: 'sales' | 'purchase', from: string, to: string, buckets: PeriodBucket[]): number[] {
+  const opening = (
+    db
+      .prepare(
+        `SELECT COALESCE((SELECT SUM(i.total) FROM invoices i WHERE i.company_id=? AND i.type=? AND i.status NOT IN ('void','draft') AND i.date < ?), 0)
+              - COALESCE((SELECT SUM(pa.amount) FROM payment_allocations pa JOIN payments p ON p.id = pa.payment_id JOIN invoices i ON i.id = pa.invoice_id
+                          WHERE i.company_id=? AND i.type=? AND i.status NOT IN ('void','draft') AND p.status='posted' AND MAX(p.date, i.date) < ?), 0) AS bal`,
+      )
+      .get(companyId, type, from, companyId, type, from) as { bal: number }
+  ).bal;
+  const events = db
+    .prepare(
+      `SELECT i.date AS date, i.total AS delta FROM invoices i WHERE i.company_id=? AND i.type=? AND i.status NOT IN ('void','draft') AND i.date BETWEEN ? AND ?
+       UNION ALL
+       SELECT MAX(p.date, i.date) AS date, -pa.amount AS delta FROM payment_allocations pa JOIN payments p ON p.id = pa.payment_id JOIN invoices i ON i.id = pa.invoice_id
+         WHERE i.company_id=? AND i.type=? AND i.status NOT IN ('void','draft') AND p.status='posted' AND MAX(p.date, i.date) BETWEEN ? AND ?
+       ORDER BY date`,
+    )
+    .all(companyId, type, from, to, companyId, type, from, to) as Array<{ date: string; delta: number }>;
+  return sweep(opening, events, buckets).map(round2);
 }
 
 /** Receivables / payables from the invoice sub-ledger as of a date. */
@@ -234,6 +373,27 @@ export interface DashboardData {
   apAging: { total: number; current: number; d30: number; d60: number; d90: number };
   lowStock: Array<{ id: string; sku: string; name: string; qty: number; minStock: number; unit: string }>;
   checks: { profitIdentity: boolean; balanceSheetBalanced: boolean; balanceDifference: number };
+  /** The same figures for the comparison period (balances as of `period.prevTo`). */
+  prevKpis: {
+    revenue: number; expenses: number; grossProfit: number; netProfit: number;
+    cash: number; bank: number; receivable: number; payable: number; inventory: number; tax: number;
+  };
+  /** Per-bucket values behind every KPI card; the last point equals the KPI. */
+  spark: {
+    buckets: PeriodBucket[];
+    revenue: number[]; expenses: number[]; grossProfit: number[]; netProfit: number[];
+    cash: number[]; receivable: number[]; payable: number[]; inventory: number[]; tax: number[];
+  };
+  /** No posted entry at all in the company / in the selected period. */
+  hasData: boolean;
+  periodEmpty: boolean;
+  /** Stock items at or below their minimum, and the number of items that have a minimum at all. */
+  lowStockCount: number;
+  stockSkuCount: number;
+  /** Share of tracked stock items at or below their minimum (0..1). */
+  lowStockShare: number;
+  /** Unpaid tax periods whose due date has passed. */
+  taxOverdue: { count: number; total: number };
 }
 
 export function dashboard(db: DB, companyId: string, periodKey: string, from?: string, to?: string, granularity?: 'day' | 'week' | 'month'): DashboardData {
@@ -422,7 +582,61 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
   const dso = salesRevenue > 0 ? Math.round((receivable / salesRevenue) * daysInPeriod) : 0;
 
   const bs = balanceSheetFromSnapshot(snapshot);
-  const lowStock = lowStockProducts(db, companyId).slice(0, 8).map((p) => ({ id: p.id, sku: p.sku, name: p.name, qty: p.qty, minStock: p.min_stock, unit: p.unit }));
+  const lowStockAll = lowStockProducts(db, companyId);
+  const lowStock = lowStockAll.slice(0, 8).map((p) => ({ id: p.id, sku: p.sku, name: p.name, qty: p.qty, minStock: p.min_stock, unit: p.unit }));
+
+  // ── Comparison period: balance-sheet figures one period earlier ──
+  // The snapshot is as of `period.to`, so the movement after `prevTo` is subtracted from it.
+  const prevMoves = db
+    .prepare(
+      `SELECT a.code AS code, a.type AS type, a.subtype AS subtype, SUM(jl.debit - jl.credit) AS delta
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
+       JOIN accounts a ON a.id = jl.account_id
+       WHERE j.company_id=? AND j.status='posted' AND j.date > ? AND j.date <= ?
+         AND ((a.type='asset' AND a.subtype IN ('cash','bank')) OR (a.type='asset' AND a.subtype IN ('inventory','wip')) OR a.code IN (${TAX_CODES.map(() => '?').join(',')}))
+       GROUP BY a.code`,
+    )
+    .all(companyId, period.prevTo, period.to, ...TAX_CODES) as Array<{ code: string; type: string; subtype: string | null; delta: number }>;
+  let prevCash = 0;
+  let prevBank = 0;
+  let prevInventory = 0;
+  let prevTax = 0;
+  for (const r of prevMoves) {
+    const kind = balanceKind(r.type, r.subtype, r.code);
+    const before = round2((balances.get(r.code) ?? 0) - r.delta);
+    if (kind === 'cash') {
+      if (r.code === '3000') prevCash = round2(prevCash + before);
+      else prevBank = round2(prevBank + before);
+    } else if (kind === 'inventory') prevInventory = round2(prevInventory + before);
+    else if (before < 0) prevTax = round2(prevTax - before);
+  }
+  const prevReceivable = sum2(outstandingAsOf(db, companyId, 'sales', period.prevTo).map((r) => r.outstanding));
+  const prevPayable = sum2(outstandingAsOf(db, companyId, 'purchase', period.prevTo).map((r) => r.outstanding));
+
+  // ── Sparklines: one value per bucket, real figures only ──
+  const buckets = periodBuckets(period.from, period.to, series.granularity);
+  const pointByKey = new Map(series.points.map((p) => [p.key, p]));
+  const flow = buckets.map((b) => pointByKey.get(b.key));
+  const ledgerSeries = ledgerBalanceSeries(db, companyId, period.from, period.to, buckets, snapshot);
+  const receivableSeries = subledgerSeries(db, companyId, 'sales', period.from, period.to, buckets);
+  const payableSeries = subledgerSeries(db, companyId, 'purchase', period.from, period.to, buckets);
+  // the last bucket ends on `period.to`, so pin it to the headline figure (removes cent-level drift)
+  const last = buckets.length - 1;
+  if (last >= 0) {
+    ledgerSeries.cash[last] = round2(cash + bank);
+    ledgerSeries.inventory[last] = inventory;
+    ledgerSeries.tax[last] = tax;
+    receivableSeries[last] = receivable;
+    payableSeries[last] = payable;
+  }
+
+  const hasData = Boolean(db.prepare("SELECT 1 FROM journal_entries WHERE company_id=? AND status='posted' LIMIT 1").get(companyId));
+  const periodEmpty = !db.prepare("SELECT 1 FROM journal_entries WHERE company_id=? AND status='posted' AND date BETWEEN ? AND ? LIMIT 1").get(companyId, period.from, period.to);
+  const trackedSkus = (db.prepare("SELECT COUNT(*) AS c FROM products WHERE company_id=? AND is_active=1 AND type != 'service' AND min_stock > 0").get(companyId) as { c: number }).c;
+  const taxOverdue = db
+    .prepare("SELECT COUNT(*) AS c, COALESCE(SUM(tax_amount - paid_amount), 0) AS total FROM tax_periods WHERE company_id=? AND status != 'paid' AND due_date < ? AND tax_amount - paid_amount > 0.01")
+    .get(companyId, asOf) as { c: number; total: number };
 
   return {
     period,
@@ -463,6 +677,36 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
       balanceSheetBalanced: bs.isBalanced,
       balanceDifference: bs.difference,
     },
+    prevKpis: {
+      revenue: prevRevenue,
+      expenses: prevExpenses,
+      grossProfit: prev.grossProfit,
+      netProfit: prev.netProfit,
+      cash: prevCash,
+      bank: prevBank,
+      receivable: prevReceivable,
+      payable: prevPayable,
+      inventory: prevInventory,
+      tax: prevTax,
+    },
+    spark: {
+      buckets,
+      revenue: flow.map((p) => p?.revenue ?? 0),
+      expenses: flow.map((p) => p?.expenses ?? 0),
+      grossProfit: flow.map((p) => p?.grossProfit ?? 0),
+      netProfit: flow.map((p) => p?.netProfit ?? 0),
+      cash: ledgerSeries.cash,
+      receivable: receivableSeries,
+      payable: payableSeries,
+      inventory: ledgerSeries.inventory,
+      tax: ledgerSeries.tax,
+    },
+    hasData,
+    periodEmpty,
+    lowStockCount: lowStockAll.length,
+    stockSkuCount: trackedSkus,
+    lowStockShare: trackedSkus > 0 ? lowStockAll.length / trackedSkus : 0,
+    taxOverdue: { count: taxOverdue.c, total: round2(taxOverdue.total) },
   };
 }
 
@@ -485,7 +729,7 @@ export function businessAnalytics(db: DB, companyId: string, periodKey: string, 
   const trend = eachMonth(monthsFrom, asOf).map((month) => {
     const p = trendPoints.get(month);
     const revenue = p?.revenue ?? 0;
-    const cogs = p ? round2(revenue - p.grossProfit) : 0;
+    const cogs = p?.cogs ?? 0;
     const expenses = p?.expenses ?? 0;
     const cashIn = p?.cashIn ?? 0;
     const cashOut = p?.cashOut ?? 0;

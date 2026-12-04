@@ -555,7 +555,7 @@ export function getInvoice(db: DB, companyId: string, id: string) {
   const lines = db
     .prepare(
       `SELECT il.*, p.name AS product_name, p.sku, p.type AS product_type
-       FROM invoice_lines il JOIN products p ON p.id = il.product_id WHERE il.invoice_id=? ORDER BY il.id`,
+       FROM invoice_lines il JOIN products p ON p.id = il.product_id WHERE il.invoice_id=? ORDER BY il.rowid`,
     )
     .all(id) as Array<Row<'invoice_lines'> & { product_name: string; sku: string; product_type: string }>;
 

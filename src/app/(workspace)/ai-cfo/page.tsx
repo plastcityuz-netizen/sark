@@ -6,7 +6,6 @@ import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
-import { SUGGESTED_QUESTIONS } from '@/lib/ai/engine';
 import { aiAllowance } from '@/lib/services/subscription';
 import { AiWorkspace } from '@/components/app/ai-workspace';
 
@@ -22,5 +21,5 @@ export default async function AiPage() {
     .all(info.company.id, info.user.id) as Array<{ id: string; title: string; created_at: string; updated_at: string }>;
   const allowance = aiAllowance(db, info.company.id);
 
-  return <AiWorkspace suggestions={SUGGESTED_QUESTIONS} conversations={conversations} allowance={allowance} userName={info.user.fullName} companyName={info.company.name} />;
+  return <AiWorkspace conversations={conversations} allowance={allowance} userName={info.user.fullName} companyName={info.company.name} />;
 }

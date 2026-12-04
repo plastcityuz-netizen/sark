@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowRight, BarChart3, Loader2, Mic, MicOff, Package, Receipt, Send, Sparkles, TrendingUp, Users, Volume2, VolumeX, Wallet, X } from 'lucide-react';
+import { ArrowRight, Loader2, Mic, MicOff, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import type { AiAction, AiBlock, AiResponse, EvidenceRecord } from '@/lib/ai/engine';
 import { api, ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
@@ -651,35 +651,6 @@ export function ChatComposer({
   );
 }
 
-const CHIP_ICONS = [TrendingUp, Wallet, Users, Package, Receipt, BarChart3];
-const CHIP_TONES = ['text-success', 'text-brand', 'text-accent', 'text-info', 'text-warning', 'text-danger'];
-
-/** Suggested questions as glass pills, each with its own coloured icon. */
-export function SuggestionChips({ items, onPick, onStage = false }: { items: string[]; onPick: (q: string) => void; /** The chips sit on the black robot stage: fixed light colours. */ onStage?: boolean }) {
-  return (
-    <div className={cn('flex gap-2', onStage ? 'no-scrollbar flex-nowrap overflow-x-auto px-3 sm:flex-wrap sm:justify-center sm:overflow-visible' : 'flex-wrap justify-center')}>
-      {items.map((q, i) => {
-        const Icon = CHIP_ICONS[i % CHIP_ICONS.length];
-        return (
-          <button
-            key={q}
-            onClick={() => onPick(q)}
-            className={cn(
-              'inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition',
-              onStage
-                ? 'border-white/15 bg-white/10 text-white/85 backdrop-blur-sm hover:border-white/30 hover:bg-white/20 hover:text-white'
-                : 'border-border bg-surface-2/60 text-fg-muted hover:border-border-strong hover:bg-surface-3 hover:text-fg',
-            )}
-          >
-            <Icon className={cn('h-3.5 w-3.5 shrink-0', onStage ? 'text-brand' : CHIP_TONES[i % CHIP_TONES.length])} />
-            {q}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** The robot on its black stage, with the state caption underneath. */
 export function RobotPanel({ state, size = 220, onClick }: { state: RobotState; size?: number; onClick?: () => void }) {
   return (
@@ -747,7 +718,6 @@ export function VoiceAssistant() {
                 <p className="px-1 text-center text-xs leading-5 text-fg-muted">
                   Assalomu alaykum! Moliyaviy holat, foyda, qarzdorlik yoki ombor bo‘yicha savol bering.
                 </p>
-                <SuggestionChips items={['Bu oy qancha foyda qildik?', 'Hozir qancha pul bor?', 'Qaysi mijozlar qarzdor?']} onPick={(q) => void send(q)} />
               </div>
             )}
             {messages.map((m) => (

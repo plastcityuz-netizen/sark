@@ -62,6 +62,8 @@ export interface MovementInput {
   description?: string;
   createdBy?: string;
   toWarehouseId?: string;
+  /** Storage location the goods were put into / taken from. */
+  locationId?: string | null;
 }
 
 export interface MovementResult {
@@ -143,8 +145,8 @@ export function recordMovement(db: DB, companyId: string, m: MovementInput): Mov
   db.prepare(
     `INSERT INTO stock_movements
       (id, company_id, date, product_id, warehouse_id, to_warehouse_id, type, direction, qty, unit_cost, amount,
-       balance_after, ref_type, ref_id, description, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       balance_after, ref_type, ref_id, description, created_by, created_at, location_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     companyId,
@@ -163,7 +165,17 @@ export function recordMovement(db: DB, companyId: string, m: MovementInput): Mov
     m.description ?? null,
     m.createdBy ?? null,
     nowISO(),
+    m.locationId ?? null,
   );
+  // the product sits in this location from now on (a receipt moves it, an issue leaves it there)
+  if (m.locationId) {
+    db.prepare('UPDATE stock_balances SET location_id=? WHERE company_id=? AND warehouse_id=? AND product_id=?').run(
+      m.locationId,
+      companyId,
+      m.warehouseId,
+      m.productId,
+    );
+  }
 
   return { id, productId: m.productId, warehouseId: m.warehouseId, type: m.type, direction, qty, unitCost, amount, balanceAfter };
 }
@@ -450,4 +462,347 @@ export function lowStockProducts(db: DB, companyId: string) {
 
 export function sumAmounts(values: number[]): number {
   return sum2(values);
+}
+
+
+/* ───────────────────────── Storage locations ───────────────────────── */
+
+export interface LocationRow {
+  id: string;
+  company_id: string;
+  warehouse_id: string;
+  code: string;
+  name: string | null;
+  is_active: number;
+  created_at: string;
+  warehouse_name: string;
+  warehouse_code: string;
+  /** Products with a non-zero balance in this location. */
+  product_count: number;
+}
+
+export function listWarehouseLocations(db: DB, companyId: string, warehouseId?: string): LocationRow[] {
+  const where = ['l.company_id = @companyId'];
+  const params: Record<string, unknown> = { companyId };
+  if (warehouseId) {
+    where.push('l.warehouse_id = @warehouseId');
+    params.warehouseId = warehouseId;
+  }
+  return db
+    .prepare(
+      `SELECT l.*, w.name AS warehouse_name, w.code AS warehouse_code,
+              (SELECT COUNT(*) FROM stock_balances sb WHERE sb.company_id = l.company_id AND sb.location_id = l.id AND sb.qty != 0) AS product_count
+       FROM warehouse_locations l JOIN warehouses w ON w.id = l.warehouse_id
+       WHERE ${where.join(' AND ')} ORDER BY w.code, l.code`,
+    )
+    .all(params) as LocationRow[];
+}
+
+const LOCATION_CODE = /^[A-Za-z0-9][A-Za-z0-9 .\-/]{0,15}$/;
+
+export function createWarehouseLocation(db: DB, ctx: Ctx, warehouseId: string, input: { code: string; name?: string | null }) {
+  return tx(db, () => {
+    const wh = db.prepare('SELECT id FROM warehouses WHERE company_id=? AND id=?').get(ctx.companyId, warehouseId);
+    if (!wh) throw notFound('Ombor topilmadi');
+    const code = String(input.code ?? '').trim().toUpperCase();
+    if (!LOCATION_CODE.test(code)) throw unprocessable('Joy kodi 1–16 ta harf, raqam yoki chiziqchadan iborat bo‘lishi kerak', 'INVALID_CODE');
+    const dup = db.prepare('SELECT id FROM warehouse_locations WHERE company_id=? AND warehouse_id=? AND code=?').get(ctx.companyId, warehouseId, code);
+    if (dup) throw conflict(`“${code}” kodi bu omborda allaqachon mavjud`, 'DUPLICATE_CODE');
+    const id = newId('loc');
+    db.prepare(
+      'INSERT INTO warehouse_locations (id, company_id, warehouse_id, code, name, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+    ).run(id, ctx.companyId, warehouseId, code, input.name?.trim() || null, nowISO());
+    return { id, code };
+  });
+}
+
+export function updateWarehouseLocation(db: DB, ctx: Ctx, id: string, input: { code?: string; name?: string | null; isActive?: boolean }) {
+  return tx(db, () => {
+    const row = db.prepare('SELECT * FROM warehouse_locations WHERE company_id=? AND id=?').get(ctx.companyId, id) as LocationRow | undefined;
+    if (!row) throw notFound('Joy topilmadi');
+    const code = input.code === undefined ? row.code : String(input.code).trim().toUpperCase();
+    if (!LOCATION_CODE.test(code)) throw unprocessable('Joy kodi 1–16 ta harf, raqam yoki chiziqchadan iborat bo‘lishi kerak', 'INVALID_CODE');
+    if (code !== row.code) {
+      const dup = db.prepare('SELECT id FROM warehouse_locations WHERE company_id=? AND warehouse_id=? AND code=? AND id != ?').get(ctx.companyId, row.warehouse_id, code, id);
+      if (dup) throw conflict(`“${code}” kodi bu omborda allaqachon mavjud`, 'DUPLICATE_CODE');
+    }
+    db.prepare('UPDATE warehouse_locations SET code=?, name=?, is_active=? WHERE id=? AND company_id=?').run(
+      code,
+      input.name === undefined ? row.name : input.name?.trim() || null,
+      input.isActive === undefined ? row.is_active : input.isActive ? 1 : 0,
+      id,
+      ctx.companyId,
+    );
+    return { id, code };
+  });
+}
+
+/** Removes an empty location; stock has to be moved first. */
+export function deleteWarehouseLocation(db: DB, ctx: Ctx, id: string) {
+  return tx(db, () => {
+    const row = db.prepare('SELECT * FROM warehouse_locations WHERE company_id=? AND id=?').get(ctx.companyId, id) as LocationRow | undefined;
+    if (!row) throw notFound('Joy topilmadi');
+    const used = (db.prepare('SELECT COUNT(*) AS c FROM stock_balances WHERE company_id=? AND location_id=? AND qty != 0').get(ctx.companyId, id) as { c: number }).c;
+    if (used > 0) throw conflict(`“${row.code}” joyida ${used} ta mahsulot bor. Avval ularni boshqa joyga ko‘chiring.`, 'LOCATION_IN_USE');
+    db.prepare('DELETE FROM warehouse_locations WHERE id=? AND company_id=?').run(id, ctx.companyId);
+    return { id, deleted: true };
+  });
+}
+
+/** Puts the stock of one product in a warehouse into a location (or clears it). */
+export function setBalanceLocation(db: DB, ctx: Ctx, input: { warehouseId: string; productId: string; locationId: string | null }) {
+  return tx(db, () => {
+    const bal = db
+      .prepare('SELECT qty FROM stock_balances WHERE company_id=? AND warehouse_id=? AND product_id=?')
+      .get(ctx.companyId, input.warehouseId, input.productId) as { qty: number } | undefined;
+    if (!bal) throw notFound('Bu omborda mahsulot qoldig‘i yo‘q');
+    if (input.locationId) {
+      const loc = db
+        .prepare('SELECT id FROM warehouse_locations WHERE company_id=? AND id=? AND warehouse_id=? AND is_active=1')
+        .get(ctx.companyId, input.locationId, input.warehouseId);
+      if (!loc) throw unprocessable('Joy bu omborga tegishli emas', 'LOCATION_MISMATCH');
+    }
+    db.prepare('UPDATE stock_balances SET location_id=? WHERE company_id=? AND warehouse_id=? AND product_id=?').run(
+      input.locationId,
+      ctx.companyId,
+      input.warehouseId,
+      input.productId,
+    );
+    return { warehouseId: input.warehouseId, productId: input.productId, locationId: input.locationId };
+  });
+}
+
+/* ───────────────────────── Numbered warehouse documents ───────────────────────── */
+
+export type StockOperationKind = 'receipt' | 'dispatch' | 'transfer';
+
+export interface StockOperationLine {
+  productId: string;
+  qty: number;
+  unitCost?: number;
+  /** Where the goods are put (receipt / transfer) or taken from (dispatch). */
+  locationId?: string | null;
+}
+
+export interface StockOperationInput {
+  kind: 'receipt' | 'dispatch';
+  date: string;
+  warehouseId: string;
+  counterpartyId?: string | null;
+  /** Receipts credit this account (default 5010), dispatches debit it (default 2910). */
+  offsetAccountCode?: string;
+  description?: string;
+  lines: StockOperationLine[];
+}
+
+const OPERATION_LABELS: Record<StockOperationKind, string> = {
+  receipt: 'Qabul qilish',
+  dispatch: 'Jo‘natish',
+  transfer: 'O‘tkazma',
+};
+
+function locationOf(db: DB, companyId: string, warehouseId: string, locationId: string | null | undefined): string | null {
+  if (!locationId) return null;
+  const loc = db.prepare('SELECT id FROM warehouse_locations WHERE company_id=? AND id=? AND warehouse_id=? AND is_active=1').get(companyId, locationId, warehouseId);
+  if (!loc) throw unprocessable('Tanlangan joy bu omborga tegishli emas', 'LOCATION_MISMATCH');
+  return locationId;
+}
+
+/**
+ * Goods receipt (kirim) or dispatch (chiqim) as one numbered document:
+ * one header, one row per product, one balanced journal entry.
+ */
+export function createStockOperation(db: DB, ctx: Ctx, input: StockOperationInput) {
+  return tx(db, () => {
+    if (!isValidDate(input.date)) throw unprocessable('Sana noto‘g‘ri', 'INVALID_DATE');
+    if (!Array.isArray(input.lines) || input.lines.length === 0) throw unprocessable('Kamida bitta mahsulot kiritilishi kerak', 'NO_LINES');
+    const isReceipt = input.kind === 'receipt';
+    const wh = db.prepare('SELECT id, name, is_active FROM warehouses WHERE company_id=? AND id=?').get(ctx.companyId, input.warehouseId) as
+      | { id: string; name: string; is_active: number }
+      | undefined;
+    if (!wh) throw notFound('Ombor topilmadi');
+    if (wh.is_active !== 1) throw unprocessable(`“${wh.name}” ombori faol emas`, 'WAREHOUSE_INACTIVE');
+
+    const counterpartyType = isReceipt ? 'supplier' : 'customer';
+    const counterpartyId = input.counterpartyId || null;
+    if (counterpartyId) {
+      const table = isReceipt ? 'suppliers' : 'customers';
+      const found = db.prepare(`SELECT id FROM ${table} WHERE company_id=? AND id=?`).get(ctx.companyId, counterpartyId);
+      if (!found) throw unprocessable(isReceipt ? 'Ta’minotchi topilmadi' : 'Mijoz topilmadi', 'COUNTERPARTY_NOT_FOUND');
+    }
+
+    const opId = newId('sop');
+    const number = nextNumber(db, ctx.companyId, isReceipt ? 'stock_receipt' : 'stock_dispatch', input.date.slice(0, 4));
+    const description = input.description?.trim() || null;
+    db.prepare(
+      `INSERT INTO stock_operations (id, company_id, number, kind, date, warehouse_id, to_warehouse_id, counterparty_type, counterparty_id,
+        description, total_amount, journal_entry_id, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 0, NULL, ?, ?)`,
+    ).run(opId, ctx.companyId, number, input.kind, input.date, wh.id, counterpartyType, counterpartyId, description, ctx.userId, nowISO());
+
+    const movements: MovementResult[] = [];
+    const byAccount = new Map<string, number>();
+    for (const line of input.lines) {
+      const product = db.prepare('SELECT * FROM products WHERE company_id=? AND id=?').get(ctx.companyId, line.productId) as ProductRow | undefined;
+      if (!product) throw notFound('Mahsulot topilmadi');
+      const code = inventoryAccountCode(product.type);
+      if (!code) throw unprocessable(`“${product.name}” — xizmat, omborda hisoblanmaydi`, 'SERVICE_NO_STOCK');
+      const locationId = locationOf(db, ctx.companyId, wh.id, line.locationId);
+      const mov = recordMovement(db, ctx.companyId, {
+        date: input.date,
+        productId: product.id,
+        warehouseId: wh.id,
+        type: isReceipt ? 'receipt' : 'issue',
+        qty: line.qty,
+        unitCost: line.unitCost,
+        refType: 'operation',
+        refId: opId,
+        description: description ?? `${OPERATION_LABELS[input.kind]} ${number}`,
+        createdBy: ctx.userId,
+        locationId,
+      });
+      db.prepare('UPDATE stock_movements SET operation_id=? WHERE id=?').run(opId, mov.id);
+      byAccount.set(code, round2((byAccount.get(code) ?? 0) + mov.amount));
+      movements.push(mov);
+    }
+
+    const total = sum2(movements.map((m) => m.amount));
+    const offset = input.offsetAccountCode || (isReceipt ? '5010' : '2910');
+    const entryLines: Array<{ accountCode: string; debit: number; credit: number; memo: string; counterpartyType?: string | null; counterpartyId?: string | null }> = [];
+    for (const [code, amount] of byAccount) {
+      if (amount <= 0.005) continue;
+      entryLines.push({ accountCode: code, debit: isReceipt ? amount : 0, credit: isReceipt ? 0 : amount, memo: isReceipt ? 'Omborga kirim' : 'Ombordan chiqim' });
+    }
+    entryLines.push({
+      accountCode: offset,
+      debit: isReceipt ? 0 : total,
+      credit: isReceipt ? total : 0,
+      memo: isReceipt ? 'Kirim bo‘yicha majburiyat' : 'Chiqim bo‘yicha xarajat',
+      counterpartyType,
+      counterpartyId,
+    });
+    const entry = postEntry(db, ctx.companyId, {
+      date: input.date,
+      description: `${OPERATION_LABELS[input.kind]} ${number} (${wh.name}): ${movements.length} ta pozitsiya`,
+      sourceType: 'stock',
+      sourceId: opId,
+      createdBy: ctx.userId,
+      lines: entryLines,
+    });
+    db.prepare('UPDATE stock_operations SET total_amount=?, journal_entry_id=? WHERE id=?').run(total, entry.id, opId);
+    return { id: opId, number, kind: input.kind, total, movements, entryId: entry.id };
+  });
+}
+
+/** Movement between two warehouses as one numbered document (no ledger entry: the asset only changes place). */
+export function createStockTransfer(db: DB, ctx: Ctx, input: { date: string; fromWarehouseId: string; toWarehouseId: string; description?: string; lines: Array<{ productId: string; qty: number; toLocationId?: string | null }> }) {
+  return tx(db, () => {
+    if (!isValidDate(input.date)) throw unprocessable('Sana noto‘g‘ri', 'INVALID_DATE');
+    if (!Array.isArray(input.lines) || input.lines.length === 0) throw unprocessable('Kamida bitta mahsulot kiritilishi kerak', 'NO_LINES');
+    if (input.fromWarehouseId === input.toWarehouseId) throw unprocessable('Yuboruvchi va qabul qiluvchi ombor bir xil bo‘lmasligi kerak', 'SAME_WAREHOUSE');
+    const from = db.prepare('SELECT id, name, is_active FROM warehouses WHERE company_id=? AND id=?').get(ctx.companyId, input.fromWarehouseId) as { id: string; name: string; is_active: number } | undefined;
+    const to = db.prepare('SELECT id, name, is_active FROM warehouses WHERE company_id=? AND id=?').get(ctx.companyId, input.toWarehouseId) as { id: string; name: string; is_active: number } | undefined;
+    if (!from || !to) throw notFound('Ombor topilmadi');
+    if (from.is_active !== 1 || to.is_active !== 1) throw unprocessable('Faqat faol omborlar o‘rtasida o‘tkazma qilish mumkin', 'WAREHOUSE_INACTIVE');
+
+    const opId = newId('sop');
+    const number = nextNumber(db, ctx.companyId, 'stock_transfer', input.date.slice(0, 4));
+    const description = input.description?.trim() || null;
+    db.prepare(
+      `INSERT INTO stock_operations (id, company_id, number, kind, date, warehouse_id, to_warehouse_id, counterparty_type, counterparty_id,
+        description, total_amount, journal_entry_id, created_by, created_at)
+       VALUES (?, ?, ?, 'transfer', ?, ?, ?, NULL, NULL, ?, 0, NULL, ?, ?)`,
+    ).run(opId, ctx.companyId, number, input.date, from.id, to.id, description, ctx.userId, nowISO());
+
+    const movements: MovementResult[] = [];
+    for (const line of input.lines) {
+      const product = db.prepare('SELECT * FROM products WHERE company_id=? AND id=?').get(ctx.companyId, line.productId) as ProductRow | undefined;
+      if (!product) throw notFound('Mahsulot topilmadi');
+      if (!inventoryAccountCode(product.type)) throw unprocessable(`“${product.name}” — xizmat, omborda hisoblanmaydi`, 'SERVICE_NO_STOCK');
+      const toLocationId = locationOf(db, ctx.companyId, to.id, line.toLocationId);
+      // the goods leave from wherever they are stored now
+      const current = db
+        .prepare('SELECT location_id FROM stock_balances WHERE company_id=? AND warehouse_id=? AND product_id=?')
+        .get(ctx.companyId, from.id, product.id) as { location_id: string | null } | undefined;
+      const out = recordMovement(db, ctx.companyId, {
+        date: input.date,
+        productId: product.id,
+        warehouseId: from.id,
+        toWarehouseId: to.id,
+        type: 'transfer_out',
+        qty: line.qty,
+        refType: 'operation',
+        refId: opId,
+        description: description ?? `O‘tkazma ${number}: ${from.name} dan ${to.name} ga`,
+        createdBy: ctx.userId,
+        locationId: current?.location_id ?? null,
+      });
+      const inn = recordMovement(db, ctx.companyId, {
+        date: input.date,
+        productId: product.id,
+        warehouseId: to.id,
+        type: 'transfer_in',
+        qty: line.qty,
+        unitCost: out.unitCost,
+        refType: 'operation',
+        refId: opId,
+        description: description ?? `O‘tkazma ${number}: ${from.name} dan ${to.name} ga`,
+        createdBy: ctx.userId,
+        locationId: toLocationId,
+      });
+      db.prepare('UPDATE stock_movements SET operation_id=? WHERE id IN (?, ?)').run(opId, out.id, inn.id);
+      movements.push(out, inn);
+    }
+    const total = sum2(movements.filter((m) => m.type === 'transfer_out').map((m) => m.amount));
+    db.prepare('UPDATE stock_operations SET total_amount=? WHERE id=?').run(total, opId);
+    return { id: opId, number, kind: 'transfer' as const, total, movements };
+  });
+}
+
+/* ───────────────────────── Files of a warehouse document ───────────────────────── */
+
+export const MAX_STOCK_DOCUMENT_BYTES = 8 * 1024 * 1024;
+const ALLOWED_DOCUMENT_MIME = /^(image\/(jpeg|png|webp|gif|heic)|application\/pdf|application\/vnd\.openxmlformats-officedocument\.[a-z.]+|application\/msword|application\/vnd\.ms-excel|text\/plain)$/;
+
+export function addStockDocument(db: DB, ctx: Ctx, input: { operationId?: string | null; countId?: string | null; kind?: string; title?: string | null; filename: string; mimeType: string; dataBase64: string }) {
+  return tx(db, () => {
+    if (!input.filename) throw unprocessable('Fayl nomi kerak', 'FILENAME_REQUIRED');
+    if (!input.operationId && !input.countId) throw unprocessable('Hujjat yoki inventarizatsiya ko‘rsatilishi kerak', 'NO_PARENT');
+    if (input.operationId) {
+      const op = db.prepare('SELECT id FROM stock_operations WHERE company_id=? AND id=?').get(ctx.companyId, input.operationId);
+      if (!op) throw notFound('Ombor hujjati topilmadi');
+    }
+    if (input.countId) {
+      const count = db.prepare('SELECT id FROM stock_counts WHERE company_id=? AND id=?').get(ctx.companyId, input.countId);
+      if (!count) throw notFound('Inventarizatsiya topilmadi');
+    }
+    const mimeType = input.mimeType || 'application/octet-stream';
+    if (!ALLOWED_DOCUMENT_MIME.test(mimeType)) throw unprocessable('Faqat rasm, PDF, Word, Excel yoki matn faylini yuklash mumkin', 'UNSUPPORTED_TYPE');
+    const buffer = Buffer.from(input.dataBase64, 'base64');
+    if (buffer.length === 0) throw unprocessable('Fayl bo‘sh', 'EMPTY_FILE');
+    if (buffer.length > MAX_STOCK_DOCUMENT_BYTES) throw unprocessable('Fayl hajmi 8 MB dan oshmasligi kerak', 'FILE_TOO_LARGE');
+    const id = newId('sdc');
+    db.prepare(
+      `INSERT INTO stock_documents (id, company_id, operation_id, count_id, kind, title, filename, mime_type, size, data, uploaded_by, uploaded_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id, ctx.companyId, input.operationId ?? null, input.countId ?? null, input.kind === 'photo' ? 'photo' : 'document',
+      input.title?.trim() || null, input.filename, mimeType, buffer.length, buffer, ctx.userId, nowISO(),
+    );
+    return { id, filename: input.filename, size: buffer.length };
+  });
+}
+
+export function getStockDocument(db: DB, companyId: string, id: string) {
+  const row = db
+    .prepare('SELECT id, filename, mime_type, size, data, kind, title, operation_id, count_id, uploaded_at FROM stock_documents WHERE company_id=? AND id=?')
+    .get(companyId, id) as { id: string; filename: string; mime_type: string; size: number; data: Buffer; kind: string; title: string | null; operation_id: string | null; count_id: string | null; uploaded_at: string } | undefined;
+  if (!row) throw notFound('Fayl topilmadi');
+  return row;
+}
+
+export function deleteStockDocument(db: DB, ctx: Ctx, id: string) {
+  const info = db.prepare('DELETE FROM stock_documents WHERE company_id=? AND id=?').run(ctx.companyId, id);
+  if (info.changes === 0) throw notFound('Fayl topilmadi');
+  return { id, deleted: true };
 }

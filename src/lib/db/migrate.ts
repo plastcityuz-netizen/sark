@@ -115,6 +115,63 @@ export const MIGRATIONS: Migration[] = [
       index(db, 'idx_orders_type_status', 'orders', 'company_id, type, status, date');
     },
   },
+  {
+    version: 6,
+    name: 'warehouse_locations_operations_and_documents',
+    up: (db) => {
+      addColumn(db, 'warehouses', 'manager_employee_id', 'TEXT REFERENCES employees(id) ON DELETE SET NULL');
+      addColumn(db, 'stock_balances', 'location_id', 'TEXT REFERENCES warehouse_locations(id) ON DELETE SET NULL');
+      addColumn(db, 'stock_movements', 'location_id', 'TEXT REFERENCES warehouse_locations(id) ON DELETE SET NULL');
+      // the table is created here as well: `SCHEMA` only runs on a fresh database
+      db.exec(`CREATE TABLE IF NOT EXISTS warehouse_locations (
+        id TEXT PRIMARY KEY,
+        company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+        warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        name TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        UNIQUE(company_id, warehouse_id, code)
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS stock_operations (
+        id TEXT PRIMARY KEY,
+        company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+        number TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        date TEXT NOT NULL,
+        warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+        to_warehouse_id TEXT REFERENCES warehouses(id),
+        counterparty_type TEXT,
+        counterparty_id TEXT,
+        description TEXT,
+        total_amount REAL NOT NULL DEFAULT 0,
+        journal_entry_id TEXT,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE(company_id, number)
+      )`);
+      db.exec(`CREATE TABLE IF NOT EXISTS stock_documents (
+        id TEXT PRIMARY KEY,
+        company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+        operation_id TEXT REFERENCES stock_operations(id) ON DELETE CASCADE,
+        count_id TEXT REFERENCES stock_counts(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL DEFAULT 'document',
+        title TEXT,
+        filename TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        data BLOB NOT NULL,
+        uploaded_by TEXT,
+        uploaded_at TEXT NOT NULL
+      )`);
+      addColumn(db, 'stock_movements', 'operation_id', 'TEXT REFERENCES stock_operations(id) ON DELETE SET NULL');
+      index(db, 'idx_warehouse_locations', 'warehouse_locations', 'company_id, warehouse_id');
+      index(db, 'idx_stock_operations', 'stock_operations', 'company_id, kind, date');
+      index(db, 'idx_sm_operation', 'stock_movements', 'company_id, operation_id');
+      index(db, 'idx_stock_documents_op', 'stock_documents', 'company_id, operation_id');
+      index(db, 'idx_stock_documents_count', 'stock_documents', 'company_id, count_id');
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

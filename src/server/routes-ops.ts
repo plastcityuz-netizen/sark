@@ -2,12 +2,15 @@
  * Operations routes: inventory, production, HR, taxes, assets, projects,
  * documents and approvals.
  */
+import { NextResponse } from 'next/server';
 import { badRequest, notFound } from '@/lib/core/errors';
 import { todayISO, addDays, lastDayOfMonth } from '@/lib/core/dates';
 import { newId } from '@/lib/core/ids';
 import { nowISO } from '@/lib/core/dates';
 import {
-  createManualMovement, createStockCount, lowStockProducts, stockFormula, transferStock,
+  addStockDocument, createManualMovement, createStockCount, createStockOperation, createStockTransfer,
+  deleteStockDocument, getStockDocument, listWarehouseLocations, lowStockProducts, setBalanceLocation, stockFormula,
+  transferStock,
 } from '@/lib/services/inventory';
 import {
   cancelProductionOrder, completeProductionOrder, createBom, createProductionOrder, getBom, getProductionOrder,
@@ -33,6 +36,15 @@ import {
 } from './queries';
 
 const monthOf = (date: string) => date.slice(0, 7);
+
+/** Lines of a receipt / dispatch: product, quantity, optional unit cost and storage location. */
+const operationLines = (raw: unknown) =>
+  (Array.isArray(raw) ? raw : []).map((l: Record<string, unknown>) => ({
+    productId: b.str(l.productId),
+    qty: b.num(l.qty),
+    unitCost: l.unitCost === undefined || l.unitCost === '' || l.unitCost === null ? undefined : b.num(l.unitCost),
+    locationId: b.str(l.locationId) || null,
+  }));
 
 export const opsRoutes: RouteTable = {
   /* ───────────── Inventory ───────────── */
@@ -97,6 +109,85 @@ export const opsRoutes: RouteTable = {
   'GET /stock/low': {
     permission: 'inventory.view',
     handler: ({ db, ctx }) => lowStockProducts(db, ctx.companyId),
+  },
+  'GET /stock/locations': {
+    permission: 'inventory.view',
+    handler: ({ db, ctx, query }) => listWarehouseLocations(db, ctx.companyId, query.get('warehouseId') || undefined),
+  },
+  'PATCH /stock/balances/location': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, body }) =>
+      setBalanceLocation(db, ctx, {
+        warehouseId: b.str(body.warehouseId),
+        productId: b.str(body.productId),
+        locationId: b.str(body.locationId) || null,
+      }),
+  },
+  /* Numbered warehouse documents: receipt (kirim), dispatch (chiqim), transfer */
+  'POST /stock/receipts': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, body }) =>
+      createStockOperation(db, ctx, {
+        kind: 'receipt', date: b.str(body.date, todayISO()), warehouseId: b.str(body.warehouseId),
+        counterpartyId: b.str(body.counterpartyId) || null, offsetAccountCode: b.str(body.offsetAccountCode) || undefined,
+        description: b.str(body.description) || undefined, lines: operationLines(body.lines),
+      }),
+  },
+  'POST /stock/dispatches': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, body }) =>
+      createStockOperation(db, ctx, {
+        kind: 'dispatch', date: b.str(body.date, todayISO()), warehouseId: b.str(body.warehouseId),
+        counterpartyId: b.str(body.counterpartyId) || null, offsetAccountCode: b.str(body.offsetAccountCode) || undefined,
+        description: b.str(body.description) || undefined, lines: operationLines(body.lines),
+      }),
+  },
+  'POST /stock/transfers': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, body }) =>
+      createStockTransfer(db, ctx, {
+        date: b.str(body.date, todayISO()), fromWarehouseId: b.str(body.fromWarehouseId), toWarehouseId: b.str(body.toWarehouseId),
+        description: b.str(body.description) || undefined,
+        lines: (Array.isArray(body.lines) ? body.lines : []).map((l: Record<string, unknown>) => ({
+          productId: b.str(l.productId), qty: b.num(l.qty), toLocationId: b.str(l.toLocationId) || null,
+        })),
+      }),
+  },
+  'POST /stock/operations/:id/documents': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, params, body }) =>
+      addStockDocument(db, ctx, {
+        operationId: params.id, kind: b.str(body.kind, 'document'), title: b.str(body.title) || null,
+        filename: b.str(body.filename, 'fayl'), mimeType: b.str(body.mimeType, 'application/octet-stream'),
+        dataBase64: typeof body.dataBase64 === 'string' ? body.dataBase64 : '',
+      }),
+  },
+  'POST /stock/counts/:id/documents': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, params, body }) =>
+      addStockDocument(db, ctx, {
+        countId: params.id, kind: b.str(body.kind, 'document'), title: b.str(body.title) || null,
+        filename: b.str(body.filename, 'fayl'), mimeType: b.str(body.mimeType, 'application/octet-stream'),
+        dataBase64: typeof body.dataBase64 === 'string' ? body.dataBase64 : '',
+      }),
+  },
+  'GET /stock/documents/:id': {
+    permission: 'inventory.view',
+    handler: ({ db, ctx, params }) => {
+      const file = getStockDocument(db, ctx.companyId, params.id);
+      return new NextResponse(new Uint8Array(file.data), {
+        headers: {
+          'Content-Type': file.mime_type,
+          'Content-Length': String(file.size),
+          'Content-Disposition': `inline; filename="${encodeURIComponent(file.filename)}"`,
+          'Cache-Control': 'private, max-age=31536000, immutable',
+        },
+      });
+    },
+  },
+  'DELETE /stock/documents/:id': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, params }) => deleteStockDocument(db, ctx, params.id),
   },
 
   /* ───────────── Production ───────────── */

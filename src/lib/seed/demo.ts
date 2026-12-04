@@ -47,7 +47,10 @@ import {
 } from '@/lib/services/finance';
 import { createOrder } from '@/lib/services/orders';
 import { createInvoice, createReturn } from '@/lib/services/invoices';
-import { createManualMovement, createStockCount, stockBalance, transferStock } from '@/lib/services/inventory';
+import {
+  addStockDocument, createManualMovement, createStockCount, createStockOperation, createStockTransfer,
+  createWarehouseLocation, stockBalance, transferStock,
+} from '@/lib/services/inventory';
 import {
   allocateUnabsorbedProductionCosts,
   completeProductionOrder,
@@ -468,6 +471,24 @@ function seedManufacturer(db: DB): void {
   const whRaw = createWarehouse(db, admin, { name: 'Xom ashyo ombori', code: 'WH-02', type: 'raw', branchId: branch2 }).id;
   const whFin = createWarehouse(db, admin, { name: 'Tayyor mahsulot ombori', code: 'WH-03', type: 'finished', branchId: branch2 }).id;
   db.prepare('UPDATE warehouses SET branch_id=? WHERE id=?').run(company.branchId, whMain);
+  db.prepare('UPDATE warehouses SET address=? WHERE id=?').run('Toshkent vil., Chirchiq sh., Zavod ko‘chasi, 7-uy', whRaw);
+  db.prepare('UPDATE warehouses SET address=? WHERE id=?').run('Toshkent vil., Chirchiq sh., Zavod ko‘chasi, 9-uy', whFin);
+  // storage locations (stellajlar): one row per place, so occupancy is counted, not estimated
+  const locRaw = {
+    R01: createWarehouseLocation(db, whCtx, whRaw, { code: 'R-01', name: 'Metall va kabel' }).id,
+    R02: createWarehouseLocation(db, whCtx, whRaw, { code: 'R-02', name: 'Komponentlar' }).id,
+    R03: createWarehouseLocation(db, whCtx, whRaw, { code: 'R-03', name: 'Yarim tayyor' }).id,
+    R04: createWarehouseLocation(db, whCtx, whRaw, { code: 'R-04', name: 'Zaxira joy' }).id,
+  };
+  const locFin = {
+    F01: createWarehouseLocation(db, whCtx, whFin, { code: 'F-01', name: 'Kichik quvvat' }).id,
+    F02: createWarehouseLocation(db, whCtx, whFin, { code: 'F-02', name: 'Yirik quvvat' }).id,
+    F03: createWarehouseLocation(db, whCtx, whFin, { code: 'F-03', name: 'Yuklash maydoni' }).id,
+  };
+  const locMain = {
+    M01: createWarehouseLocation(db, whCtx, whMain, { code: 'M-01', name: 'Namoyish zali' }).id,
+    M02: createWarehouseLocation(db, whCtx, whMain, { code: 'M-02', name: 'Zaxira' }).id,
+  };
 
   const cash = createCashAccount(db, bux, { name: 'Asosiy kassa', type: 'cash', accountCode: '3000' }).id;
   const bank = createCashAccount(db, bux, { name: 'Kapitalbank — hisob-kitob schyoti', type: 'bank', accountCode: '3100', bankName: 'Kapitalbank', accountNumber: '20208000900123456701' }).id;
@@ -513,6 +534,9 @@ function seedManufacturer(db: DB): void {
     staff.push({ id, dept: s.dept, salary: s.salary, hire, fire, name: s.name });
   });
   const prodStaff = staff.filter((s) => s.dept === 'prod');
+  // the warehouse manager is the keeper of all three warehouses
+  const keeper = staff.find((s) => s.name === 'Sardor Bekmurodov');
+  if (keeper) db.prepare('UPDATE warehouses SET manager_employee_id=? WHERE company_id=?').run(keeper.id, cid);
 
   /* ── Catalog ── */
   const catId: Record<string, string> = {
@@ -1056,6 +1080,53 @@ function seedManufacturer(db: DB): void {
       });
     }
 
+    /* 5b. Numbered warehouse documents: receipt with its act, dispatch, transfer */
+    if (mi === lastFullIdx) {
+      enqueue(dayOf(month, 18), () => {
+        const date = dayOf(month, 18);
+        const op = createStockOperation(db, whCtx, {
+          kind: 'receipt', date, warehouseId: whRaw, counterpartyId: suppliers[0].id,
+          description: 'Qo‘shimcha xom ashyo yetkazib berish',
+          lines: [
+            { productId: prodId.polat, qty: 320, unitCost: prodDef.polat.cost, locationId: locRaw.R01 },
+            { productId: prodId.kabel, qty: 180, unitCost: prodDef.kabel.cost, locationId: locRaw.R01 },
+          ],
+        });
+        const act = [
+          `QABUL AKTI № ${op.number}`,
+          `Sana: ${date}`,
+          `Ta’minotchi: ${suppliers[0].def.name}`,
+          'Ombor: Xom ashyo ombori',
+          '',
+          `1. ${prodDef.polat.name} — 320 ${prodDef.polat.unit}`,
+          `2. ${prodDef.kabel.name} — 180 ${prodDef.kabel.unit}`,
+          '',
+          `Qabul qildi: ${keeper?.name ?? 'Ombor mudiri'}`,
+        ].join('\n');
+        addStockDocument(db, whCtx, {
+          operationId: op.id, kind: 'document', title: 'Qabul akti', filename: `qabul-akti-${op.number}.txt`,
+          mimeType: 'text/plain', dataBase64: Buffer.from(act, 'utf8').toString('base64'),
+        });
+      });
+      enqueue(dayOf(month, 20), () => {
+        const qty = Math.min(4, Math.floor(stockBalance(db, cid, prodId.av400, whFin)));
+        if (qty <= 0) return;
+        createStockOperation(db, whCtx, {
+          kind: 'dispatch', date: dayOf(month, 20), warehouseId: whFin, counterpartyId: customers[0].id,
+          offsetAccountCode: '9110', description: 'Namoyish zali uchun jo‘natish',
+          lines: [{ productId: prodId.av400, qty, locationId: locFin.F01 }],
+        });
+      });
+      enqueue(dayOf(month, 24), () => {
+        const qty = Math.min(2, Math.floor(stockBalance(db, cid, prodId.shk250, whFin)));
+        if (qty <= 0) return;
+        createStockTransfer(db, whCtx, {
+          date: dayOf(month, 24), fromWarehouseId: whFin, toWarehouseId: whMain, description: 'Ko‘rgazma zali uchun',
+          lines: [{ productId: prodId.shk250, qty, toLocationId: locMain.M01 }],
+        });
+      });
+    }
+
     /* 6. HR: attendance, leave, bonuses, advances */
     markAttendance(month, end);
     if (mi === 1) {
@@ -1134,6 +1205,18 @@ function seedManufacturer(db: DB): void {
       if (period) closePeriod(db, cid, period.id, director.id);
     }
   }
+
+  /* ── Where the stock sits: every balance is placed in a storage location ── */
+  const place = (warehouseId: string, locationId: string, keys: string[]) => {
+    const stmt = db.prepare('UPDATE stock_balances SET location_id=? WHERE company_id=? AND warehouse_id=? AND product_id=?');
+    for (const key of keys) stmt.run(locationId, cid, warehouseId, prodId[key]);
+  };
+  place(whRaw, locRaw.R01, ['polat', 'mis', 'kabel']);
+  place(whRaw, locRaw.R02, ['avtomat', 'rele', 'boyoq']);
+  place(whRaw, locRaw.R03, ['korpus', 'shina']);
+  place(whFin, locFin.F01, ['av400', 'av630', 'kru']);
+  place(whFin, locFin.F02, ['shk250', 'shk400', 'tp']);
+  place(whMain, locMain.M01, ['av400', 'shk250']);
 
   /* ── Bank reconciliation ── */
   const bankAccId = (db.prepare('SELECT account_id FROM cash_accounts WHERE id=?').get(bank) as { account_id: string }).account_id;

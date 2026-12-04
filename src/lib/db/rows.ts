@@ -44,6 +44,7 @@ export interface TableRows {
     code: string;
     type: string;
     address: string | null;
+    manager_employee_id: string | null;
     is_active: number;
     created_at: string;
   };
@@ -234,6 +235,7 @@ export interface TableRows {
     warehouse_id: string;
     product_id: string;
     qty: number;
+    location_id: string | null;
   };
   stock_movements: {
     id: string;
@@ -253,6 +255,8 @@ export interface TableRows {
     description: string | null;
     created_by: string | null;
     created_at: string;
+    location_id: string | null;
+    operation_id: string | null;
   };
   stock_counts: {
     id: string;

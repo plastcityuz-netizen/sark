@@ -8,12 +8,12 @@ export function one(v: string | string[] | undefined): string | undefined {
 }
 
 /** Reads `period` (and `from`/`to` for custom ranges) from URL search params. */
-export function readPeriod(sp: SearchParamsLike): { key: string; from?: string; to?: string } {
-  const key = one(sp.period) ?? 'last30';
+export function readPeriod(sp: SearchParamsLike, fallback = 'last30'): { key: string; from?: string; to?: string } {
+  const key = one(sp.period) ?? fallback;
   const from = one(sp.from);
   const to = one(sp.to);
   if (key === 'custom' && from && to) return { key, from, to };
-  return { key: key in PERIOD_LABELS && key !== 'custom' ? key : 'last30' };
+  return { key: key in PERIOD_LABELS && key !== 'custom' ? key : fallback };
 }
 
 /** Reads a single query parameter. */

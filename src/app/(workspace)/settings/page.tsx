@@ -7,6 +7,7 @@ import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
 import { listAuditLogs, listUsers } from '@/server/queries';
+import { listBranches } from '@/lib/services/catalog';
 import { allSettings } from '@/lib/services/settings';
 import { PERMISSION_LABELS, ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLE_PERMISSIONS } from '@/lib/auth/permissions';
 import { dateTimeUz } from '@/lib/format';
@@ -14,7 +15,7 @@ import { param } from '@/lib/period';
 import { Badge, Card, CardHeader, PageHeader } from '@/components/ui/primitives';
 import { DataTable } from '@/components/ui/data-table';
 import { Tabs } from '@/components/ui/controls';
-import { CompanySettingsForm, NewUserForm, UsersManager } from '@/components/app/admin-forms';
+import { BranchesManager, CompanySettingsForm, NewUserForm, UsersManager } from '@/components/app/admin-forms';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Sozlamalar' };
@@ -39,6 +40,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     .all(companyId) as Array<{ id: string; name: string; type: string }>;
   const users = listUsers(db, companyId);
   const branches = db.prepare('SELECT id, name FROM branches WHERE company_id=? ORDER BY name').all(companyId) as Array<{ id: string; name: string }>;
+  const branchRows = tab === 'branches' ? listBranches(db, companyId) : [];
   const departments = db.prepare('SELECT id, name FROM departments WHERE company_id=? ORDER BY name').all(companyId) as Array<{ id: string; name: string }>;
   const isSuperAdmin = info.role === 'super_admin';
   const audit = tab === 'audit' ? listAuditLogs(db, companyId, 150) : [];
@@ -51,6 +53,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Tabs
           items={[
             { id: 'company', label: 'Kompaniya' },
+            { id: 'branches', label: 'Filiallar' },
             { id: 'users', label: 'Foydalanuvchilar', badge: users.length },
             { id: 'roles', label: 'Rollar va ruxsatlar', badge: ROLES.length },
             { id: 'audit', label: 'Audit jurnali' },
@@ -85,6 +88,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             canManage={canManage}
           />
         </Card>
+      )}
+
+      {tab === 'branches' && (
+        <BranchesManager
+          branches={branchRows.map((b) => ({ id: b.id, name: b.name, code: b.code, address: b.address ?? '', phone: b.phone ?? '', isActive: b.is_active === 1, warehouseCount: Number(b.warehouse_count ?? 0) }))}
+          canManage={canManage}
+        />
       )}
 
       {tab === 'users' && (
