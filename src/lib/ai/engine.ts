@@ -157,8 +157,10 @@ function expensesByAccount(c: Ctx, from: string, to: string) {
   return c.db
     .prepare(
       `SELECT a.id, a.code, a.name, a.subtype, COALESCE(SUM(jl.debit - jl.credit), 0) AS amount
-       FROM journal_lines jl JOIN journal_entries j ON j.id = jl.entry_id JOIN accounts a ON a.id = jl.account_id
-       WHERE jl.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date BETWEEN ? AND ? AND a.type='expense'
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
+       JOIN accounts a ON a.id = jl.account_id
+       WHERE j.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date BETWEEN ? AND ? AND a.type='expense'
        GROUP BY a.id HAVING ABS(SUM(jl.debit - jl.credit)) > 0.01 ORDER BY amount DESC`,
     )
     .all(c.companyId, from, to) as Array<{ id: string; code: string; name: string; subtype: string | null; amount: number }>;
@@ -570,8 +572,10 @@ function handleExpenses(c: Ctx) {
   const topEntries = c.db
     .prepare(
       `SELECT j.id, j.number, j.date, j.description, jl.debit - jl.credit AS amount, a.name AS account_name
-       FROM journal_lines jl JOIN journal_entries j ON j.id = jl.entry_id JOIN accounts a ON a.id = jl.account_id
-       WHERE jl.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date BETWEEN ? AND ? AND a.type='expense' AND a.subtype != 'cogs'
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
+       JOIN accounts a ON a.id = jl.account_id
+       WHERE j.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date BETWEEN ? AND ? AND a.type='expense' AND a.subtype != 'cogs'
        ORDER BY amount DESC LIMIT 4`,
     )
     .all(c.companyId, from, to) as Array<{ id: string; number: string; date: string; description: string; amount: number; account_name: string }>;

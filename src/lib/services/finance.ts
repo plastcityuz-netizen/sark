@@ -423,6 +423,26 @@ export function budgetVsActual(db: DB, companyId: string, from: string, to: stri
     account_type: string | null; cost_center: string | null; period_start: string; period_end: string; planned_amount: number; notes: string | null;
   }>;
 
+  // posted movement per account and day, fetched once for every budget account
+  const accountIds = [...new Set(budgets.map((b) => b.account_id).filter((id): id is string => !!id))];
+  const daily = new Map<string, Array<{ date: string; raw: number }>>();
+  if (accountIds.length) {
+    const rows = db
+      .prepare(
+        `SELECT jl.account_id, j.date, SUM(jl.debit - jl.credit) AS raw
+         FROM journal_lines jl JOIN journal_entries j ON j.id = jl.entry_id
+         WHERE jl.company_id=? AND jl.account_id IN (${accountIds.map(() => '?').join(',')})
+           AND j.status='posted' AND j.date BETWEEN ? AND ?
+         GROUP BY jl.account_id, j.date`,
+      )
+      .all(companyId, ...accountIds, from, to) as Array<{ account_id: string; date: string; raw: number }>;
+    for (const r of rows) {
+      const list = daily.get(r.account_id);
+      if (list) list.push(r);
+      else daily.set(r.account_id, [r]);
+    }
+  }
+
   return budgets.map((b) => {
     const overlapStart = b.period_start > from ? b.period_start : from;
     const overlapEnd = b.period_end < to ? b.period_end : to;
@@ -431,14 +451,8 @@ export function budgetVsActual(db: DB, companyId: string, from: string, to: stri
     const planned = round2((b.planned_amount * overlapDays) / totalDays);
     let actual = 0;
     if (b.account_id) {
-      const row = db
-        .prepare(
-          `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS raw
-           FROM journal_lines jl JOIN journal_entries j ON j.id = jl.entry_id
-           WHERE jl.company_id=? AND jl.account_id=? AND j.status='posted' AND j.date BETWEEN ? AND ?`,
-        )
-        .get(companyId, b.account_id, overlapStart, overlapEnd) as { raw: number };
-      actual = b.account_type === 'revenue' ? round2(-row.raw) : round2(row.raw);
+      const raw = sum2((daily.get(b.account_id) ?? []).filter((d) => d.date >= overlapStart && d.date <= overlapEnd).map((d) => d.raw));
+      actual = b.account_type === 'revenue' ? round2(-raw) : round2(raw);
     }
     const variance = round2(planned - actual);
     return {

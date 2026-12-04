@@ -356,10 +356,10 @@ export function closePeriod(db: DB, companyId: string, periodId: string, userId?
   const balances = db
     .prepare(
       `SELECT a.id, a.code, a.name, a.type, SUM(jl.debit - jl.credit) AS raw
-       FROM journal_lines jl
-       JOIN journal_entries j ON j.id = jl.entry_id
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
        JOIN accounts a ON a.id = jl.account_id
-       WHERE jl.company_id=? AND j.status='posted' AND j.date <= ? AND a.type IN ('revenue','expense')
+       WHERE j.company_id=? AND j.status='posted' AND j.date <= ? AND a.type IN ('revenue','expense')
        GROUP BY a.id
        HAVING ABS(SUM(jl.debit - jl.credit)) > 0.005
        ORDER BY a.code`,
@@ -449,10 +449,10 @@ export function unclosedProfit(db: DB, companyId: string, asOf: string): number 
     .prepare(
       `SELECT COALESCE(SUM(CASE WHEN a.type='revenue' THEN jl.credit - jl.debit ELSE 0 END), 0)
             - COALESCE(SUM(CASE WHEN a.type='expense' THEN jl.debit - jl.credit ELSE 0 END), 0) AS profit
-       FROM journal_lines jl
-       JOIN journal_entries j ON j.id = jl.entry_id
+       FROM journal_entries j
+       CROSS JOIN journal_lines jl ON jl.entry_id = j.id AND jl.company_id = j.company_id
        JOIN accounts a ON a.id = jl.account_id
-       WHERE jl.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date <= ?
+       WHERE j.company_id=? AND j.status='posted' AND j.is_closing=0 AND j.date <= ?
          AND j.date > ?`,
     )
     .get(companyId, asOf, lastClosed.d ?? '') as { profit: number };

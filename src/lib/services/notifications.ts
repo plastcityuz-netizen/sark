@@ -240,8 +240,20 @@ export function listNotifications(db: DB, companyId: string, userId: string, opt
 }
 
 export function unreadCount(db: DB, companyId: string, userId: string): number {
-  const rows = listNotifications(db, companyId, userId, { filter: 'unread', limit: 500 });
-  return rows.length;
+  // counted in SQL; reading up to 500 rows just to count them was wasteful on every page
+  const disabled = db
+    .prepare('SELECT type FROM notification_settings WHERE user_id=? AND company_id=? AND enabled=0')
+    .all(userId, companyId) as Array<{ type: string }>;
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS c
+       FROM notifications n
+       LEFT JOIN notification_reads nr ON nr.notification_id = n.id AND nr.user_id = ?
+       WHERE n.company_id = ? AND nr.user_id IS NULL
+         ${disabled.length ? `AND n.type NOT IN (${disabled.map(() => '?').join(',')})` : ''}`,
+    )
+    .get(userId, companyId, ...disabled.map((d) => d.type)) as { c: number };
+  return row.c;
 }
 
 export function markRead(db: DB, companyId: string, userId: string, id: string) {
