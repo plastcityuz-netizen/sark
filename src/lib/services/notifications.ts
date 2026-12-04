@@ -105,7 +105,7 @@ export function scanNotifications(db: DB, companyId: string, opts: { force?: boo
         type: 'low_stock', severity: p.qty <= 0 ? 'error' : 'warning',
         title: `Kam qoldiq: ${p.name}`,
         message: `Mavjud ${p.qty.toLocaleString('ru-RU')} ${p.unit}, minimal ${p.min_stock.toLocaleString('ru-RU')} ${p.unit}`,
-        link: '/inventory?tab=stock&low=1', dedupe: `lowstock:${p.id}`, refType: 'product', refId: p.id,
+        link: '/inventory?low=1', dedupe: `lowstock:${p.id}`, refType: 'product', refId: p.id,
       });
     }
   }

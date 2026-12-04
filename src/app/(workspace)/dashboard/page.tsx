@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import {
-  AlertTriangle, ArrowRight, Bot, CalendarClock, CheckCircle2, FilePlus2, Info, Lightbulb, Plus, Receipt,
+  AlertTriangle, ArrowRight, Bot, Boxes, CalendarClock, CheckCircle2, FilePlus2, Info, Lightbulb, Receipt,
   ShieldAlert, TrendingUp, Wallet,
 } from 'lucide-react';
 import { getDb } from '@/lib/db';
@@ -19,7 +19,9 @@ import { cashForecast, budgetVsActual } from '@/lib/services/finance';
 import { listTaxPeriods } from '@/server/queries';
 import { TAX_TYPE_LABELS, SOURCE_TYPE_LABELS } from '@/lib/labels';
 import { dateUz, money, moneyShort, num, pct, todayISO } from '@/lib/format';
-import { Badge, Card, CardHeader, EmptyState, KpiCard, Progress, SectionTitle } from '@/components/ui/primitives';
+import { Badge, Card, CardHeader, EmptyState, Progress } from '@/components/ui/primitives';
+import { buildMetricCards, shortRange } from '@/lib/dashboard-cards';
+import { MetricCardGrid } from '@/components/app/dashboard-cards';
 import { ForecastChart, DonutChart } from '@/components/charts';
 import { FinancialLineChart } from '@/components/app/dashboard-charts';
 import { PeriodPicker } from '@/components/app/period-picker';
@@ -43,7 +45,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const db = getDb();
   const companyId = info.company.id;
   const today = todayISO();
-  const { key, from, to } = readPeriod(sp);
+  // the dashboard opens on the current month, like the reference; other pages keep their own default
+  const { key, from, to } = readPeriod(sp, 'month');
 
   const d = dashboard(db, companyId, key, from, to);
   const insights = dashboardInsights(db, companyId, d.period);
@@ -54,19 +57,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const k = d.kpis;
   const cashTotal = k.cash + k.bank;
   const margin = k.profitMargin;
-  const tone = (good: boolean, bad: boolean): 'good' | 'stable' | 'attention' => (bad ? 'attention' : good ? 'good' : 'stable');
-  const kpis = [
-    { label: 'Tushum', value: moneyShort(k.revenue), delta: k.revenueGrowth, tone: tone((k.revenueGrowth ?? 0) >= 0, (k.revenueGrowth ?? 0) < -5), href: '/analytics' },
-    { label: 'Xarajatlar', value: moneyShort(k.expenses), delta: k.expensesGrowth, tone: tone((k.expensesGrowth ?? 0) <= 0, (k.expensesGrowth ?? 0) > 10), invertDelta: true, href: '/analytics' },
-    { label: 'Yalpi foyda', value: moneyShort(k.grossProfit), delta: k.grossProfitGrowth, tone: tone(k.grossProfit > 0, k.grossProfit <= 0), href: '/reports?report=pnl' },
-    { label: 'Sof foyda', value: moneyShort(k.netProfit), delta: k.netProfitGrowth, tone: tone(k.netProfit > 0, k.netProfit <= 0), href: '/reports?report=pnl' },
-    { label: 'Pul qoldig‘i', value: moneyShort(cashTotal), tone: tone(cashTotal > 0, cashTotal <= 0), hint: `Kassa ${moneyShort(k.cash)} · Bank ${moneyShort(k.bank)}`, href: '/payments?tab=accounts' },
-    { label: 'Debitorlik', value: moneyShort(k.receivable), tone: tone(d.overdueInvoices.total === 0, d.overdueInvoices.total > 0), hint: d.overdueInvoices.count ? `${d.overdueInvoices.count} ta muddati o‘tgan` : 'Muddati o‘tmagan', href: '/invoices?type=sales' },
-    { label: 'Kreditorlik', value: moneyShort(k.payable), tone: tone(k.payable < cashTotal, k.payable > cashTotal * 1.5), hint: `${d.upcomingPayments.length} ta yaqin to‘lov`, href: '/invoices?type=purchase' },
-    { label: 'Zaxira qiymati', value: moneyShort(k.inventory), tone: tone(d.lowStock.length === 0, d.lowStock.length > 0), hint: d.lowStock.length ? `${d.lowStock.length} ta kam qoldiq` : 'Yetarli', href: '/inventory' },
-    { label: 'Soliq majburiyati', value: moneyShort(k.tax), tone: tone(k.tax < k.netProfit * 0.5, k.tax > k.netProfit), hint: 'Joriy qarz', href: '/taxes' },
-    { label: 'Sof marja', value: `${margin.toFixed(1).replace('.', ',')}%`, delta: k.marginChange, tone: tone(margin >= 10, margin < 0), hint: 'sof foyda / tushum', href: '/analytics' },
-  ] as const;
+  const cards = buildMetricCards(d);
+  const prevRange = shortRange(d.period.prevFrom, d.period.prevTo);
 
   const forecast30 = forecast.series[Math.min(29, forecast.series.length - 1)]?.balance ?? forecast.endBalance;
   const forecast60 = forecast.series[Math.min(59, forecast.series.length - 1)]?.balance ?? forecast.endBalance;
@@ -82,7 +74,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const signals: Array<{ tone: 'danger' | 'warning' | 'info' | 'success'; text: string; href: string }> = [];
   if (d.overdueInvoices.count) signals.push({ tone: 'danger', text: `${d.overdueInvoices.count} ta hisob-faktura muddati o‘tgan — ${moneyShort(d.overdueInvoices.total)}`, href: '/invoices?type=sales&status=overdue' });
   if (d.approvals.count) signals.push({ tone: 'warning', text: `${d.approvals.count} ta so‘rov tasdiqlashni kutmoqda`, href: '/approvals' });
-  if (d.lowStock.length) signals.push({ tone: 'warning', text: `${d.lowStock.length} ta mahsulot minimal qoldiqdan kam`, href: '/inventory?tab=stock&low=1' });
+  if (d.lowStock.length) signals.push({ tone: 'warning', text: `${d.lowStock.length} ta mahsulot minimal qoldiqdan kam`, href: '/inventory?low=1' });
   if (forecast.min.balance < 0) signals.push({ tone: 'danger', text: `Prognoz bo‘yicha ${dateUz(forecast.min.date)} da pul qoldig‘i manfiy bo‘lishi mumkin`, href: '/finance?tab=forecast' });
   taxes.filter((t) => t.status !== 'paid').slice(0, 2).forEach((t) => signals.push({ tone: 'info', text: `${TAX_TYPE_LABELS[t.tax_type] ?? t.tax_type} — ${moneyShort(t.tax_amount - t.paid_amount)} (${dateUz(t.due_date)} gacha)`, href: '/taxes' }));
   if (!signals.length) signals.push({ tone: 'success', text: 'Kritik holatlar yo‘q — barcha ko‘rsatkichlar me’yorda', href: '/analytics' });
@@ -113,22 +105,35 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
-      {/* KPI grid */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {kpis.map((item) => (
-          <KpiCard
-            key={item.label}
-            label={item.label}
-            value={item.value}
-            delta={'delta' in item ? item.delta : null}
-            tone={item.tone}
-            toneLabel={item.tone === 'good' ? 'Yaxshi' : item.tone === 'stable' ? 'Barqaror' : 'E’tibor'}
-            hint={'hint' in item ? item.hint : 'oldingi davrga nisbatan'}
-            invertDelta={'invertDelta' in item ? item.invertDelta : false}
-            href={item.href}
+      {/* Nine KPI cards */}
+      {!d.hasData ? (
+        <Card>
+          <EmptyState
+            icon={<TrendingUp className="h-8 w-8" />}
+            title="Hali moliyaviy ma’lumotlar yo‘q"
+            description="Birinchi hisob-faktura, to‘lov yoki ombor harakatini kiriting — tushum, xarajat, foyda va qoldiqlar shundan so‘ng hisoblanadi."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/invoices?type=sales&new=1" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand hover:bg-brand-hover">
+                  <FilePlus2 className="h-3.5 w-3.5" /> Hisob-faktura yaratish
+                </Link>
+                <Link href="/inventory?tab=receipt" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+                  <Boxes className="h-3.5 w-3.5" /> Omborga kirim
+                </Link>
+              </div>
+            }
           />
-        ))}
-      </div>
+        </Card>
+      ) : (
+        <>
+          <MetricCardGrid cards={cards} prevRange={prevRange} />
+          {d.periodEmpty && (
+            <p className="text-xs text-fg-subtle">
+              Tanlangan davrda buxgalteriya yozuvlari yo‘q — kartalar 0 qiymatni ko‘rsatmoqda. Boshqa davrni tanlang.
+            </p>
+          )}
+        </>
+      )}
 
       {/* Three narrative columns */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -165,7 +170,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </Link>
             ))}
             {d.lowStock.slice(0, 2).map((p) => (
-              <Link key={p.id} href="/inventory?tab=stock&low=1" className="flex items-center justify-between gap-3 rounded-lg bg-surface-2/60 px-3 py-2 transition hover:bg-surface-2">
+              <Link key={p.id} href="/inventory?low=1" className="flex items-center justify-between gap-3 rounded-lg bg-surface-2/60 px-3 py-2 transition hover:bg-surface-2">
                 <div className="min-w-0">
                   <div className="truncate text-xs font-medium text-fg">{p.name}</div>
                   <div className="text-[11px] text-fg-muted">Kam qoldiq: {p.qty} / {p.minStock} {p.unit}</div>

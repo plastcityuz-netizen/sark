@@ -83,21 +83,37 @@ for (const c of companies) {
   check(`Yopilgan davrlarda P&L hisoblari nolga teng (${closed.c} davr)`, leftover.length === 0, JSON.stringify(leftover.slice(0, 3)));
 
   // ── 4. Sub-ledger ↔ general ledger ──
+  // 4010 / 5010 also carry warehouse documents that have no invoice behind them
+  // (a goods receipt on credit, a dispatch against a receivable), so the
+  // invoice-related part of the account is compared with the invoice sub-ledger.
+  const nonInvoicePart = (code: string) =>
+    (
+      db
+        .prepare(
+          `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS s
+           FROM journal_lines jl JOIN journal_entries j ON j.id = jl.entry_id JOIN accounts a ON a.id = jl.account_id
+           WHERE jl.company_id=? AND j.status='posted' AND a.code=? AND j.source_type NOT IN ('invoice','invoice_void','payment')`,
+        )
+        .get(c.id, code) as { s: number }
+    ).s;
+
   const arLedger = accountBalance(db, c.id, accountByCode(db, c.id, '4010').id, today);
+  const arOther = nonInvoicePart('4010');
   const arSub = (
     db
       .prepare("SELECT COALESCE(SUM(total - paid_amount), 0) AS s FROM invoices WHERE company_id=? AND type='sales' AND status IN ('posted','partial','paid')")
       .get(c.id) as { s: number }
   ).s;
-  check('Debitorlik: GL 4010 = hisob-fakturalar qoldig‘i', near(arLedger, arSub), `${money(arLedger)} / ${money(arSub)}`);
+  check('Debitorlik: GL 4010 = hisob-fakturalar qoldig‘i', near(arLedger - arOther, arSub), `${money(arLedger - arOther)} / ${money(arSub)}`);
 
   const apLedger = accountBalance(db, c.id, accountByCode(db, c.id, '5010').id, today);
+  const apOther = nonInvoicePart('5010');
   const apSub = -(
     db
       .prepare("SELECT COALESCE(SUM(total - paid_amount), 0) AS s FROM invoices WHERE company_id=? AND type='purchase' AND status IN ('posted','partial','paid')")
       .get(c.id) as { s: number }
   ).s;
-  check('Kreditorlik: GL 5010 = hisob-fakturalar qoldig‘i', near(apLedger, apSub), `${money(apLedger)} / ${money(apSub)}`);
+  check('Kreditorlik: GL 5010 = hisob-fakturalar qoldig‘i', near(apLedger - apOther, apSub), `${money(apLedger - apOther)} / ${money(apSub)}`);
 
   const stockSub = (
     db

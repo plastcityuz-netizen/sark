@@ -8,9 +8,12 @@ import { newId } from '@/lib/core/ids';
 import {
   createBranch, createCategory, createCustomer, createDepartment, createEmployee, createPosition, createProduct,
   createSupplier, createWarehouse, getCustomer, getProduct, getSupplier, listBranches, listCategories, listCustomers,
-  listDepartments, listEmployees, listPositions, listProducts, listSuppliers, listWarehouses, updateCustomer,
-  updateEmployee, updateProduct, updateSupplier,
+  listDepartments, listEmployees, listPositions, listProducts, listSuppliers, listWarehouses, updateBranch, updateCustomer,
+  updateEmployee, updateProduct, updateSupplier, updateWarehouse,
 } from '@/lib/services/catalog';
+import {
+  createWarehouseLocation, deleteWarehouseLocation, listWarehouseLocations, updateWarehouseLocation,
+} from '@/lib/services/inventory';
 import { createInvoice, createReturn, getInvoice, postInvoice, voidInvoice } from '@/lib/services/invoices';
 import { createOrder, getOrder, updateOrderStatus } from '@/lib/services/orders';
 import { addEvidence, deleteEvidence, getEvidenceFile, getDelivery, updateDelivery, verifyEvidence, DELIVERY_STATUSES, EVIDENCE_KINDS } from '@/lib/services/delivery';
@@ -144,6 +147,51 @@ export const tradeRoutes: RouteTable = {
       createWarehouse(db, ctx, {
         name: b.str(body.name), code: b.str(body.code) || undefined, type: b.str(body.type, 'main'),
         branchId: b.str(body.branchId) || null, address: b.str(body.address) || null,
+        managerEmployeeId: b.str(body.managerEmployeeId) || null,
+      }),
+  },
+  'PATCH /warehouses/:id': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, params, body }) =>
+      updateWarehouse(db, ctx, params.id, {
+        name: body.name === undefined ? undefined : b.str(body.name),
+        code: body.code === undefined ? undefined : b.str(body.code),
+        type: body.type === undefined ? undefined : b.str(body.type),
+        branchId: body.branchId === undefined ? undefined : b.str(body.branchId) || null,
+        address: body.address === undefined ? undefined : b.str(body.address),
+        managerEmployeeId: body.managerEmployeeId === undefined ? undefined : b.str(body.managerEmployeeId) || null,
+        isActive: body.isActive === undefined ? undefined : body.isActive === true || body.isActive === 1 || body.isActive === 'true',
+      }),
+  },
+  'GET /warehouses/:id/locations': {
+    permission: 'inventory.view',
+    handler: ({ db, ctx, params }) => listWarehouseLocations(db, ctx.companyId, params.id),
+  },
+  'POST /warehouses/:id/locations': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, params, body }) => createWarehouseLocation(db, ctx, params.id, { code: b.str(body.code), name: b.str(body.name) || null }),
+  },
+  'PATCH /locations/:id': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, params, body }) =>
+      updateWarehouseLocation(db, ctx, params.id, {
+        code: body.code === undefined ? undefined : b.str(body.code),
+        name: body.name === undefined ? undefined : b.str(body.name),
+        isActive: body.isActive === undefined ? undefined : body.isActive === true || body.isActive === 1 || body.isActive === 'true',
+      }),
+  },
+  'DELETE /locations/:id': {
+    permission: 'inventory.manage',
+    handler: ({ db, ctx, params }) => deleteWarehouseLocation(db, ctx, params.id),
+  },
+  'PATCH /branches/:id': {
+    permission: 'settings.manage',
+    handler: ({ db, ctx, params, body }) =>
+      updateBranch(db, ctx, params.id, {
+        name: body.name === undefined ? undefined : b.str(body.name),
+        address: body.address === undefined ? undefined : b.str(body.address),
+        phone: body.phone === undefined ? undefined : b.str(body.phone),
+        isActive: body.isActive === undefined ? undefined : body.isActive === true || body.isActive === 1 || body.isActive === 'true',
       }),
   },
   'GET /branches': {

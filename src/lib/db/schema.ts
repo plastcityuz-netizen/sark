@@ -49,10 +49,24 @@ CREATE TABLE IF NOT EXISTS warehouses (
   code TEXT NOT NULL,
   type TEXT NOT NULL DEFAULT 'main',
   address TEXT,
+  manager_employee_id TEXT REFERENCES employees(id) ON DELETE SET NULL,
   is_active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   UNIQUE(company_id, code)
 );
+
+-- ───────────── Storage locations (stellaj / joy) inside a warehouse ─────────────
+CREATE TABLE IF NOT EXISTS warehouse_locations (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
+  name TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  UNIQUE(company_id, warehouse_id, code)
+);
+CREATE INDEX IF NOT EXISTS idx_warehouse_locations ON warehouse_locations(company_id, warehouse_id);
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -276,6 +290,7 @@ CREATE TABLE IF NOT EXISTS stock_balances (
   warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
   product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   qty REAL NOT NULL DEFAULT 0,
+  location_id TEXT REFERENCES warehouse_locations(id) ON DELETE SET NULL,
   PRIMARY KEY (company_id, warehouse_id, product_id)
 );
 
@@ -298,11 +313,52 @@ CREATE TABLE IF NOT EXISTS stock_movements (
   ref_id TEXT,
   description TEXT,
   created_by TEXT,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  location_id TEXT REFERENCES warehouse_locations(id) ON DELETE SET NULL,
+  operation_id TEXT REFERENCES stock_operations(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sm_company_date ON stock_movements(company_id, date);
 CREATE INDEX IF NOT EXISTS idx_sm_product ON stock_movements(company_id, product_id, warehouse_id);
 CREATE INDEX IF NOT EXISTS idx_sm_ref ON stock_movements(company_id, ref_type, ref_id);
+CREATE INDEX IF NOT EXISTS idx_sm_operation ON stock_movements(company_id, operation_id);
+
+-- ───────────── Numbered warehouse documents: receipt, dispatch, transfer ─────────────
+CREATE TABLE IF NOT EXISTS stock_operations (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  number TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  date TEXT NOT NULL,
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  to_warehouse_id TEXT REFERENCES warehouses(id),
+  counterparty_type TEXT,
+  counterparty_id TEXT,
+  description TEXT,
+  total_amount REAL NOT NULL DEFAULT 0,
+  journal_entry_id TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE(company_id, number)
+);
+CREATE INDEX IF NOT EXISTS idx_stock_operations ON stock_operations(company_id, kind, date);
+
+-- ───────────── Files (documents, photos) attached to a warehouse document or a stock count ─────────────
+CREATE TABLE IF NOT EXISTS stock_documents (
+  id TEXT PRIMARY KEY,
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  operation_id TEXT REFERENCES stock_operations(id) ON DELETE CASCADE,
+  count_id TEXT REFERENCES stock_counts(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'document',
+  title TEXT,
+  filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  data BLOB NOT NULL,
+  uploaded_by TEXT,
+  uploaded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_stock_documents_op ON stock_documents(company_id, operation_id);
+CREATE INDEX IF NOT EXISTS idx_stock_documents_count ON stock_documents(company_id, count_id);
 
 CREATE TABLE IF NOT EXISTS stock_counts (
   id TEXT PRIMARY KEY,

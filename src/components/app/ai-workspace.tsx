@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn';
 import { dateTimeUz, money, moneyShort, num } from '@/lib/format';
 import { Badge, Card } from '@/components/ui/primitives';
 import { Robot3D, ROBOT_STATE_COLORS, ROBOT_STATE_LABELS, robotMood, type RobotAnchor, type RobotPresent } from '@/components/robot';
-import { ActionLink, BLOCK_TONE, ChatComposer, EvidenceTable, SuggestionChips, useAiChat, useSpeech, type ChatMessage, type VoiceState } from './ai-chat';
+import { ActionLink, BLOCK_TONE, ChatComposer, EvidenceTable, useAiChat, useSpeech, type ChatMessage, type VoiceState } from './ai-chat';
 
 interface Conversation {
   id: string;
@@ -162,13 +162,11 @@ function BlockCard({ block, shown }: { block: AiBlock; shown: boolean }) {
 }
 
 export function AiWorkspace({
-  suggestions,
   conversations,
   allowance,
   userName,
   companyName,
 }: {
-  suggestions: string[];
   conversations: Conversation[];
   allowance?: { used: number; limit: number; remaining: number; status: string } | null;
   /** Shown in the greeting. */
@@ -487,16 +485,11 @@ export function AiWorkspace({
           />
 
           {!messages.length && (
-            <>
-              <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center px-4 text-center sm:top-5">
-                <h2 className="text-lg font-light tracking-tight text-white sm:text-2xl">
-                  Assalomu alaykum{firstName ? `, ${firstName}` : ''}! <span className="text-white/65">Bugun qanday yordam bera olaman?</span>
-                </h2>
-              </div>
-              <div className="absolute inset-x-0 bottom-3">
-                <SuggestionChips items={suggestions.slice(0, 6)} onPick={(q) => void handleSend(q, false)} onStage />
-              </div>
-            </>
+            <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center px-4 text-center sm:top-5">
+              <h2 className="text-lg font-light tracking-tight text-white sm:text-2xl">
+                Assalomu alaykum{firstName ? `, ${firstName}` : ''}! <span className="text-white/65">Bugun qanday yordam bera olaman?</span>
+              </h2>
+            </div>
           )}
 
           {/* the question, while the robot thinks */}

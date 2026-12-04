@@ -55,6 +55,33 @@ export const REPORT_LIST: Array<{ id: string; title: string; group: string; desc
 
 const money: ReportColumn = { key: 'amount', label: 'Summa', format: 'money', align: 'right', width: 18 };
 
+const LEDGER_COLUMNS: ReportColumn[] = [
+  { key: 'date', label: 'Sana', format: 'date', width: 12 },
+  { key: 'number', label: 'Provodka', width: 14 },
+  { key: 'description', label: 'Izoh', width: 44 },
+  { key: 'debit', label: 'Debet', format: 'money', align: 'right', width: 16 },
+  { key: 'credit', label: 'Kredit', format: 'money', align: 'right', width: 16 },
+  { key: 'balance', label: 'Qoldiq', format: 'money', align: 'right', width: 16 },
+];
+
+/**
+ * The account the ledger report opens with when the URL carries no `accountId`:
+ * the account with the most posted lines, otherwise the first account by code.
+ */
+export function defaultLedgerAccountId(db: DB, companyId: string): string | null {
+  const busy = db
+    .prepare(
+      `SELECT jl.account_id AS id, COUNT(*) AS c
+       FROM journal_lines jl JOIN journal_entries j ON j.id = jl.entry_id
+       WHERE jl.company_id = ? AND j.status = 'posted'
+       GROUP BY jl.account_id ORDER BY c DESC, jl.account_id LIMIT 1`,
+    )
+    .get(companyId) as { id: string } | undefined;
+  if (busy) return busy.id;
+  const first = db.prepare('SELECT id FROM accounts WHERE company_id = ? ORDER BY code LIMIT 1').get(companyId) as { id: string } | undefined;
+  return first?.id ?? null;
+}
+
 export function buildReport(db: DB, companyId: string, name: string, p: ReportParams = {}): ReportData {
   const today = todayISO();
   const to = p.to || today;
@@ -153,19 +180,16 @@ export function buildReport(db: DB, companyId: string, name: string, p: ReportPa
     }
 
     case 'ledger': {
-      if (!p.accountId) throw new Error('Hisobni tanlang');
-      const gl = generalLedger(db, companyId, p.accountId, from, to);
+      // never throw: a ledger without a chosen account falls back to the busiest one
+      const accountId = p.accountId || defaultLedgerAccountId(db, companyId);
+      if (!accountId) {
+        return { title: 'Bosh kitob', subtitle: 'Hisoblar rejasi bo‘sh', columns: LEDGER_COLUMNS, rows: [] };
+      }
+      const gl = generalLedger(db, companyId, accountId, from, to);
       return {
         title: `Bosh kitob: ${gl.account.code} — ${gl.account.name}`,
         subtitle: period,
-        columns: [
-          { key: 'date', label: 'Sana', format: 'date', width: 12 },
-          { key: 'number', label: 'Provodka', width: 14 },
-          { key: 'description', label: 'Izoh', width: 44 },
-          { key: 'debit', label: 'Debet', format: 'money', align: 'right', width: 16 },
-          { key: 'credit', label: 'Kredit', format: 'money', align: 'right', width: 16 },
-          { key: 'balance', label: 'Qoldiq', format: 'money', align: 'right', width: 16 },
-        ],
+        columns: LEDGER_COLUMNS,
         rows: gl.rows as unknown as Array<Record<string, unknown>>,
         totals: { date: '', number: 'JAMI', description: `Boshlang‘ich: ${gl.opening.toLocaleString('ru-RU')}`, debit: gl.totalDebit, credit: gl.totalCredit, balance: gl.closing },
         meta: { account: gl.account, opening: gl.opening, closing: gl.closing },

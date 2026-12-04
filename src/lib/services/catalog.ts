@@ -460,6 +460,35 @@ export function createBranch(db: DB, ctx: Ctx, input: { name: string; code?: str
   });
 }
 
+/**
+ * Updates a branch. `code` is never changed, so existing references stay valid.
+ * Deactivating is refused while active memberships or warehouses still point at it.
+ */
+export function updateBranch(db: DB, ctx: Ctx, id: string, input: { name?: string; address?: string | null; phone?: string | null; isActive?: boolean }) {
+  return tx(db, () => {
+    const row = db.prepare('SELECT * FROM branches WHERE id=? AND company_id=?').get(id, ctx.companyId) as Row<'branches'> | undefined;
+    if (!row) throw notFound('Filial topilmadi', 'NOT_FOUND');
+    const name = input.name === undefined ? row.name : requireName(input.name, 'Filial nomi');
+    const isActive = input.isActive === undefined ? row.is_active === 1 : input.isActive;
+    if (!isActive && row.is_active === 1) {
+      const users = (db.prepare('SELECT COUNT(*) AS c FROM memberships WHERE company_id=? AND branch_id=? AND is_active=1').get(ctx.companyId, id) as { c: number }).c;
+      const warehouses = (db.prepare('SELECT COUNT(*) AS c FROM warehouses WHERE company_id=? AND branch_id=? AND is_active=1').get(ctx.companyId, id) as { c: number }).c;
+      if (users > 0 || warehouses > 0) {
+        throw conflict(`Filialda ${users} ta xodim va ${warehouses} ta ombor biriktirilgan. Avval ularni boshqa filialga o‘tkazing.`, 'BRANCH_IN_USE');
+      }
+    }
+    db.prepare('UPDATE branches SET name=?, address=?, phone=?, is_active=? WHERE id=? AND company_id=?').run(
+      name,
+      input.address === undefined ? row.address : str(input.address),
+      input.phone === undefined ? row.phone : str(input.phone),
+      isActive ? 1 : 0,
+      id,
+      ctx.companyId,
+    );
+    return { id, name, code: row.code, isActive };
+  });
+}
+
 export function listBranches(db: DB, companyId: string) {
   return db
     .prepare(
@@ -469,7 +498,18 @@ export function listBranches(db: DB, companyId: string) {
     .all(companyId) as Array<Row<'branches'> & { warehouse_count: number }>;
 }
 
-export function createWarehouse(db: DB, ctx: Ctx, input: { name: string; code?: string; type?: string; branchId?: string | null; address?: string | null; isActive?: boolean }) {
+function assertWarehouseRefs(db: DB, companyId: string, branchId: string | null, managerEmployeeId: string | null): void {
+  if (branchId) {
+    const br = db.prepare('SELECT id FROM branches WHERE company_id=? AND id=?').get(companyId, branchId);
+    if (!br) throw unprocessable('Filial topilmadi', 'BRANCH_NOT_FOUND');
+  }
+  if (managerEmployeeId) {
+    const emp = db.prepare('SELECT id FROM employees WHERE company_id=? AND id=?').get(companyId, managerEmployeeId);
+    if (!emp) throw unprocessable('Mudir topilmadi', 'MANAGER_NOT_FOUND');
+  }
+}
+
+export function createWarehouse(db: DB, ctx: Ctx, input: { name: string; code?: string; type?: string; branchId?: string | null; address?: string | null; managerEmployeeId?: string | null; isActive?: boolean }) {
   return tx(db, () => {
     const name = requireName(input.name, 'Ombor nomi');
     const type = input.type ?? 'main';
@@ -477,28 +517,54 @@ export function createWarehouse(db: DB, ctx: Ctx, input: { name: string; code?: 
     const code = str(input.code) ?? `WH-${String((db.prepare('SELECT COUNT(*) AS c FROM warehouses WHERE company_id=?').get(ctx.companyId) as { c: number }).c + 1).padStart(2, '0')}`;
     const dup = db.prepare('SELECT id FROM warehouses WHERE company_id=? AND code=?').get(ctx.companyId, code);
     if (dup) throw conflict(`Ombor kodi “${code}” allaqachon mavjud`, 'DUPLICATE_CODE');
-    if (input.branchId) {
-      const br = db.prepare('SELECT id FROM branches WHERE company_id=? AND id=?').get(ctx.companyId, input.branchId);
-      if (!br) throw unprocessable('Filial topilmadi', 'BRANCH_NOT_FOUND');
-    }
+    assertWarehouseRefs(db, ctx.companyId, input.branchId ?? null, input.managerEmployeeId ?? null);
     const id = newId('wh');
     db.prepare(
-      'INSERT INTO warehouses (id, company_id, branch_id, name, code, type, address, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).run(id, ctx.companyId, input.branchId ?? null, name, code, type, str(input.address), input.isActive === false ? 0 : 1, nowISO());
+      'INSERT INTO warehouses (id, company_id, branch_id, name, code, type, address, manager_employee_id, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run(id, ctx.companyId, input.branchId ?? null, name, code, type, str(input.address), input.managerEmployeeId ?? null, input.isActive === false ? 0 : 1, nowISO());
     return { id, name, code, type };
+  });
+}
+
+/** Edits a warehouse. The code can change only while nothing refers to it by code. */
+export function updateWarehouse(db: DB, ctx: Ctx, id: string, input: { name?: string; code?: string; type?: string; branchId?: string | null; address?: string | null; managerEmployeeId?: string | null; isActive?: boolean }) {
+  return tx(db, () => {
+    const row = db.prepare('SELECT * FROM warehouses WHERE company_id=? AND id=?').get(ctx.companyId, id) as Row<'warehouses'> | undefined;
+    if (!row) throw notFound('Ombor topilmadi');
+    const name = input.name === undefined ? row.name : requireName(input.name, 'Ombor nomi');
+    const type = input.type ?? row.type;
+    if (!WAREHOUSE_TYPES[type]) throw unprocessable('Ombor turi noto‘g‘ri', 'INVALID_TYPE');
+    const code = input.code === undefined ? row.code : (str(input.code) ?? row.code).toUpperCase();
+    if (code !== row.code) {
+      const dup = db.prepare('SELECT id FROM warehouses WHERE company_id=? AND code=? AND id != ?').get(ctx.companyId, code, id);
+      if (dup) throw conflict(`Ombor kodi “${code}” allaqachon mavjud`, 'DUPLICATE_CODE');
+    }
+    const branchId = input.branchId === undefined ? row.branch_id : input.branchId;
+    const managerId = input.managerEmployeeId === undefined ? row.manager_employee_id : input.managerEmployeeId;
+    assertWarehouseRefs(db, ctx.companyId, branchId, managerId);
+    const isActive = input.isActive === undefined ? row.is_active === 1 : input.isActive;
+    if (!isActive && row.is_active === 1) {
+      const stock = (db.prepare('SELECT COUNT(*) AS c FROM stock_balances WHERE company_id=? AND warehouse_id=? AND qty != 0').get(ctx.companyId, id) as { c: number }).c;
+      if (stock > 0) throw conflict(`Omborda ${stock} ta mahsulot qoldig‘i bor. Avval qoldiqlarni boshqa omborga o‘tkazing.`, 'WAREHOUSE_HAS_STOCK');
+    }
+    db.prepare(
+      'UPDATE warehouses SET name=?, code=?, type=?, branch_id=?, address=?, manager_employee_id=?, is_active=? WHERE id=? AND company_id=?',
+    ).run(name, code, type, branchId, input.address === undefined ? row.address : str(input.address), managerId, isActive ? 1 : 0, id, ctx.companyId);
+    return { id, name, code, type, isActive };
   });
 }
 
 export function listWarehouses(db: DB, companyId: string) {
   return db
     .prepare(
-      `SELECT w.*, b.name AS branch_name,
+      `SELECT w.*, b.name AS branch_name, e.full_name AS manager_name,
         COALESCE((SELECT SUM(sb.qty * p.cost_price) FROM stock_balances sb JOIN products p ON p.id = sb.product_id
                   WHERE sb.company_id=w.company_id AND sb.warehouse_id=w.id), 0) AS stock_value,
         (SELECT COUNT(DISTINCT sb.product_id) FROM stock_balances sb WHERE sb.company_id=w.company_id AND sb.warehouse_id=w.id AND sb.qty != 0) AS product_count
-       FROM warehouses w LEFT JOIN branches b ON b.id = w.branch_id WHERE w.company_id=? ORDER BY w.code`,
+       FROM warehouses w LEFT JOIN branches b ON b.id = w.branch_id LEFT JOIN employees e ON e.id = w.manager_employee_id
+       WHERE w.company_id=? ORDER BY w.code`,
     )
-    .all(companyId) as Array<Row<'warehouses'> & { branch_name: string | null; stock_value: number; product_count: number }>;
+    .all(companyId) as Array<Row<'warehouses'> & { branch_name: string | null; manager_name: string | null; stock_value: number; product_count: number }>;
 }
 
 /* ───────────────────────── HR master data ───────────────────────── */

@@ -37,6 +37,9 @@ const DEFAULT_PREFIX: Record<string, string> = {
   project: 'L',
   return: 'QN',
   stock_count: 'INV',
+  stock_receipt: 'QK',
+  stock_dispatch: 'JN',
+  stock_transfer: 'OT',
 };
 
 /** Atomically reserves the next document number for a company. */

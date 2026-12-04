@@ -735,7 +735,7 @@ function handleLowStock(c: Ctx, question: string) {
     if (low.length) fact(c, `${low.length} ta mahsulot minimal qoldiqdan kam`, low.slice(0, 5).map((p) => `${p.name}: ${p.qty.toLocaleString('ru-RU')} / min ${p.min_stock.toLocaleString('ru-RU')} ${p.unit}`).join('; ') + '.');
     for (const p of top.slice(0, 5)) c.evidence.push({ type: 'stock', ref: p.sku, amount: round2(p.qty * p.cost_price), description: `${p.name} — ${p.qty.toLocaleString('ru-RU')} ${p.unit}` });
     advice(c, 'Keyingi qadam', low.length ? 'Kam qolgan mahsulotlar bo‘yicha xarid so‘rovi yarating.' : 'Zaxira yetarli — sekin sotilayotgan mahsulotlar zaxirasini kamaytirish imkonini ko‘rib chiqing.');
-    c.actions.push({ type: 'open', label: 'Omborni ochish', description: 'Ombor → qoldiqlar', permission: 'inventory.view', params: { path: '/inventory?tab=stock' } });
+    c.actions.push({ type: 'open', label: 'Omborni ochish', description: 'Ombor → qoldiqlar', permission: 'inventory.view', params: { path: '/inventory' } });
     return `Omborda ${positions} ta mahsulot pozitsiyasi bor, qiymati ${money(totalValue)}.${low.length ? ` ${low.length} ta mahsulot minimal qoldiqdan kamaygan.` : ''}`;
   }
 
@@ -1536,7 +1536,7 @@ export function dashboardInsights(db: DB, companyId: string, period: Period): In
       kind: 'risk', label: 'FAKT',
       title: `${low.length} ta mahsulot minimal qoldiqdan kam`,
       text: low.slice(0, 3).map((p) => `${p.name} (${p.qty} ${p.unit})`).join(', ') + '.',
-      amount: sum2(low.map((p) => p.qty * p.cost_price)), link: '/inventory?tab=stock&low=1',
+      amount: sum2(low.map((p) => p.qty * p.cost_price)), link: '/inventory?low=1',
     });
   }
 
