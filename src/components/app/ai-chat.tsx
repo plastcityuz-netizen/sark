@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { ArrowRight, BarChart3, Loader2, Mic, MicOff, Package, Receipt, Send, Sparkles, TrendingUp, Users, Volume2, VolumeX, Wallet, X } from 'lucide-react';
 import type { AiAction, AiBlock, AiResponse, EvidenceRecord } from '@/lib/ai/engine';
 import { api, ApiError } from '@/lib/api-client';
@@ -22,6 +22,7 @@ import { cn } from '@/lib/cn';
 import { dateUz, money } from '@/lib/format';
 import { Badge } from '@/components/ui/primitives';
 import { Robot3D, ROBOT_STATE_COLORS, ROBOT_STATE_LABELS, robotMood, type RobotState } from '@/components/robot';
+import { RobotPoster } from '@/components/robot/robot-poster';
 
 export interface VoiceState {
   listening: boolean;
@@ -84,6 +85,7 @@ export function useSpeech() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speakTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
@@ -198,21 +200,35 @@ export function useSpeech() {
     setListening(false);
   }, []);
 
-  const browserSpeak = useCallback((text: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
+  /** Reads the text with the browser's own voice. Returns false when the browser cannot speak. */
+  const browserSpeak = useCallback((text: string): boolean => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    if (speakTimer.current) clearTimeout(speakTimer.current);
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'uz-UZ';
     u.rate = 1.02;
-    const voices = window.speechSynthesis.getVoices();
+    const voices = synth.getVoices();
     const uz = voices.find((v) => v.lang.toLowerCase().startsWith('uz'));
     const ru = voices.find((v) => v.lang.toLowerCase().startsWith('ru'));
     if (uz) u.voice = uz;
     else if (ru) u.voice = ru;
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (speakTimer.current) clearTimeout(speakTimer.current);
+      speakTimer.current = null;
+      setSpeaking(false);
+    };
+    // some browsers never fire `end` (no voice installed): the robot must not keep talking forever
+    speakTimer.current = setTimeout(finish, 4000 + text.length * 75);
+    u.onend = finish;
+    u.onerror = finish;
     setSpeaking(true);
-    window.speechSynthesis.speak(u);
+    synth.speak(u);
+    return true;
   }, []);
 
   const speak = useCallback(
@@ -231,11 +247,11 @@ export function useSpeech() {
         audio.onended = () => setSpeaking(false);
         audio.onerror = () => {
           setSpeaking(false);
-          browserSpeak(clean);
+          if (!browserSpeak(clean)) setSpeaking(false);
         };
         await audio.play();
       } catch {
-        browserSpeak(clean);
+        if (!browserSpeak(clean)) setSpeaking(false);
       }
     },
     [browserSpeak],
@@ -244,6 +260,8 @@ export function useSpeech() {
   const stopSpeaking = useCallback(() => {
     audioRef.current?.pause();
     audioRef.current = null;
+    if (speakTimer.current) clearTimeout(speakTimer.current);
+    speakTimer.current = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
     setSpeaking(false);
   }, []);
@@ -391,7 +409,7 @@ export function useAiChat(periodKey?: string) {
 
 /* ───────────── Rendering ───────────── */
 
-const BLOCK_TONE: Record<string, 'info' | 'warning' | 'success' | 'brand'> = { FAKT: 'info', TAXMIN: 'warning', TAVSIYA: 'success', Insight: 'brand' };
+export const BLOCK_TONE: Record<string, 'info' | 'warning' | 'success' | 'brand'> = { FAKT: 'info', TAXMIN: 'warning', TAVSIYA: 'success', Insight: 'brand' };
 
 const TOOL_LABELS: Record<string, string> = {
   get_financial_summary: 'foyda va zarar',
@@ -411,7 +429,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_business_health: 'moliyaviy holat',
 };
 
-function ActionLink({ action }: { action: AiAction }) {
+export function ActionLink({ action }: { action: AiAction }) {
   const p = action.params ?? {};
   let href = '/dashboard';
   if (action.type === 'report') {
@@ -433,7 +451,7 @@ function ActionLink({ action }: { action: AiAction }) {
   );
 }
 
-function EvidenceTable({ rows }: { rows: EvidenceRecord[] }) {
+export function EvidenceTable({ rows }: { rows: EvidenceRecord[] }) {
   if (!rows.length) return null;
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
@@ -546,6 +564,7 @@ export function ChatComposer({
   autoSpeak,
   placeholder = 'Savolingizni yozing…',
   onVoice,
+  onAnswered,
 }: {
   onSend: (text: string, isVoice: boolean) => Promise<string | null>;
   loading: boolean;
@@ -553,6 +572,8 @@ export function ChatComposer({
   placeholder?: string;
   /** Reports the voice state so a robot can mirror it. */
   onVoice?: (voice: VoiceState) => void;
+  /** Takes over the spoken answer (the stage speaks it once the statistics are on screen). */
+  onAnswered?: (answer: string, isVoice: boolean) => void;
 }) {
   const [text, setText] = useState('');
   const { listening, transcribing, speaking, supported, voiceError, listen, stopListening, speak, stopSpeaking } = useSpeech();
@@ -567,7 +588,9 @@ export function ChatComposer({
     if (!q || loading) return;
     setText('');
     const answer = await onSend(q, isVoice);
-    if (answer && (autoSpeak || isVoice)) void speak(answer);
+    if (!answer) return;
+    if (onAnswered) onAnswered(answer, isVoice);
+    else if (autoSpeak || isVoice) void speak(answer);
   };
 
   const toggleMic = () => {
@@ -632,18 +655,23 @@ const CHIP_ICONS = [TrendingUp, Wallet, Users, Package, Receipt, BarChart3];
 const CHIP_TONES = ['text-success', 'text-brand', 'text-accent', 'text-info', 'text-warning', 'text-danger'];
 
 /** Suggested questions as glass pills, each with its own coloured icon. */
-export function SuggestionChips({ items, onPick }: { items: string[]; onPick: (q: string) => void }) {
+export function SuggestionChips({ items, onPick, onStage = false }: { items: string[]; onPick: (q: string) => void; /** The chips sit on the black robot stage: fixed light colours. */ onStage?: boolean }) {
   return (
-    <div className="flex flex-wrap justify-center gap-2">
+    <div className={cn('flex gap-2', onStage ? 'no-scrollbar flex-nowrap overflow-x-auto px-3 sm:flex-wrap sm:justify-center sm:overflow-visible' : 'flex-wrap justify-center')}>
       {items.map((q, i) => {
         const Icon = CHIP_ICONS[i % CHIP_ICONS.length];
         return (
           <button
             key={q}
             onClick={() => onPick(q)}
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2/60 px-3.5 py-1.5 text-xs text-fg-muted transition hover:border-border-strong hover:bg-surface-3 hover:text-fg"
+            className={cn(
+              'inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition',
+              onStage
+                ? 'border-white/15 bg-white/10 text-white/85 backdrop-blur-sm hover:border-white/30 hover:bg-white/20 hover:text-white'
+                : 'border-border bg-surface-2/60 text-fg-muted hover:border-border-strong hover:bg-surface-3 hover:text-fg',
+            )}
           >
-            <Icon className={cn('h-3.5 w-3.5 shrink-0', CHIP_TONES[i % CHIP_TONES.length])} />
+            <Icon className={cn('h-3.5 w-3.5 shrink-0', onStage ? 'text-brand' : CHIP_TONES[i % CHIP_TONES.length])} />
             {q}
           </button>
         );
@@ -671,6 +699,7 @@ export function RobotPanel({ state, size = 220, onClick }: { state: RobotState; 
 
 export function VoiceAssistant() {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const { messages, loading, error, send } = useAiChat();
   const [voice, setVoice] = useState<VoiceState>({ listening: false, speaking: false, transcribing: false });
@@ -693,10 +722,13 @@ export function VoiceAssistant() {
     if (list && messages.length) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
   }, [messages, open]);
 
+  // the AI CFO page has the full-size robot: no second one floating over it
+  if (pathname?.startsWith('/ai-cfo')) return null;
+
   return (
     <div className="no-print fixed right-4 bottom-4 z-40">
       {open ? (
-        <div className="glass animate-fade flex h-[600px] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl shadow-2xl">
+        <div className="glass animate-fade flex h-[min(640px,calc(100dvh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl shadow-2xl">
           <div className="flex items-center gap-2.5 border-b border-border bg-gradient-to-r from-brand-soft via-accent-soft to-transparent px-3.5 py-2.5">
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-fg">Ovozli yordamchi AI CFO</div>
@@ -706,8 +738,8 @@ export function VoiceAssistant() {
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="relative flex justify-center border-b border-border py-3">
-            <RobotPanel state={mood} size={180} />
+          <div className="relative flex shrink-0 justify-center border-b border-border py-3">
+            <RobotPanel state={mood} size={220} />
           </div>
           <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
             {!messages.length && (
@@ -736,8 +768,8 @@ export function VoiceAssistant() {
           className="group flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-4 pl-1 shadow-lg transition hover:border-border-strong"
           aria-label="Ovozli yordamchi AI CFO"
         >
-          <span className="stage block overflow-hidden rounded-full">
-            <Robot3D state="idle" size={56} interactive={false} label="AI CFO yordamchi" />
+          <span className="stage relative block h-12 w-12 overflow-hidden rounded-full">
+            <RobotPoster src="/ai-robot.png" alt="AI CFO yordamchi" />
           </span>
           <span className="text-xs font-medium text-fg">Ovozli yordamchi AI CFO</span>
         </button>

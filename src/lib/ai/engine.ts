@@ -34,13 +34,43 @@ export interface AiAction {
   params: Record<string, unknown>;
 }
 
+/** One headline figure shown on the statistics panel next to the robot. */
+export type AiStatKind = 'money' | 'percent' | 'count' | 'text';
+export type AiTone = 'brand' | 'success' | 'danger' | 'warning' | 'info' | 'neutral';
+
+export interface AiStat {
+  key: string;
+  label: string;
+  value: number | string;
+  kind: AiStatKind;
+  tone?: AiTone;
+}
+
+export interface AiChartItem {
+  label: string;
+  value: number;
+}
+
+/** A small bar chart for the statistics panel. */
+export interface AiChart {
+  title: string;
+  kind: 'money' | 'count';
+  items: AiChartItem[];
+}
+
 export interface AiResponse {
   intent: string;
   answer: string;
+  /** The answer plus a short reading of the figures — what the robot says out loud. */
+  explanation: string;
   blocks: AiBlock[];
   evidence: EvidenceRecord[];
   actions: AiAction[];
   metrics: Record<string, number | string | null>;
+  /** Headline figures for the statistics panel. */
+  stats: AiStat[];
+  /** Optional bar chart for the statistics panel. */
+  chart: AiChart | null;
   missingData: string[];
   period: { from: string; to: string; label: string };
   mode: 'demo' | 'provider' | 'gemini';
@@ -49,10 +79,13 @@ export interface AiResponse {
 
 export const SUGGESTED_QUESTIONS = [
   'Bu oy qancha foyda qildik?',
+  'Korxonamiz haqida ma’lumot ber',
   'Foydamiz nima sababdan kamaydi?',
   'Qaysi mijozlar bizdan eng ko‘p qarzdor?',
-  'Qaysi mahsulot eng ko‘p sotilyapti?',
   'Korxonamizda hozir qancha pul bor?',
+  'Zavodimizda nima ishlab chiqariladi?',
+  'Qaysi mahsulot eng ko‘p sotilyapti?',
+  'Zavodimizda nechta xodim ishlaydi?',
   'Kelasi oyda qancha to‘lov qilishimiz kerak?',
   'Omborda qaysi mahsulot kamayib qoldi?',
   'Xarajatlarimiz qaysi yo‘nalishda ko‘paygan?',
@@ -67,6 +100,20 @@ export const pct = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : 
 
 const has = (q: string, re: RegExp) => re.test(q);
 
+/** Words that mean the question is about figures rather than about the company itself. */
+const FIGURE_WORD = /(foyda|profit|pribyl|tushum|daromad|sotuv|savdo|xarajat|rasxod|qarz|debitor|kreditor|pul|kassa|soliq|maosh|ish haqi|zarplata|byudjet|prognoz|to'lov|tolov|marja|rentabellik|hisobot|balans|tahlil|qoldiq|tannarx|brak|chiqindi|oqim)/;
+const COMPANY_WORD = /(kompaniya|korxona|zavod|fabrika|tashkilot|firma|biznes)/;
+const COMPANY_PHRASE = /(ma'lumot ber|malumot ber|tanishtir|tanish|nima bilan shug'ullan|qanday (kompaniya|korxona|zavod|firma|tashkilot|biznes)|kim rahbar|rahbari kim|direktori kim|rahbar|manzil|rekvizit|stir|inn\b|telefon|pochta|email|sayt|qachon (ochilgan|tashkil)|tarix|nechta xodim|necha kishi|nechta odam|nechta mahsulot|mahsulotlar|nima ishlab chiqar|ishlab chiqariladi|bo'limlar|filiallar|sexlar|omborlar|joylashgan|qayerda)/;
+
+/** “Tell me about the company / the plant”: profile, staff, products, address, structure. */
+export function isCompanyQuestion(q: string): boolean {
+  if (/(biz haqimizda|o'zimiz haqida|bizning haqimizda|(kompaniya|korxona|zavod|fabrika|tashkilot|firma|biznes) haqida)/.test(q)) return true;
+  if (FIGURE_WORD.test(q)) return false;
+  if (/(kompaniyamiz|korxonamiz|zavodimiz|firmamiz|tashkilotimiz|bizning (kompaniya|korxona|zavod|firma|tashkilot))/.test(q)) return true;
+  if (COMPANY_WORD.test(q) && COMPANY_PHRASE.test(q)) return true;
+  return /(stir|inn)\b|rekvizit|manzilimiz|telefon raqamimiz|email manzilimiz|pochta manzilimiz|(^|\s)(rahbar|direktor|bosh buxgalter)(\s|$)/.test(q);
+}
+
 export function detectIntent(question: string): string {
   const q = question.toLowerCase().replace(/[’‘`]/g, "'");
   const revenueWord = /(tushum|daromad|sotuv|savdo|revenue|sales|vyruchka)/;
@@ -79,6 +126,7 @@ export function detectIntent(question: string): string {
   if (has(q, /(prognoz|kelajak|keyingi oy|kelasi oy|forecast|prognoz)/)) return 'forecast';
   if (has(q, /(to'lov|tolov|to'lash|tolash|kreditor|payment|oplata)/)) return 'upcoming_payments';
   if (has(q, /(soliq|qqs|jshds|ijtimoiy|tax|nalog)/)) return 'tax';
+  if (isCompanyQuestion(q)) return 'company';
   if (has(q, /(ish haqi|maosh|xodimlar|payroll|salary|zarplata)/)) return 'payroll';
   if (has(q, /(ishlab chiqarish|tannarx|brak|chiqindi|production|proizvod)/)) return 'production';
   if (has(q, /(byudjet|reja-fakt|budget|plan)/)) return 'budget';
@@ -90,7 +138,7 @@ export function detectIntent(question: string): string {
   if (has(q, /(mijoz|customer|klient)/)) return 'customers';
   if (has(q, /(hisobot|balans|report|otchet)/)) return 'report';
   if (has(q, /(tahlil|holat|umumiy|biznes|analyze|health|audit)/)) return 'health';
-  if (has(q, /(salom|assalomu|hello|hi\b|yordam|nima qila|qanday)/)) return 'greeting';
+  if (has(q, /(salom|assalomu|hello|hi\b|yordam|nima qila|qanday ishlay|qanday yordam)/)) return 'greeting';
   return 'unknown';
 }
 
@@ -118,6 +166,10 @@ interface Ctx {
   actions: AiAction[];
   metrics: Record<string, number | string | null>;
   missing: string[];
+  /** Set by a handler that builds its own chart (otherwise derived from the metrics / evidence). */
+  chart?: AiChart | null;
+  /** Extra sentences the robot adds after the one-line answer. */
+  extra?: string;
 }
 
 function fact(c: Ctx, title: string, text: string, amount?: number) {
@@ -195,6 +247,147 @@ function checkData(c: Ctx, from: string, to: string): boolean {
   }
   if (sales === 0) c.missing.push(`Tanlangan davrda (${from} — ${to}) sotuv hisob-fakturalari yo‘q.`);
   return true;
+}
+
+/* ───────────────────────── Statistics panel ───────────────────────── */
+
+type Spec = [key: string, label: string, kind: AiStatKind, tone?: AiTone | 'sign' | 'inverse'];
+type ChartSpec = { title: string; kind: 'money' | 'count'; items: Array<[key: string, label: string]> };
+
+/** Which metrics each intent shows as headline tiles, and in which order. */
+const STAT_SPECS: Record<string, Spec[]> = {
+  profit: [['revenue', 'Tushum', 'money'], ['expenses', 'Xarajatlar', 'money', 'warning'], ['netProfit', 'Sof foyda', 'money', 'sign'], ['netMargin', 'Sof marja', 'percent', 'sign']],
+  revenue: [['revenue', 'Tushum', 'money', 'brand'], ['expenses', 'Xarajatlar', 'money', 'warning'], ['netProfit', 'Sof foyda', 'money', 'sign'], ['netMargin', 'Sof marja', 'percent', 'sign']],
+  profit_decline: [['netProfit', 'Sof foyda', 'money', 'sign'], ['prevNetProfit', 'Oldingi davr', 'money', 'neutral'], ['delta', 'Farq', 'money', 'sign'], ['growth', 'O‘zgarish', 'percent', 'sign']],
+  today_revenue: [['receipts', 'Tushum', 'money', 'success'], ['invoiced', 'Sotuv', 'money'], ['invoices', 'Hisob-fakturalar', 'count'], ['vat', 'QQS', 'money', 'neutral']],
+  debtors: [['total', 'Jami qarzdorlik', 'money', 'warning'], ['overdueTotal', 'Muddati o‘tgan', 'money', 'danger'], ['customers', 'Mijozlar', 'count'], ['overdueCustomers', 'Kechikkan hisob-fakturalar', 'count', 'danger']],
+  top_products: [['totalRevenue', 'Jami tushum', 'money', 'brand'], ['products', 'Mahsulotlar', 'count']],
+  cash: [['total', 'Jami pul', 'money', 'success'], ['cash', 'Kassa', 'money'], ['bank', 'Bank', 'money'], ['dayIn', 'Bugungi kirim', 'money', 'info'], ['dayOut', 'Bugungi chiqim', 'money', 'warning']],
+  upcoming_payments: [['total', 'To‘lovlar', 'money', 'warning'], ['count', 'To‘lovlar soni', 'count']],
+  low_stock: [['count', 'Kam qolgan', 'count', 'warning'], ['positions', 'Ombor pozitsiyalari', 'count'], ['value', 'Ombor qiymati', 'money']],
+  expenses: [['total', 'Xarajatlar', 'money', 'warning'], ['prevTotal', 'Oldingi davr', 'money', 'neutral'], ['growth', 'O‘zgarish', 'percent', 'inverse']],
+  health: [['revenue', 'Tushum', 'money', 'brand'], ['netProfit', 'Sof foyda', 'money', 'sign'], ['netMargin', 'Sof marja', 'percent', 'sign'], ['cash', 'Pul', 'money', 'success'], ['receivable', 'Debitorlik', 'money', 'warning'], ['payable', 'Kreditorlik', 'money', 'neutral']],
+  tax: [['totalLiability', 'Soliq majburiyati', 'money', 'warning']],
+  payroll: [['gross', 'Hisoblangan', 'money'], ['net', 'Qo‘lga tegadigan', 'money', 'success'], ['headcount', 'Xodimlar', 'count'], ['employerCost', 'Ish beruvchi xarajati', 'money', 'warning']],
+  production: [['orders', 'Buyurtmalar', 'count'], ['completed', 'Yakunlangan', 'count', 'success'], ['defectRate', 'Brak ulushi', 'percent', 'warning'], ['actualCost', 'Fakt tannarx', 'money'], ['standardCost', 'Me’yoriy tannarx', 'money', 'neutral']],
+  budget: [['planned', 'Reja', 'money', 'neutral'], ['actual', 'Fakt', 'money', 'warning'], ['lines', 'Qatorlar', 'count']],
+  forecast: [['opening', 'Hozirgi pul', 'money'], ['endBalance', 'Prognoz', 'money', 'sign'], ['minBalance', 'Eng past nuqta', 'money', 'sign'], ['totalIn', 'Kirim', 'money', 'info'], ['totalOut', 'Chiqim', 'money', 'warning']],
+  margin: [['grossMargin', 'Yalpi marja', 'percent', 'sign'], ['netMargin', 'Sof marja', 'percent', 'sign']],
+  customers: [['customers', 'Faol mijozlar', 'count'], ['total', 'Tushum', 'money', 'brand']],
+  suppliers: [['suppliers', 'Ta’minotchilar', 'count'], ['purchases', 'Xaridlar', 'money'], ['payable', 'Kreditorlik', 'money', 'warning']],
+  company: [['employees', 'Xodimlar', 'count', 'brand'], ['products', 'Mahsulotlar', 'count'], ['customers', 'Mijozlar', 'count'], ['suppliers', 'Ta’minotchilar', 'count']],
+  product: [['stock', 'Ombordagi qoldiq', 'count'], ['salePrice', 'Sotuv narxi', 'money'], ['costPrice', 'Tannarx', 'money', 'neutral'], ['revenue', 'Davr tushumi', 'money', 'brand']],
+  customer: [['revenue', 'Davr tushumi', 'money', 'brand'], ['outstanding', 'Qarzdorlik', 'money', 'warning'], ['invoices', 'Hisob-fakturalar', 'count']],
+  supplier: [['purchases', 'Xaridlar', 'money'], ['payable', 'Kreditorlik', 'money', 'warning'], ['invoices', 'Hisob-fakturalar', 'count']],
+  employee: [['salary', 'Oylik maosh', 'money'], ['years', 'Ish staji', 'count']],
+};
+
+/** Charts built from the metrics; every other intent falls back to the evidence rows. */
+const CHART_SPECS: Record<string, ChartSpec> = {
+  profit: { title: 'Tushum, xarajat va foyda', kind: 'money', items: [['revenue', 'Tushum'], ['expenses', 'Xarajatlar'], ['netProfit', 'Sof foyda']] },
+  revenue: { title: 'Tushum, xarajat va foyda', kind: 'money', items: [['revenue', 'Tushum'], ['expenses', 'Xarajatlar'], ['netProfit', 'Sof foyda']] },
+  profit_decline: { title: 'Sof foyda: joriy va oldingi davr', kind: 'money', items: [['netProfit', 'Joriy davr'], ['prevNetProfit', 'Oldingi davr']] },
+  cash: { title: 'Pul qoldig‘i', kind: 'money', items: [['cash', 'Kassa'], ['bank', 'Bank']] },
+  health: { title: 'Asosiy ko‘rsatkichlar', kind: 'money', items: [['revenue', 'Tushum'], ['netProfit', 'Sof foyda'], ['cash', 'Pul'], ['receivable', 'Debitorlik'], ['payable', 'Kreditorlik']] },
+  payroll: { title: 'Ish haqi', kind: 'money', items: [['gross', 'Hisoblangan'], ['net', 'Qo‘lga tegadigan']] },
+  production: { title: 'Tannarx: fakt va me’yor', kind: 'money', items: [['actualCost', 'Fakt'], ['standardCost', 'Me’yor']] },
+  budget: { title: 'Byudjet: reja va fakt', kind: 'money', items: [['planned', 'Reja'], ['actual', 'Fakt']] },
+  forecast: { title: 'Pul oqimi prognozi', kind: 'money', items: [['opening', 'Hozir'], ['totalIn', 'Kirim'], ['totalOut', 'Chiqim'], ['endBalance', 'Yakun']] },
+};
+
+const EVIDENCE_TITLES: Record<EvidenceRecord['type'], string> = {
+  invoice: 'Eng yirik hisob-fakturalar',
+  payment: 'Eng yirik to‘lovlar',
+  journal: 'Eng yirik yozuvlar',
+  product: 'Mahsulotlar bo‘yicha',
+  customer: 'Mijozlar bo‘yicha',
+  supplier: 'Ta’minotchilar bo‘yicha',
+  account: 'Hisoblar bo‘yicha',
+  stock: 'Ombor qoldig‘i qiymati',
+  tax: 'Soliq davrlari',
+  production: 'Mahsulotlar bo‘yicha tannarx',
+  payroll: 'Ish haqi',
+  budget: 'Byudjet moddalari',
+};
+
+function num(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function toneFor(tone: AiTone | 'sign' | 'inverse' | undefined, value: number | string): AiTone | undefined {
+  if (tone !== 'sign' && tone !== 'inverse') return tone;
+  const n = num(value);
+  if (n === null) return 'neutral';
+  const good = tone === 'sign' ? n > 0 : n < 0;
+  const bad = tone === 'sign' ? n < 0 : n > 0;
+  return good ? 'success' : bad ? 'danger' : 'neutral';
+}
+
+function buildStats(intent: string, metrics: Record<string, number | string | null>): AiStat[] {
+  const spec = STAT_SPECS[intent];
+  if (!spec) return [];
+  const out: AiStat[] = [];
+  for (const [key, label, kind, tone] of spec) {
+    const raw = metrics[key];
+    if (raw === null || raw === undefined || raw === '') continue;
+    const value = kind === 'text' || typeof raw === 'string' ? String(raw) : Number(raw);
+    if (typeof value === 'number' && !Number.isFinite(value)) continue;
+    out.push({ key, label, value, kind, tone: toneFor(tone, value) });
+  }
+  return out;
+}
+
+function buildChart(intent: string, metrics: Record<string, number | string | null>, evidence: EvidenceRecord[]): AiChart | null {
+  const spec = CHART_SPECS[intent];
+  if (spec) {
+    const items = spec.items
+      .map(([key, label]) => ({ label, value: num(metrics[key]) ?? 0 }))
+      .filter((i) => Math.abs(i.value) > 0.01);
+    if (items.length >= 2) return { title: spec.title, kind: spec.kind, items };
+  }
+  const priced = evidence.filter((e) => num(e.amount) !== null && Math.abs(Number(e.amount)) > 0.01);
+  if (!priced.length) return null;
+  const types = new Set(priced.map((e) => e.type));
+  const title = types.size === 1 ? EVIDENCE_TITLES[priced[0].type] : 'Eng yirik yozuvlar';
+  const items = [...priced]
+    .sort((a, b) => Math.abs(Number(b.amount)) - Math.abs(Number(a.amount)))
+    .slice(0, 5)
+    .map((e) => ({ label: e.description, value: Number(e.amount) }));
+  return { title, kind: 'money', items };
+}
+
+/** A sentence or two that reads the headline figures out loud. */
+function buildExplanation(intent: string, answer: string, m: Record<string, number | string | null>): string {
+  const n = (k: string) => num(m[k]);
+  const parts: string[] = [];
+  if (intent === 'profit' || intent === 'revenue') {
+    if (n('netMargin') !== null) parts.push(`Sof marja ${n('netMargin')!.toFixed(1)}%.`);
+    if ((n('prevNetProfit') ?? 0) < 0 && (n('netProfit') ?? 0) > 0) parts.push('Oldingi davrda zarar bo‘lgan, hozir foydaga chiqdik.');
+    else if (n('growth') !== null) parts.push(`Oldingi davrga nisbatan foyda ${pct(n('growth'))} o‘zgargan.`);
+  } else if (intent === 'today_revenue') {
+    if (n('invoices') !== null) parts.push(`Bugun ${n('invoices')} ta hisob-faktura chiqarilgan${n('vat') ? `, QQS ${money(n('vat')!)}` : ''}.`);
+  } else if (intent === 'debtors') {
+    if (n('overdueTotal') !== null && n('overdueTotal')! > 0) parts.push(`Muddati o‘tgan qarz ${money(n('overdueTotal')!)}, ${n('overdueCustomers') ?? 0} ta hisob-faktura kechikmoqda.`);
+  } else if (intent === 'cash') {
+    if (n('dayIn') !== null || n('dayOut') !== null) parts.push(`Bugun kirim ${money(n('dayIn') ?? 0)}, chiqim ${money(n('dayOut') ?? 0)}.`);
+  } else if (intent === 'payroll') {
+    const gross = n('gross');
+    const head = n('headcount');
+    if (gross !== null && head) parts.push(`O‘rtacha oylik maosh ${money(gross / head)}.`);
+  } else if (intent === 'budget') {
+    const planned = n('planned');
+    const actual = n('actual');
+    if (planned && actual !== null) parts.push(`Byudjetning ${round2((actual / planned) * 100)}% i ishlatilgan.`);
+  } else if (intent === 'production') {
+    if (n('defectRate') !== null && (n('completed') ?? 0) > 0) parts.push(`Brak ulushi ${n('defectRate')}%.`);
+  } else if (intent === 'forecast') {
+    if (n('minBalance') !== null) parts.push(`Eng past nuqta ${money(n('minBalance')!)}.`);
+  } else if (intent === 'expenses') {
+    if (n('growth') !== null) parts.push(`Oldingi davrga nisbatan xarajatlar ${pct(n('growth'))} o‘zgargan.`);
+  }
+  return [answer, ...parts].filter(Boolean).join(' ').trim();
 }
 
 /* ───────────────────────── Intent handlers ───────────────────────── */
@@ -520,9 +713,32 @@ function handleUpcomingPayments(c: Ctx) {
   return `${from} — ${to} davrida jami ${money(total)} to‘lov qilish kerak (${outflows.length} ta).`;
 }
 
-function handleLowStock(c: Ctx) {
+function handleLowStock(c: Ctx, question: string) {
+  const q = question.toLowerCase().replace(/[’‘`]/g, "'");
   const low = lowStockProducts(c.db, c.companyId);
-  c.metrics = { count: low.length };
+  const stock = c.db
+    .prepare(
+      `SELECT p.id, p.name, p.sku, p.unit, p.cost_price, p.min_stock, COALESCE(SUM(sb.qty), 0) AS qty
+       FROM products p LEFT JOIN stock_balances sb ON sb.product_id = p.id AND sb.company_id = p.company_id
+       WHERE p.company_id=? AND p.is_active=1 GROUP BY p.id`,
+    )
+    .all(c.companyId) as Array<{ id: string; name: string; sku: string; unit: string; cost_price: number; min_stock: number; qty: number }>;
+  const positions = stock.filter((s) => s.qty > 0).length;
+  const totalValue = sum2(stock.map((s) => s.qty * s.cost_price));
+  c.metrics = { count: low.length, positions, value: round2(totalValue) };
+
+  // “Omborda nima bor?” — the whole stock, not only what is running out
+  const full = /(nima bor|ro'yxat|qoldiq|qancha|umumiy|barcha|hammasi|nechta)/.test(q) && !/(kam|tugab|yetish|oz qol|minimal|xavf)/.test(q);
+  if (full) {
+    const top = [...stock].sort((a, b) => b.qty * b.cost_price - a.qty * a.cost_price).slice(0, 8);
+    fact(c, `Omborda ${positions} ta pozitsiya`, `Jami qiymat ${money(totalValue)}. Eng qimmatlari: ${top.map((p) => `${p.name} — ${p.qty.toLocaleString('ru-RU')} ${p.unit} (${money(p.qty * p.cost_price)})`).join('; ')}.`);
+    if (low.length) fact(c, `${low.length} ta mahsulot minimal qoldiqdan kam`, low.slice(0, 5).map((p) => `${p.name}: ${p.qty.toLocaleString('ru-RU')} / min ${p.min_stock.toLocaleString('ru-RU')} ${p.unit}`).join('; ') + '.');
+    for (const p of top.slice(0, 5)) c.evidence.push({ type: 'stock', ref: p.sku, amount: round2(p.qty * p.cost_price), description: `${p.name} — ${p.qty.toLocaleString('ru-RU')} ${p.unit}` });
+    advice(c, 'Keyingi qadam', low.length ? 'Kam qolgan mahsulotlar bo‘yicha xarid so‘rovi yarating.' : 'Zaxira yetarli — sekin sotilayotgan mahsulotlar zaxirasini kamaytirish imkonini ko‘rib chiqing.');
+    c.actions.push({ type: 'open', label: 'Omborni ochish', description: 'Ombor → qoldiqlar', permission: 'inventory.view', params: { path: '/inventory?tab=stock' } });
+    return `Omborda ${positions} ta mahsulot pozitsiyasi bor, qiymati ${money(totalValue)}.${low.length ? ` ${low.length} ta mahsulot minimal qoldiqdan kamaygan.` : ''}`;
+  }
+
   if (!low.length) {
     fact(c, 'Zaxira yetarli', 'Barcha mahsulotlar minimal qoldiqdan yuqori — tugab qolish xavfi yo‘q.');
     advice(c, 'Keyingi qadam', 'Sekin sotilayotgan mahsulotlar zaxirasini kamaytirish imkonini ko‘rib chiqing.');
@@ -703,7 +919,7 @@ function handleProduction(c: Ctx) {
     return 'Ishlab chiqarish ma’lumotlari topilmadi.';
   }
   fact(c, 'Ishlab chiqarish hajmi', `${c.period.label}: ${p.orders} ta buyurtma, ${p.completed} ta yakunlangan, ${p.totalQty.toLocaleString('ru-RU')} dona tayyor mahsulot. Brak ${p.totalDefective.toLocaleString('ru-RU')} dona (${p.defectRate}%), chiqindi ${p.totalWaste.toLocaleString('ru-RU')}.`);
-  fact(c, 'Tannarx: fakt va standart', `Fakt tannarx ${money(p.actualCost)}, standart ${money(p.standardCost)}, farq ${money(p.costVariance)} (${p.costVariancePct}%). O‘rtacha birlik tannarx ${money(p.unitCost)}.`);
+  if (p.completed > 0) fact(c, 'Tannarx: fakt va standart', `Fakt tannarx ${money(p.actualCost)}, standart ${money(p.standardCost)}, farq ${money(p.costVariance)} (${p.costVariancePct}%). O‘rtacha birlik tannarx ${money(p.unitCost)}.`);
   if (p.byProduct.length) {
     fact(c, 'Mahsulotlar bo‘yicha', p.byProduct.slice(0, 3).map((x) => `${x.name}: ${x.qty.toLocaleString('ru-RU')} dona, tannarx ${money(x.cost)}`).join('; ') + '.');
     for (const x of p.byProduct.slice(0, 3)) c.evidence.push({ type: 'production', ref: x.name, amount: x.cost, description: `${x.name} — ${x.qty} dona, brak ${x.defective}` });
@@ -716,6 +932,7 @@ function handleProduction(c: Ctx) {
     advice(c, 'Keyingi qadam', 'Tannarx standartga mos. Reja va smenalarni sotuv talabiga moslab turing.');
   }
   c.actions.push({ type: 'open', label: 'Ishlab chiqarishga o‘tish', description: 'Ish buyurtmalari va tannarx', permission: 'production.view', params: { path: '/manufacturing?tab=analytics' } });
+  if (p.completed === 0) return `Ishlab chiqarishda ${p.orders} ta buyurtma bor, lekin ${c.period.label.toLowerCase()} davomida hali birortasi yakunlanmagan.`;
   return `Ishlab chiqarish: ${p.totalQty.toLocaleString('ru-RU')} dona mahsulot, fakt tannarx ${money(p.actualCost)} (standartdan ${p.costVariancePct}%).`;
 }
 
@@ -834,6 +1051,301 @@ function handleSuppliers(c: Ctx) {
   return `Xaridlar ${money(sum2(rows.map((r) => r.total)))}, kreditorlik ${money(apTotal)}.`;
 }
 
+/* ───────────────────────── The company / the plant ───────────────────────── */
+
+type CompanyTopic = 'overview' | 'heads' | 'staff' | 'products' | 'requisites' | 'structure' | 'partners' | 'production';
+
+function companyTopic(question: string): CompanyTopic {
+  const q = question.toLowerCase().replace(/[’‘`]/g, "'");
+  if (/(rahbar|direktor|bosh buxgalter)/.test(q) && !/(nechta|soni|maosh)/.test(q)) return 'heads';
+  if (/(xodim|ishchi|personal|kadr|necha kishi|nechta odam|jamoa|kim ishlaydi)/.test(q)) return 'staff';
+  if (/(mahsulot|tovar|assortiment|katalog|nima ishlab chiqar|nima sot|ishlab chiqariladi)/.test(q)) return 'products';
+  if (/(manzil|adres|stir|inn\b|rekvizit|telefon|email|pochta|sayt|bank|hisob raqam|schyot)/.test(q)) return 'requisites';
+  if (/(bo'lim|filial|sex|ombor|tuzilma|joylashgan|joylashuv|qayerda)/.test(q)) return 'structure';
+  if (/(mijoz|ta'minotchi|hamkor|kontragent|kimga sot|qayerdan olamiz|xom ashyo)/.test(q)) return 'partners';
+  if (/(quvvat|ishlab chiqarish|nechta buyurtma|ish buyurtma)/.test(q)) return 'production';
+  return 'overview';
+}
+
+const PRODUCT_TYPE_LABELS: Record<string, string> = { finished: 'tayyor mahsulot', raw: 'xom ashyo', semi: 'yarim tayyor', service: 'xizmat' };
+const WAREHOUSE_TYPE_LABELS: Record<string, string> = { main: 'asosiy', raw: 'xom ashyo', finished: 'tayyor mahsulot', transit: 'tranzit' };
+const ORDER_STATUS_LABELS: Record<string, string> = { planned: 'rejada', in_progress: 'jarayonda', completed: 'yakunlangan', cancelled: 'bekor qilingan' };
+const CASH_TYPE_LABELS: Record<string, string> = { cash: 'kassa', bank: 'bank', card: 'karta' };
+
+function handleCompany(c: Ctx, question: string): string {
+  const co = c.db.prepare('SELECT * FROM companies WHERE id=?').get(c.companyId) as Record<string, unknown> | undefined;
+  if (!co) {
+    c.missing.push('Kompaniya ma’lumotlari topilmadi.');
+    return 'Kompaniya ma’lumotlari topilmadi.';
+  }
+  const topic = companyTopic(question);
+  const count = (sql: string) => (c.db.prepare(sql).get(c.companyId) as { n: number }).n;
+  const name = String(co.name);
+  const legalForm = String(co.legal_form ?? '');
+  const stir = co.stir ? String(co.stir) : null;
+  const businessType = co.business_type ? String(co.business_type) : null;
+  const director = co.director ? String(co.director) : null;
+  const accountant = co.chief_accountant ? String(co.chief_accountant) : null;
+  const address = co.address ? String(co.address) : null;
+  const founded = String(co.created_at ?? '').slice(0, 4);
+
+  const branches = c.db.prepare('SELECT name, code, address FROM branches WHERE company_id=? AND is_active=1 ORDER BY code').all(c.companyId) as Array<{ name: string; code: string; address: string | null }>;
+  const warehouses = c.db.prepare('SELECT id, name, code, type FROM warehouses WHERE company_id=? AND is_active=1 ORDER BY code').all(c.companyId) as Array<{ id: string; name: string; code: string; type: string }>;
+  const departments = c.db
+    .prepare(
+      `SELECT d.name, COUNT(e.id) AS n FROM departments d
+       LEFT JOIN employees e ON e.department_id = d.id AND e.status = 'active'
+       WHERE d.company_id = ? GROUP BY d.id ORDER BY n DESC, d.name`,
+    )
+    .all(c.companyId) as Array<{ name: string; n: number }>;
+  const employees = count("SELECT COUNT(*) AS n FROM employees WHERE company_id=? AND status='active'");
+  const products = count('SELECT COUNT(*) AS n FROM products WHERE company_id=? AND is_active=1');
+  const byType = c.db.prepare('SELECT type, COUNT(*) AS n FROM products WHERE company_id=? AND is_active=1 GROUP BY type').all(c.companyId) as Array<{ type: string; n: number }>;
+  const customers = count('SELECT COUNT(*) AS n FROM customers WHERE company_id=? AND is_active=1');
+  const suppliers = count('SELECT COUNT(*) AS n FROM suppliers WHERE company_id=? AND is_active=1');
+  const orderStatus = c.db.prepare('SELECT status, COUNT(*) AS n FROM production_orders WHERE company_id=? GROUP BY status').all(c.companyId) as Array<{ status: string; n: number }>;
+  const orders = orderStatus.reduce((a, r) => a + r.n, 0);
+
+  c.metrics = { employees, products, customers, suppliers, warehouses: warehouses.length, branches: branches.length, orders, founded };
+
+  const profile = [`${legalForm}${stir ? `, STIR ${stir}` : ''}`, businessType ? `faoliyat: ${businessType}` : '', founded ? `tashkil etilgan: ${founded}-yil` : ''].filter(Boolean).join('; ');
+  const heads = [director ? `rahbar: ${director}` : '', accountant ? `bosh buxgalter: ${accountant}` : ''].filter(Boolean).join(', ');
+  fact(c, name, `${profile}.${heads ? ` ${heads[0].toUpperCase()}${heads.slice(1)}.` : ''}`);
+
+  const structure = `${branches.length} ta filial, ${warehouses.length} ta ombor, ${departments.length} ta bo‘lim, ${employees} ta xodim.`;
+  const assortment = byType.map((t) => `${t.n} ta ${PRODUCT_TYPE_LABELS[t.type] ?? t.type}`).join(', ');
+  const inWork = orderStatus.filter((r) => r.status === 'in_progress' || r.status === 'planned').reduce((a, r) => a + r.n, 0);
+  const done = orderStatus.find((r) => r.status === 'completed')?.n ?? 0;
+
+  let answer: string;
+  if (topic === 'heads') {
+    fact(c, 'Rahbariyat', [director ? `Direktor — ${director}` : '', accountant ? `Bosh buxgalter — ${accountant}` : ''].filter(Boolean).join('. ') + '.');
+    if (departments.length) fact(c, 'Ma’muriyat', `${departments.find((d) => /ma.muriyat/i.test(d.name))?.n ?? 0} ta xodim ma’muriyatda, jami ${employees} ta xodim.`);
+    if (address) fact(c, 'Manzil va aloqa', `${address}.${co.phone ? ` Telefon: ${String(co.phone)}.` : ''}`);
+    c.chart = departments.length ? { title: 'Bo‘limlar bo‘yicha xodimlar', kind: 'count', items: departments.map((d) => ({ label: d.name, value: d.n })) } : null;
+    c.actions.push({ type: 'open', label: 'Kompaniya sozlamalari', description: 'Sozlamalar → kompaniya', permission: 'settings.view', params: { path: '/settings' } });
+    answer = `${name} rahbari — ${director ?? 'kiritilmagan'}${accountant ? `, bosh buxgalter — ${accountant}` : ''}.`;
+  } else if (topic === 'staff') {
+    fact(c, `Xodimlar: ${employees} ta`, departments.length ? `Bo‘limlar bo‘yicha: ${departments.map((d) => `${d.name} — ${d.n} ta`).join('; ')}.` : 'Bo‘limlar ro‘yxati kiritilmagan.');
+    if (director || accountant) fact(c, 'Rahbariyat', [director ? `Direktor — ${director}` : '', accountant ? `Bosh buxgalter — ${accountant}` : ''].filter(Boolean).join('. ') + '.');
+    const staff = c.db
+      .prepare(
+        `SELECT e.full_name, e.hire_date, p.title, d.name AS dept FROM employees e
+         LEFT JOIN positions p ON p.id = e.position_id LEFT JOIN departments d ON d.id = e.department_id
+         WHERE e.company_id=? AND e.status='active' ORDER BY e.hire_date LIMIT 8`,
+      )
+      .all(c.companyId) as Array<{ full_name: string; hire_date: string; title: string | null; dept: string | null }>;
+    if (staff.length) {
+      fact(c, 'Xodimlar ro‘yxati', staff.map((s) => `${s.full_name}${s.title ? ` — ${s.title}` : ''}${s.dept ? ` (${s.dept})` : ''}`).join('; ') + (employees > staff.length ? ` va yana ${employees - staff.length} ta.` : '.'));
+      for (const s of staff) c.evidence.push({ type: 'payroll', ref: s.full_name, date: s.hire_date, description: [s.title, s.dept].filter(Boolean).join(' · ') || 'Xodim' });
+    }
+    c.chart = departments.length ? { title: 'Bo‘limlar bo‘yicha xodimlar', kind: 'count', items: departments.map((d) => ({ label: d.name, value: d.n })) } : null;
+    c.extra = departments.length ? `Eng katta bo‘lim — ${departments[0].name}: ${departments[0].n} ta xodim.` : '';
+    c.actions.push({ type: 'open', label: 'Xodimlar ro‘yxati', description: 'HR → xodimlar', permission: 'hr.view', params: { path: '/hr' } });
+    answer = `${name}da ${employees} ta xodim ishlaydi${departments.length ? ` (${departments.map((d) => `${d.name}: ${d.n}`).join(', ')})` : ''}.${director ? ` Rahbar — ${director}.` : ''}`;
+  } else if (topic === 'products') {
+    const rows = c.db
+      .prepare(
+        `SELECT p.id, p.name, p.sku, p.type, p.unit, p.sale_price, p.cost_price, COALESCE(SUM(sb.qty), 0) AS qty
+         FROM products p LEFT JOIN stock_balances sb ON sb.product_id = p.id AND sb.company_id = p.company_id
+         WHERE p.company_id=? AND p.is_active=1 GROUP BY p.id ORDER BY p.type='finished' DESC, p.name`,
+      )
+      .all(c.companyId) as Array<{ id: string; name: string; sku: string; type: string; unit: string; sale_price: number; cost_price: number; qty: number }>;
+    const finishedGoods = rows.filter((r) => r.type === 'finished');
+    fact(c, `Mahsulotlar: ${products} ta`, `${assortment || 'mahsulotlar kiritilmagan'}.${finishedGoods.length ? ` Tayyor mahsulotlar: ${finishedGoods.map((p) => `${p.name}${p.sale_price > 0 ? ` — ${money(p.sale_price)}` : ''}`).join('; ')}.` : ''}`);
+    const raw = rows.filter((r) => r.type === 'raw');
+    if (raw.length) fact(c, 'Xom ashyo', raw.map((p) => `${p.name}: ${p.qty.toLocaleString('ru-RU')} ${p.unit}`).join('; ') + '.');
+    const byValue = [...rows].sort((a, b) => b.qty * b.cost_price - a.qty * a.cost_price).slice(0, 5);
+    for (const p of byValue) c.evidence.push({ type: 'product', ref: p.sku, amount: round2(p.qty * p.cost_price), description: `${p.name} — ${p.qty.toLocaleString('ru-RU')} ${p.unit}` });
+    c.chart = byValue.length ? { title: 'Ombordagi qiymat (eng yirik)', kind: 'money', items: byValue.map((p) => ({ label: p.name, value: round2(p.qty * p.cost_price) })) } : null;
+    c.actions.push({ type: 'open', label: 'Mahsulotlar katalogi', description: 'Ombor → mahsulotlar', permission: 'inventory.view', params: { path: '/products' } });
+    answer = `${name} ${products} ta mahsulot pozitsiyasiga ega: ${assortment || 'ro‘yxat bo‘sh'}.${finishedGoods.length ? ` Asosiy mahsulotlar: ${finishedGoods.slice(0, 3).map((p) => p.name).join(', ')}.` : ''}`;
+  } else if (topic === 'requisites') {
+    const details = [address ? `Manzil: ${address}` : '', co.phone ? `Telefon: ${String(co.phone)}` : '', co.email ? `Email: ${String(co.email)}` : '', co.website ? `Sayt: ${String(co.website)}` : ''].filter(Boolean).join('. ');
+    fact(c, 'Rekvizitlar', `${details || 'Rekvizitlar kiritilmagan'}.${stir ? ` STIR: ${stir}.` : ''}`);
+    const accounts = c.db.prepare('SELECT name, type, bank_name, account_number, card_number FROM cash_accounts WHERE company_id=? AND is_active=1').all(c.companyId) as Array<{ name: string; type: string; bank_name: string | null; account_number: string | null; card_number: string | null }>;
+    if (accounts.length) {
+      fact(c, 'Hisoblar', accounts.map((a) => `${a.name}${a.bank_name ? ` (${a.bank_name})` : ''}${a.account_number ? `: ${a.account_number}` : a.card_number ? `: ${a.card_number}` : ''}`).join('; ') + '.');
+      for (const a of accounts) c.evidence.push({ type: 'account', ref: CASH_TYPE_LABELS[a.type] ?? a.type, description: a.name });
+    }
+    for (const b of branches) c.evidence.push({ type: 'account', ref: b.code, description: `${b.name}${b.address ? ` — ${b.address}` : ''}` });
+    c.actions.push({ type: 'open', label: 'Kompaniya sozlamalari', description: 'Sozlamalar → kompaniya', permission: 'settings.view', params: { path: '/settings' } });
+    answer = `${name}${stir ? `, STIR ${stir}` : ''}.${address ? ` Manzil: ${address}.` : ''}${co.phone ? ` Telefon: ${String(co.phone)}.` : ''}`;
+  } else if (topic === 'structure') {
+    fact(c, 'Tuzilma', structure);
+    if (branches.length) fact(c, 'Filiallar', branches.map((b) => `${b.name}${b.address ? ` (${b.address})` : ''}`).join('; ') + '.');
+    if (warehouses.length) fact(c, 'Omborlar', warehouses.map((w) => `${w.name} — ${WAREHOUSE_TYPE_LABELS[w.type] ?? w.type}`).join('; ') + '.');
+    if (departments.length) fact(c, 'Bo‘limlar', departments.map((d) => `${d.name} — ${d.n} ta xodim`).join('; ') + '.');
+    const stock = c.db
+      .prepare(
+        `SELECT w.name, COALESCE(SUM(sb.qty * p.cost_price), 0) AS value FROM warehouses w
+         LEFT JOIN stock_balances sb ON sb.warehouse_id = w.id AND sb.company_id = w.company_id
+         LEFT JOIN products p ON p.id = sb.product_id
+         WHERE w.company_id=? AND w.is_active=1 GROUP BY w.id ORDER BY value DESC`,
+      )
+      .all(c.companyId) as Array<{ name: string; value: number }>;
+    c.chart = stock.some((s) => s.value > 0) ? { title: 'Omborlar bo‘yicha qiymat', kind: 'money', items: stock.map((s) => ({ label: s.name, value: round2(s.value) })) } : null;
+    for (const s of stock) if (s.value > 0) c.evidence.push({ type: 'stock', ref: s.name, amount: round2(s.value), description: 'Ombor qiymati' });
+    c.actions.push({ type: 'open', label: 'Omborlar', description: 'Ombor → omborlar', permission: 'inventory.view', params: { path: '/inventory' } });
+    answer = `${name} tarkibida ${branches.length} ta filial, ${warehouses.length} ta ombor va ${departments.length} ta bo‘lim bor.${address ? ` Manzil: ${address}.` : ''}`;
+  } else if (topic === 'partners') {
+    const { from, to } = c.period;
+    const topCustomers = salesByCustomer(c, from, to).slice(0, 5);
+    const topSuppliers = c.db
+      .prepare(
+        `SELECT s.id, s.name, COALESCE(SUM(i.total), 0) AS total, COUNT(i.id) AS invoices
+         FROM invoices i JOIN suppliers s ON s.id = i.counterparty_id
+         WHERE i.company_id=? AND i.type='purchase' AND i.status IN ('posted','partial','paid') AND i.date BETWEEN ? AND ?
+         GROUP BY s.id ORDER BY total DESC LIMIT 5`,
+      )
+      .all(c.companyId, from, to) as Array<{ id: string; name: string; total: number; invoices: number }>;
+    fact(c, `Hamkorlar: ${customers} ta mijoz, ${suppliers} ta ta’minotchi`, `${c.period.label} davomida ${topCustomers.length} ta mijozdan tushum, ${topSuppliers.length} ta ta’minotchidan xarid bo‘lgan.`);
+    if (topCustomers.length) {
+      fact(c, 'Eng yirik mijozlar', topCustomers.map((x) => `${x.name} — ${money(x.revenue)}`).join('; ') + '.');
+      for (const x of topCustomers) c.evidence.push({ type: 'customer', ref: x.id, amount: x.revenue, description: `${x.name} — ${x.invoices} ta hisob-faktura` });
+    }
+    if (topSuppliers.length) {
+      fact(c, 'Eng yirik ta’minotchilar', topSuppliers.map((x) => `${x.name} — ${money(x.total)}`).join('; ') + '.');
+      for (const x of topSuppliers) c.evidence.push({ type: 'supplier', ref: x.id, amount: x.total, description: `${x.name} — ${x.invoices} ta hisob-faktura` });
+    }
+    c.chart = topCustomers.length ? { title: 'Mijozlar bo‘yicha tushum', kind: 'money', items: topCustomers.map((x) => ({ label: x.name, value: x.revenue })) } : null;
+    c.actions.push({ type: 'open', label: 'Mijozlar va ta’minotchilar', description: 'Sotuv → mijozlar', permission: 'sales.view', params: { path: '/customers' } });
+    answer = `${name}ning ${customers} ta mijozi va ${suppliers} ta ta’minotchisi bor.${topCustomers.length ? ` Eng yirik mijoz — ${topCustomers[0].name}.` : ''}`;
+  } else if (topic === 'production') {
+    const { from, to } = c.period;
+    const p = productionAnalytics(c.db, c.companyId, from, to);
+    fact(c, `Ishlab chiqarish: ${orders} ta buyurtma`, orderStatus.length ? orderStatus.map((r) => `${ORDER_STATUS_LABELS[r.status] ?? r.status} — ${r.n} ta`).join(', ') + '.' : 'Ishlab chiqarish buyurtmalari yo‘q.');
+    if (p.orders > 0) {
+      fact(c, `${c.period.label}: ${p.totalQty.toLocaleString('ru-RU')} dona tayyor mahsulot`, `${p.orders} ta buyurtma, ${p.completed} tasi yakunlangan. Brak ${p.defectRate}%, o‘rtacha birlik tannarx ${money(p.unitCost)}.`);
+      for (const x of p.byProduct.slice(0, 4)) c.evidence.push({ type: 'production', ref: x.name, amount: x.cost, description: `${x.name} — ${x.qty.toLocaleString('ru-RU')} dona` });
+    }
+    if (p.byProduct.length) fact(c, 'Mahsulotlar bo‘yicha', p.byProduct.slice(0, 4).map((x) => `${x.name}: ${x.qty.toLocaleString('ru-RU')} dona`).join('; ') + '.');
+    if (warehouses.length) fact(c, 'Ishlab chiqarish maydoni', `${branches.map((b) => b.name).join(', ')}; omborlar: ${warehouses.map((w) => w.name).join(', ')}.`);
+    c.chart = p.byProduct.length ? { title: 'Ishlab chiqarilgan mahsulot tannarxi', kind: 'money', items: p.byProduct.slice(0, 5).map((x) => ({ label: x.name, value: x.cost })) } : null;
+    c.actions.push({ type: 'open', label: 'Ishlab chiqarish', description: 'Ishlab chiqarish → buyurtmalar', permission: 'production.view', params: { path: '/manufacturing' } });
+    const allTime = c.db.prepare("SELECT COALESCE(SUM(good_qty), 0) AS qty FROM production_orders WHERE company_id=? AND status='completed'").get(c.companyId) as { qty: number };
+    if (done) fact(c, 'Jami ishlab chiqarilgan', `${done} ta yakunlangan buyurtma bo‘yicha ${allTime.qty.toLocaleString('ru-RU')} dona tayyor mahsulot.`);
+    answer = `${name} ishlab chiqarish quvvati: ${orders} ta buyurtma${inWork ? `, ${inWork} tasi hozir ishda` : ''}${done ? `, ${done} tasi yakunlangan — jami ${allTime.qty.toLocaleString('ru-RU')} dona mahsulot` : ''}.${p.orders > 0 && p.completed > 0 ? ` ${c.period.label} davomida ${p.totalQty.toLocaleString('ru-RU')} dona.` : ''}`;
+  } else {
+    fact(c, 'Tuzilma', structure);
+    fact(c, 'Mahsulotlar va hamkorlar', `${products} ta mahsulot (${assortment || 'ro‘yxat bo‘sh'}), ${customers} ta mijoz, ${suppliers} ta ta’minotchi.`);
+    if (orders) fact(c, 'Ishlab chiqarish', `${orders} ta ish buyurtmasi: ${orderStatus.map((r) => `${ORDER_STATUS_LABELS[r.status] ?? r.status} — ${r.n} ta`).join(', ')}.`);
+    if (address) fact(c, 'Manzil va aloqa', `${address}.${co.phone ? ` Telefon: ${String(co.phone)}.` : ''}${co.email ? ` Email: ${String(co.email)}.` : ''}`);
+    c.chart = departments.length ? { title: 'Bo‘limlar bo‘yicha xodimlar', kind: 'count', items: departments.map((d) => ({ label: d.name, value: d.n })) } : null;
+    c.extra = `${branches.length} ta filial, ${warehouses.length} ta ombor va ${departments.length} ta bo‘lim ishlaydi.`;
+    c.actions.push(
+      { type: 'open', label: 'Kompaniya sozlamalari', description: 'Sozlamalar → kompaniya', permission: 'settings.view', params: { path: '/settings' } },
+      { type: 'open', label: 'Xodimlar', description: 'HR → xodimlar', permission: 'hr.view', params: { path: '/hr' } },
+    );
+    answer = `${name} — ${businessType ? businessType.toLowerCase() : 'ishlab chiqarish'} bilan shug‘ullanuvchi ${legalForm}. Korxonada ${employees} ta xodim, ${products} ta mahsulot, ${customers} ta mijoz va ${suppliers} ta ta’minotchi bor.`;
+  }
+  advice(c, 'Yana so‘rashingiz mumkin', '“Nechta xodim ishlaydi?”, “Qaysi mahsulotlarni ishlab chiqaramiz?”, “Manzilimiz qayerda?”, “Kim eng yirik mijoz?”');
+  return answer;
+}
+
+/* ───────────────────────── Questions that name something in the company ───────────────────────── */
+
+const STOP_WORDS = new Set(['haqida', 'ma’lumot', 'malumot', 'qanday', 'qancha', 'nechta', 'uchun', 'bilan', 'bo‘yicha', 'boyicha', 'keyin', 'oldin', 'hozir', 'bizning', 'bizda', 'korxona', 'korxonamiz', 'kompaniya', 'kompaniyamiz', 'zavod', 'zavodimiz', 'mahsulot', 'mahsulotlar', 'mijoz', 'mijozlar', 'xodim', 'xodimlar', 'ishlaydi', 'ishlayotgan', 'sotilgan', 'sotildi', 'qoldiq', 'qoldig’i', 'narxi', 'tannarx', 'sotuv', 'tushum', 'ishlab', 'chiqarish', 'chiqarilgan', 'buyurtma', 'buyurtmalar', 'holati', 'ahvoli', 'nima', 'qaysi', 'kim', 'qayerda', 'ber', 'ayt', 'ko‘rsat', 'korsat']);
+
+function words(q: string): string[] {
+  return q
+    .toLowerCase()
+    .replace(/[’‘`]/g, "'")
+    .split(/[^a-z0-9'’.\-]+/i)
+    .map((w) => w.replace(/^[.\-]+|[.\-]+$/g, ''))
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+}
+
+/** Finds a product, customer, supplier or employee the question is about. */
+function findMention(c: Ctx, question: string): { kind: 'product' | 'customer' | 'supplier' | 'employee'; row: Record<string, unknown> } | null {
+  const q = question.toLowerCase().replace(/[’‘`]/g, "'");
+  const tokens = words(question);
+  const score = (name: string, code?: string) => {
+    const n = name.toLowerCase();
+    if (n.length >= 4 && q.includes(n)) return 100 + n.length;
+    if (code && code.length >= 3 && q.includes(code.toLowerCase())) return 90 + code.length;
+    let best = 0;
+    for (const t of tokens) if (t.length >= 4 && n.includes(t)) best = Math.max(best, t.length);
+    return best >= 4 ? best : 0;
+  };
+  const pick = (rows: Array<Record<string, unknown>>, nameKey: string, codeKey?: string) =>
+    rows.map((r) => ({ r, s: score(String(r[nameKey] ?? ''), codeKey ? String(r[codeKey] ?? '') : undefined) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s)[0]?.r;
+
+  const product = pick(c.db.prepare('SELECT * FROM products WHERE company_id=? AND is_active=1').all(c.companyId) as Array<Record<string, unknown>>, 'name', 'sku');
+  if (product) return { kind: 'product', row: product };
+  const customer = pick(c.db.prepare('SELECT * FROM customers WHERE company_id=? AND is_active=1').all(c.companyId) as Array<Record<string, unknown>>, 'name');
+  if (customer) return { kind: 'customer', row: customer };
+  const supplier = pick(c.db.prepare('SELECT * FROM suppliers WHERE company_id=? AND is_active=1').all(c.companyId) as Array<Record<string, unknown>>, 'name');
+  if (supplier) return { kind: 'supplier', row: supplier };
+  const employee = pick(
+    c.db
+      .prepare(
+        `SELECT e.*, p.title, d.name AS dept FROM employees e
+         LEFT JOIN positions p ON p.id = e.position_id LEFT JOIN departments d ON d.id = e.department_id
+         WHERE e.company_id=? AND e.status='active'`,
+      )
+      .all(c.companyId) as Array<Record<string, unknown>>,
+    'full_name',
+  );
+  if (employee) return { kind: 'employee', row: employee };
+  return null;
+}
+
+function handleMention(c: Ctx, question: string, mention: NonNullable<ReturnType<typeof findMention>>): string {
+  const { from, to } = c.period;
+  const row = mention.row;
+  if (mention.kind === 'product') {
+    const name = String(row.name);
+    const unit = String(row.unit ?? 'dona');
+    const stock = (c.db.prepare('SELECT COALESCE(SUM(qty), 0) AS q FROM stock_balances WHERE company_id=? AND product_id=?').get(c.companyId, row.id) as { q: number }).q;
+    const sales = salesByProduct(c, from, to).find((p) => p.id === row.id);
+    const orders = (c.db.prepare("SELECT COUNT(*) AS n FROM production_orders WHERE company_id=? AND product_id=? AND status IN ('planned','in_progress')").get(c.companyId, row.id) as { n: number }).n;
+    c.metrics = { stock, salePrice: Number(row.sale_price), costPrice: round2(Number(row.cost_price)), revenue: sales?.revenue ?? 0 };
+    fact(c, `${name} — omborda ${stock.toLocaleString('ru-RU')} ${unit}`, `SKU ${String(row.sku)}, turi: ${PRODUCT_TYPE_LABELS[String(row.type)] ?? String(row.type)}.${Number(row.sale_price) > 0 ? ` Sotuv narxi ${money(Number(row.sale_price))}, tannarx ${money(Number(row.cost_price))}.` : ` Tannarx ${money(Number(row.cost_price))}.`}`);
+    fact(c, `${c.period.label}: sotuv`, sales ? `${sales.qty.toLocaleString('ru-RU')} ${unit} sotilgan, tushum ${money(sales.revenue)}.` : 'Tanlangan davrda sotuv yozuvi yo‘q.');
+    if (orders) fact(c, 'Ishlab chiqarish', `Hozir ${orders} ta buyurtma rejada yoki jarayonda.`);
+    if (stock < Number(row.min_stock)) advice(c, 'Zaxira kam', `Ombordagi qoldiq minimal me’yordan (${Number(row.min_stock).toLocaleString('ru-RU')} ${unit}) kam — xarid rejasini ko‘rib chiqing.`);
+    for (const p of salesByProduct(c, from, to).slice(0, 4)) c.evidence.push({ type: 'product', ref: p.sku, amount: p.revenue, description: `${p.name} — ${p.qty.toLocaleString('ru-RU')} ${p.unit}` });
+    c.actions.push({ type: 'open', label: 'Mahsulot sahifasini ochish', description: 'Ombor → mahsulotlar', permission: 'inventory.view', params: { path: '/products' } });
+    return `“${name}” omborda ${stock.toLocaleString('ru-RU')} ${unit} mavjud${sales ? `, ${c.period.label.toLowerCase()} davomida ${sales.qty.toLocaleString('ru-RU')} ${unit} sotilgan` : ''}.`;
+  }
+  if (mention.kind === 'customer') {
+    const name = String(row.name);
+    const sales = salesByCustomer(c, from, to).find((x) => x.id === row.id);
+    const outstanding = sum2(outstandingAsOf(c.db, c.companyId, 'sales', c.today).filter((r) => r.counterparty_id === row.id).map((r) => r.outstanding));
+    c.metrics = { revenue: sales?.revenue ?? 0, outstanding, invoices: sales?.invoices ?? 0 };
+    fact(c, `${name}`, `${row.category ? `${String(row.category)}. ` : ''}${row.region ? `${String(row.region)}. ` : ''}${row.contact_person ? `Aloqa: ${String(row.contact_person)}${row.phone ? `, ${String(row.phone)}` : ''}. ` : ''}${row.payment_terms_days ? `To‘lov muddati ${Number(row.payment_terms_days)} kun.` : ''}`);
+    fact(c, `${c.period.label}: sotuv`, sales ? `${sales.invoices} ta hisob-faktura, jami ${money(sales.revenue)}.` : 'Tanlangan davrda sotuv yozuvi yo‘q.');
+    fact(c, 'Joriy qarzdorlik', outstanding > 0 ? `${money(outstanding)} to‘lanmagan.` : 'Qarzi yo‘q.');
+    for (const x of salesByCustomer(c, from, to).slice(0, 4)) c.evidence.push({ type: 'customer', ref: x.id, amount: x.revenue, description: `${x.name} — ${x.invoices} ta hisob-faktura` });
+    c.actions.push({ type: 'open', label: 'Mijozlar ro‘yxati', description: 'Sotuv → mijozlar', permission: 'sales.view', params: { path: '/customers' } });
+    return `“${name}” ${c.period.label.toLowerCase()} davomida ${money(sales?.revenue ?? 0)} tushum bergan${outstanding > 0 ? `, hozir ${money(outstanding)} qarzdor` : ''}.`;
+  }
+  if (mention.kind === 'supplier') {
+    const name = String(row.name);
+    const purchases = c.db
+      .prepare(
+        `SELECT COALESCE(SUM(total), 0) AS total, COUNT(*) AS n FROM invoices
+         WHERE company_id=? AND type='purchase' AND counterparty_id=? AND status IN ('posted','partial','paid') AND date BETWEEN ? AND ?`,
+      )
+      .get(c.companyId, row.id, from, to) as { total: number; n: number };
+    const payable = sum2(outstandingAsOf(c.db, c.companyId, 'purchase', c.today).filter((r) => r.counterparty_id === row.id).map((r) => r.outstanding));
+    c.metrics = { purchases: purchases.total, payable, invoices: purchases.n };
+    fact(c, `${name}`, `${row.category ? `${String(row.category)}. ` : ''}${row.country ? `${String(row.country)}. ` : ''}${row.contact_person ? `Aloqa: ${String(row.contact_person)}${row.phone ? `, ${String(row.phone)}` : ''}. ` : ''}`);
+    fact(c, `${c.period.label}: xarid`, purchases.n ? `${purchases.n} ta hisob-faktura, jami ${money(purchases.total)}.` : 'Tanlangan davrda xarid yozuvi yo‘q.');
+    fact(c, 'Kreditorlik', payable > 0 ? `${money(payable)} to‘lanmagan.` : 'To‘lanmagan hisob-faktura yo‘q.');
+    c.actions.push({ type: 'open', label: 'Ta’minotchilar', description: 'Xarid → ta’minotchilar', permission: 'purchases.view', params: { path: '/customers?tab=suppliers' } });
+    return `“${name}”dan ${c.period.label.toLowerCase()} davomida ${money(purchases.total)} xarid qilingan${payable > 0 ? `, hozir ${money(payable)} to‘lanmagan` : ''}.`;
+  }
+  const name = String(row.full_name);
+  const years = Math.max(0, round2(diffDays(String(row.hire_date), c.today) / 365));
+  c.metrics = { salary: Number(row.salary), years };
+  fact(c, `${name}${row.title ? ` — ${String(row.title)}` : ''}`, `${row.dept ? `${String(row.dept)}. ` : ''}Ishga olingan: ${String(row.hire_date)}${row.phone ? `. Telefon: ${String(row.phone)}` : ''}.`);
+  fact(c, 'Oylik maosh', `${money(Number(row.salary))}.`);
+  c.actions.push({ type: 'open', label: 'Xodimlar ro‘yxati', description: 'HR → xodimlar', permission: 'hr.view', params: { path: '/hr' } });
+  return `${name}${row.title ? ` — ${String(row.title)}` : ''}${row.dept ? `, ${String(row.dept)}` : ''}. Oylik maosh ${money(Number(row.salary))}.`;
+}
+
 function handleReport(c: Ctx) {
   fact(c, 'Hisobotlar tayyor', 'Quyidagi hisobotlarni bir tugma bilan ochishingiz yoki Excel/PDF shaklida yuklab olishingiz mumkin.');
   c.actions.push(
@@ -850,24 +1362,30 @@ function handleGreeting(c: Ctx) {
   const company = c.db.prepare('SELECT name FROM companies WHERE id=?').get(c.companyId) as { name: string };
   const entries = (c.db.prepare("SELECT COUNT(*) AS n FROM journal_entries WHERE company_id=? AND status='posted'").get(c.companyId) as { n: number }).n;
   const invoices = (c.db.prepare("SELECT COUNT(*) AS n FROM invoices WHERE company_id=? AND status != 'void'").get(c.companyId) as { n: number }).n;
+  const staff = (c.db.prepare("SELECT COUNT(*) AS n FROM employees WHERE company_id=? AND status='active'").get(c.companyId) as { n: number }).n;
+  const products = (c.db.prepare('SELECT COUNT(*) AS n FROM products WHERE company_id=? AND is_active=1').get(c.companyId) as { n: number }).n;
+  c.metrics = { employees: staff, products };
   fact(c, `Assalomu alaykum! Men ${company.name} kompaniyasining AI CFO yordamchisiman.`, `Bazada ${entries} ta provodka va ${invoices} ta hisob-faktura mavjud. Men faqat shu yozuvlar asosida tahlil qilaman.`);
-  fact(c, 'Nima qila olaman', 'Foyda va zarar tahlili, qarzdorlik, eng ko‘p sotilgan mahsulotlar, pul qoldig‘i, kelgusi to‘lovlar, ombor qoldig‘i, xarajatlar tahlili, soliqlar, ish haqi va ishlab chiqarish tannarxi.');
-  advice(c, 'Qanday so‘rash kerak', 'Masalan: “Bu oy qancha foyda qildik?”, “Qaysi mijozlar eng ko‘p qarzdor?”, “Korxonamizda hozir qancha pul bor?”');
+  fact(c, 'Nima qila olaman', 'Foyda va zarar tahlili, qarzdorlik, eng ko‘p sotilgan mahsulotlar, pul qoldig‘i, kelgusi to‘lovlar, ombor qoldig‘i, xarajatlar tahlili, soliqlar, ish haqi, ishlab chiqarish tannarxi — va korxona haqida ma’lumot: xodimlar, mahsulotlar, manzil, hamkorlar.');
+  advice(c, 'Qanday so‘rash kerak', 'Masalan: “Bu oy qancha foyda qildik?”, “Qaysi mijozlar eng ko‘p qarzdor?”, “Korxonamizda hozir qancha pul bor?”, “Korxonamiz haqida ma’lumot ber”.');
+  c.actions.push({ type: 'open', label: 'Korxona haqida', description: 'Sozlamalar → kompaniya', permission: 'settings.view', params: { path: '/settings' } });
   return 'Savolingizni yozing yoki mikrofon tugmasi orqali ovozli so‘rang.';
 }
 
-function handleUnknown(c: Ctx, question: string) {
-  fact(c, 'Savolni aniq tushunmadim', `“${question.slice(0, 120)}” savoli bo‘yicha aniq tahlil qila olmadim. Men faqat kompaniya moliyaviy ma’lumotlari asosida javob bera olaman.`);
+function handleUnknown(c: Ctx, question: string, mention: ReturnType<typeof findMention>) {
+  if (mention) return handleMention(c, question, mention);
+  fact(c, 'Savolni aniq tushunmadim', `“${question.slice(0, 120)}” savoli bo‘yicha aniq tahlil qila olmadim. Savolni boshqacha yozib ko‘ring yoki quyidagi mavzulardan birini tanlang.`);
+  fact(c, 'Men biladigan mavzular', 'Foyda va zarar, tushum, qarzdorlik, pul qoldig‘i, kelgusi to‘lovlar, xarajatlar, soliqlar, ish haqi, ishlab chiqarish, ombor, byudjet, prognoz, korxona haqida ma’lumot (xodimlar, mahsulotlar, manzil, hamkorlar) — yoki mahsulot, mijoz, ta’minotchi yoki xodimning nomini yozing.');
   advice(c, 'Quyidagi savollardan birini sinab ko‘ring', SUGGESTED_QUESTIONS.slice(0, 6).join(' · '));
-  return 'Iltimos, savolni aniqroq yozing — masalan: “Bu oy qancha foyda qildik?”';
+  return 'Iltimos, savolni aniqroq yozing — masalan: “Bu oy qancha foyda qildik?” yoki “Korxonamiz haqida ma’lumot ber”.';
 }
 
 /* ───────────────────────── Entry point ───────────────────────── */
 
 export function analyze(db: DB, companyId: string, question: string, opts: { periodKey?: string; from?: string; to?: string } = {}): AiResponse {
   const today = todayISO();
-  const intent = detectIntent(question);
-  const detected = detectPeriod(question, intent === 'forecast' || /kelasi oy|keyingi oy/.test(question.toLowerCase()) ? 'next_month' : 'month');
+  const detectedIntent = detectIntent(question);
+  const detected = detectPeriod(question, detectedIntent === 'forecast' || /kelasi oy|keyingi oy/.test(question.toLowerCase()) ? 'next_month' : 'month');
   const key = opts.periodKey ?? detected;
   let period: Period;
   if (key === 'next_month') {
@@ -877,11 +1395,16 @@ export function analyze(db: DB, companyId: string, question: string, opts: { per
   }
   const c: Ctx = { db, companyId, today, period, blocks: [], evidence: [], actions: [], metrics: {}, missing: [] };
 
+  let intent = detectedIntent;
   let answer: string;
   if (intent === 'greeting') {
     answer = handleGreeting(c);
+  } else if (intent === 'company') {
+    answer = handleCompany(c, question);
   } else if (intent === 'unknown') {
-    answer = handleUnknown(c, question);
+    const mention = findMention(c, question);
+    if (mention) intent = mention.kind;
+    answer = handleUnknown(c, question, mention);
   } else {
     const hasData = checkData(c, period.from, period.to);
     if (!hasData && ['profit', 'revenue', 'profit_decline', 'expenses', 'top_products', 'today_revenue'].includes(intent)) {
@@ -898,7 +1421,7 @@ export function analyze(db: DB, companyId: string, question: string, opts: { per
         case 'top_products': answer = handleTopProducts(c); break;
         case 'cash': answer = handleCash(c); break;
         case 'upcoming_payments': answer = handleUpcomingPayments(c); break;
-        case 'low_stock': answer = handleLowStock(c); break;
+        case 'low_stock': answer = handleLowStock(c, question); break;
         case 'expenses': answer = handleExpenses(c); break;
         case 'health': answer = handleHealth(c); break;
         case 'tax': answer = handleTax(c); break;
@@ -910,18 +1433,23 @@ export function analyze(db: DB, companyId: string, question: string, opts: { per
         case 'customers': answer = handleCustomers(c); break;
         case 'suppliers': answer = handleSuppliers(c); break;
         case 'report': answer = handleReport(c); break;
-        default: answer = handleUnknown(c, question);
+        default: answer = handleUnknown(c, question, null);
       }
     }
   }
 
+  const evidence = c.evidence.slice(0, 12);
+  const explanation = [buildExplanation(intent, answer, c.metrics), c.extra].filter(Boolean).join(' ').trim();
   return {
     intent,
     answer,
+    explanation,
     blocks: c.blocks,
-    evidence: c.evidence.slice(0, 12),
+    evidence,
     actions: c.actions,
     metrics: c.metrics,
+    stats: buildStats(intent, c.metrics),
+    chart: c.chart !== undefined ? c.chart : buildChart(intent, c.metrics, evidence),
     missingData: c.missing,
     period: { from: period.from, to: period.to, label: period.label },
     mode: 'demo',

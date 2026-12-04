@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Short screens — a phone held sideways: the AI CFO stage folds its header away. */
+@custom-variant short (@media (max-height: 540px));
 
 /* ───────────── Design tokens ─────────────
    The dark theme is the default: it is the product's palette.
@@ -121,18 +123,25 @@
   }
   body {
     background-color: var(--bg);
-    background-image:
-      radial-gradient(1100px 560px at 50% -14%, rgb(124 58 237 / 0.3), transparent 62%),
-      radial-gradient(900px 540px at 104% 34%, rgb(236 72 153 / 0.26), transparent 64%),
-      radial-gradient(820px 520px at -8% 62%, rgb(99 102 241 / 0.2), transparent 62%),
-      linear-gradient(118deg, transparent 43%, rgb(244 114 182 / 0.05) 47%, rgb(244 114 182 / 0.3) 50%, rgb(168 85 247 / 0.22) 53%, rgb(168 85 247 / 0.05) 57%, transparent 61%);
-    background-attachment: fixed;
     color: var(--fg);
     font-family: var(--font-sans);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'tnum';
   }
   * {
     border-color: var(--border);
+  }
+  /* The aurora lives on its own fixed layer: the page scrolls without repainting it. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(1100px 560px at 50% -14%, rgb(124 58 237 / 0.3), transparent 62%),
+      radial-gradient(900px 540px at 104% 34%, rgb(236 72 153 / 0.26), transparent 64%),
+      radial-gradient(820px 520px at -8% 62%, rgb(99 102 241 / 0.2), transparent 62%),
+      linear-gradient(118deg, transparent 43%, rgb(244 114 182 / 0.05) 47%, rgb(244 114 182 / 0.3) 50%, rgb(168 85 247 / 0.22) 53%, rgb(168 85 247 / 0.05) 57%, transparent 61%);
   }
   ::selection {
     background: color-mix(in oklab, var(--brand) 30%, transparent);
@@ -221,9 +230,19 @@
   animation: pulse-ring 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
 }
 
+@keyframes canvas-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* The WebGL robot fades in over its still image once the chunk is ready. */
+.animate-canvas {
+  animation: canvas-in 0.35s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade,
-  .animate-ring {
+  .animate-ring,
+  .animate-canvas {
     animation: none;
   }
 }
