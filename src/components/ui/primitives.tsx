@@ -64,7 +64,7 @@ export function PageHeader({
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">{title}</h1>
+          <h1 className="text-xl font-light tracking-tight text-fg sm:text-[26px]">{title}</h1>
           {badge}
         </div>
         {subtitle && <p className="mt-1 text-sm text-fg-muted">{subtitle}</p>}

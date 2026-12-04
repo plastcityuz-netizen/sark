@@ -18,10 +18,13 @@ export function AiWorkspace({
   suggestions,
   conversations,
   allowance,
+  userName,
 }: {
   suggestions: string[];
   conversations: Conversation[];
   allowance?: { used: number; limit: number; remaining: number; status: string } | null;
+  /** Shown in the greeting. */
+  userName?: string;
 }) {
   const { messages, loading, error, conversationId, send, stop, reset, load } = useAiChat();
   const { speak, speaking } = useSpeech();
@@ -29,11 +32,13 @@ export function AiWorkspace({
   const [voice, setVoice] = useState<VoiceState>({ listening: false, speaking: false, transcribing: false });
   const [celebrate, setCelebrate] = useState(false);
   const onVoice = useCallback((v: VoiceState) => setVoice(v), []);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // follow new messages inside the chat card only (never scroll the page itself)
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const list = listRef.current;
+    if (list && messages.length) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
   useEffect(() => () => {
@@ -76,6 +81,7 @@ export function AiWorkspace({
   };
 
   const last = messages[messages.length - 1];
+  const firstName = userName?.trim().split(/\s+/)[0] ?? '';
   const warning = !!last && last.role === 'assistant' && !last.streaming && ((last.response?.missingData?.length ?? 0) > 0 || !!last.response?.providerNote);
   const state = robotMood({
     error,
@@ -84,35 +90,30 @@ export function AiWorkspace({
     speaking: voice.speaking || speaking,
     celebrate,
     warning,
-    asleep: !messages.length,
   });
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
       <Card className="flex h-[calc(100dvh-13rem)] min-h-[560px] flex-col lg:col-span-3">
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        {/* the robot stays in view while the conversation scrolls underneath */}
+        <div className="flex shrink-0 justify-center border-b border-border py-3">
+          <RobotPanel state={state} size={messages.length ? 132 : 220} />
+        </div>
+        <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           {!messages.length ? (
-            <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-              <RobotPanel state={state} size={220} />
+            <div className="flex min-h-full flex-col items-center justify-center gap-5 px-2 py-2 text-center">
               <div>
-                <h2 className="text-base font-semibold text-fg">Assalomu alaykum! Men sizning AI CFO yordamchingizman.</h2>
-                <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-fg-muted">
-                  Foyda, xarajat, qarzdorlik, pul oqimi, ombor, soliqlar va ishlab chiqarish bo‘yicha savol bering — javoblar jonli buxgalteriya ma’lumotlaridan hisoblanadi.
-                </p>
+                <h2 className="text-2xl font-light tracking-tight text-fg sm:text-3xl">Assalomu alaykum{firstName ? `, ${firstName}` : ''}!</h2>
+                <p className="mt-1.5 text-base font-light text-fg-muted sm:text-lg">Bugun qanday yordam bera olaman?</p>
               </div>
-              <div className="max-w-2xl">
+              <div className="max-w-3xl">
                 <SuggestionChips items={suggestions} onPick={(q) => void handleSend(q, false)} />
               </div>
             </div>
           ) : (
-            <>
-              <div className="flex justify-center">
-                <RobotPanel state={state} size={150} />
-              </div>
-              {messages.map((m) => (
-                <MessageBubble key={m.id} message={m} onSpeak={speak} speaking={speaking} />
-              ))}
-            </>
+            messages.map((m) => (
+              <MessageBubble key={m.id} message={m} onSpeak={speak} speaking={speaking} />
+            ))
           )}
           {loading && !messages.some((m) => m.streaming) && (
             <div className="flex items-center gap-2 text-xs text-fg-muted">
@@ -120,7 +121,6 @@ export function AiWorkspace({
             </div>
           )}
           {error && <div className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
-          <div ref={bottomRef} />
         </div>
         <div className="border-t border-border p-3">
           <ChatComposer onSend={handleSend} loading={loading} placeholder="Masalan: Bu oy qancha foyda qildik?" onVoice={onVoice} />
@@ -141,7 +141,7 @@ export function AiWorkspace({
         <Card className="p-4">
           <button
             onClick={reset}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-brand px-3 py-2 text-xs font-medium text-on-brand shadow-[0_0_20px_-6px_rgb(255_121_0/0.7)] hover:bg-brand-hover"
           >
             <MessageSquarePlus className="h-4 w-4" /> Yangi suhbat
           </button>

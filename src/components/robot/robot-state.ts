@@ -37,14 +37,14 @@ export const ROBOT_STATE_LABELS: Record<RobotState, string> = {
 
 /** CSS colour of each state (matches the palette and the 3D materials). */
 export const ROBOT_STATE_COLORS: Record<RobotState, string> = {
-  idle: '#36C8D9',
+  idle: '#FF7900',
   listening: '#36C8D9',
-  thinking: '#8175F5',
+  thinking: '#A78BFA',
   speaking: '#FF7900',
   happy: '#25C78A',
   error: '#F0524F',
   warning: '#F5B83D',
-  sleeping: '#6F7B90',
+  sleeping: '#8A96AB',
 };
 
 export interface RobotMoodInput {

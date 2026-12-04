@@ -15,13 +15,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Loader2, Mic, MicOff, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, BarChart3, Loader2, Mic, MicOff, Package, Receipt, Send, Sparkles, TrendingUp, Users, Volume2, VolumeX, Wallet, X } from 'lucide-react';
 import type { AiAction, AiBlock, AiResponse, EvidenceRecord } from '@/lib/ai/engine';
 import { api, ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { dateUz, money } from '@/lib/format';
 import { Badge } from '@/components/ui/primitives';
-import { Robot3D, ROBOT_STATE_LABELS, robotMood, type RobotState } from '@/components/robot';
+import { Robot3D, ROBOT_STATE_COLORS, ROBOT_STATE_LABELS, robotMood, type RobotState } from '@/components/robot';
 
 export interface VoiceState {
   listening: boolean;
@@ -465,7 +465,7 @@ export function MessageBubble({ message, onSpeak, speaking }: { message: ChatMes
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-brand px-3.5 py-2 text-[13px] text-on-brand">
+        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-brand px-3.5 py-2 text-[13px] text-on-brand shadow-[0_0_24px_-8px_rgb(255_121_0/0.8)]">
           {message.isVoice && <Mic className="mr-1.5 inline h-3 w-3 opacity-80" />}
           {message.content}
         </div>
@@ -478,7 +478,7 @@ export function MessageBubble({ message, onSpeak, speaking }: { message: ChatMes
     <div className="flex gap-2.5">
       <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[11px] font-bold text-brand">AI</span>
       <div className="min-w-0 max-w-[92%] space-y-2.5">
-        <div className="rounded-2xl rounded-tl-sm border border-border bg-surface px-3.5 py-2.5">
+        <div className="rounded-2xl rounded-tl-sm border border-border bg-surface-2/50 px-3.5 py-2.5">
           {tools.length > 0 && (
             <div className="mb-1.5 flex flex-wrap items-center gap-1 text-[10px] text-fg-subtle">
               <span>Manba:</span>
@@ -586,7 +586,7 @@ export function ChatComposer({
           e.preventDefault();
           void submit(text);
         }}
-        className="flex items-center gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm focus-within:border-brand/60"
+        className="flex items-center gap-2 rounded-full border border-border bg-surface-2/60 p-1.5 transition focus-within:border-brand/60 focus-within:bg-surface-2"
       >
         <button
           type="button"
@@ -595,11 +595,11 @@ export function ChatComposer({
           title={supported ? (listening ? 'Yozishni to‘xtatish' : 'Ovozli savol') : 'Brauzeringiz ovozli kiritishni qo‘llab-quvvatlamaydi'}
           aria-label={listening ? 'Yozishni to‘xtatish' : 'Ovozli savol'}
           className={cn(
-            'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-40',
+            'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition disabled:opacity-40',
             listening ? 'bg-danger text-on-danger' : 'bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg',
           )}
         >
-          {listening && <span className="animate-ring absolute inset-0 rounded-xl bg-danger/50" />}
+          {listening && <span className="animate-ring absolute inset-0 rounded-full bg-danger/50" />}
           {listening ? <MicOff className="relative h-4 w-4" /> : transcribing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
         </button>
         <input
@@ -610,7 +610,7 @@ export function ChatComposer({
           className="h-9 min-w-0 flex-1 bg-transparent px-1 text-[13px] text-fg placeholder:text-fg-subtle focus:outline-none"
         />
         {speaking && (
-          <button type="button" onClick={stopSpeaking} title="Ovozni to‘xtatish" className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-2 text-brand">
+          <button type="button" onClick={stopSpeaking} title="Ovozni to‘xtatish" className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-3 text-brand">
             <VolumeX className="h-4 w-4" />
           </button>
         )}
@@ -618,7 +618,7 @@ export function ChatComposer({
           type="submit"
           disabled={!text.trim() || loading}
           aria-label="Yuborish"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-on-brand transition hover:bg-brand-hover disabled:opacity-40"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand transition hover:bg-brand-hover disabled:opacity-40"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>
@@ -628,29 +628,39 @@ export function ChatComposer({
   );
 }
 
+const CHIP_ICONS = [TrendingUp, Wallet, Users, Package, Receipt, BarChart3];
+const CHIP_TONES = ['text-success', 'text-brand', 'text-accent', 'text-info', 'text-warning', 'text-danger'];
+
+/** Suggested questions as glass pills, each with its own coloured icon. */
 export function SuggestionChips({ items, onPick }: { items: string[]; onPick: (q: string) => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      {items.map((q) => (
-        <button
-          key={q}
-          onClick={() => onPick(q)}
-          className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-fg-muted transition hover:border-brand/50 hover:bg-brand-soft hover:text-brand"
-        >
-          {q}
-        </button>
-      ))}
+    <div className="flex flex-wrap justify-center gap-2">
+      {items.map((q, i) => {
+        const Icon = CHIP_ICONS[i % CHIP_ICONS.length];
+        return (
+          <button
+            key={q}
+            onClick={() => onPick(q)}
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2/60 px-3.5 py-1.5 text-xs text-fg-muted transition hover:border-border-strong hover:bg-surface-3 hover:text-fg"
+          >
+            <Icon className={cn('h-3.5 w-3.5 shrink-0', CHIP_TONES[i % CHIP_TONES.length])} />
+            {q}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-/** The robot, its state caption and the composer share one voice controller. */
+/** The robot on its black stage, with the state caption underneath. */
 export function RobotPanel({ state, size = 220, onClick }: { state: RobotState; size?: number; onClick?: () => void }) {
   return (
     <div className="flex flex-col items-center">
-      <Robot3D state={state} size={size} onClick={onClick} label={`AI CFO yordamchi — ${ROBOT_STATE_LABELS[state]}`} />
-      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-fg-muted">
-        <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+      <div className="stage overflow-hidden rounded-[28px] transition-[width,height] duration-300" style={{ width: size, height: size }}>
+        <Robot3D state={state} size={size} onClick={onClick} label={`AI CFO yordamchi — ${ROBOT_STATE_LABELS[state]}`} />
+      </div>
+      <div className="mt-2 flex items-center gap-1.5 text-[11px] text-fg-muted">
+        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: ROBOT_STATE_COLORS[state] }} />
         {ROBOT_STATE_LABELS[state]}
       </div>
     </div>
@@ -664,7 +674,7 @@ export function VoiceAssistant() {
   const [open, setOpen] = useState(false);
   const { messages, loading, error, send } = useAiChat();
   const [voice, setVoice] = useState<VoiceState>({ listening: false, speaking: false, transcribing: false });
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const onVoice = useCallback((v: VoiceState) => setVoice(v), []);
   const last = messages[messages.length - 1];
@@ -675,33 +685,34 @@ export function VoiceAssistant() {
     listening: voice.listening,
     speaking: voice.speaking,
     warning,
-    asleep: !messages.length,
   });
 
+  // follow new messages inside the panel only
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const list = listRef.current;
+    if (list && messages.length) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
   }, [messages, open]);
 
   return (
     <div className="no-print fixed right-4 bottom-4 z-40">
       {open ? (
-        <div className="animate-fade flex h-[560px] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
-          <div className="flex items-center gap-2.5 border-b border-border bg-gradient-to-r from-brand-soft to-surface px-3.5 py-2.5">
+        <div className="glass animate-fade flex h-[600px] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl shadow-2xl">
+          <div className="flex items-center gap-2.5 border-b border-border bg-gradient-to-r from-brand-soft via-accent-soft to-transparent px-3.5 py-2.5">
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-fg">Ovozli yordamchi AI CFO</div>
               <div className="text-[11px] text-fg-muted">Mikrofon orqali savol bering</div>
             </div>
-            <button onClick={() => setOpen(false)} className="rounded-lg p-1 text-fg-subtle hover:bg-surface-2" aria-label="Yopish">
+            <button onClick={() => setOpen(false)} className="rounded-full p-1 text-fg-subtle hover:bg-surface-2" aria-label="Yopish">
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="relative flex justify-center border-b border-border bg-surface-2/40 py-2">
-            <RobotPanel state={mood} size={168} />
+          <div className="relative flex justify-center border-b border-border py-3">
+            <RobotPanel state={mood} size={180} />
           </div>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+          <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
             {!messages.length && (
               <div className="space-y-3">
-                <p className="rounded-xl bg-surface-2/60 p-3 text-xs leading-5 text-fg-muted">
+                <p className="px-1 text-center text-xs leading-5 text-fg-muted">
                   Assalomu alaykum! Moliyaviy holat, foyda, qarzdorlik yoki ombor bo‘yicha savol bering.
                 </p>
                 <SuggestionChips items={['Bu oy qancha foyda qildik?', 'Hozir qancha pul bor?', 'Qaysi mijozlar qarzdor?']} onPick={(q) => void send(q)} />
@@ -711,7 +722,6 @@ export function VoiceAssistant() {
               <MessageBubble key={m.id} message={m} />
             ))}
             {error && <div className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
-            <div ref={bottomRef} />
           </div>
           <div className="border-t border-border p-2">
             <ChatComposer onSend={send} loading={loading} autoSpeak onVoice={onVoice} />
@@ -723,10 +733,12 @@ export function VoiceAssistant() {
       ) : (
         <button
           onClick={() => setOpen(true)}
-          className="group flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3.5 pl-1 shadow-lg transition hover:border-brand/40"
+          className="group flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-4 pl-1 shadow-lg transition hover:border-border-strong"
           aria-label="Ovozli yordamchi AI CFO"
         >
-          <Robot3D state="idle" size={56} interactive={false} className="rounded-full" label="AI CFO yordamchi" />
+          <span className="stage block overflow-hidden rounded-full">
+            <Robot3D state="idle" size={56} interactive={false} label="AI CFO yordamchi" />
+          </span>
           <span className="text-xs font-medium text-fg">Ovozli yordamchi AI CFO</span>
         </button>
       )}

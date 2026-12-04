@@ -25,10 +25,10 @@ const DEMO_ACCOUNTS = [
 ];
 
 const input =
-  'h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-fg placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none';
+  'h-11 w-full rounded-full border border-border bg-surface-2/60 px-4 text-sm text-fg placeholder:text-fg-subtle focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none';
 const label = 'mb-1 block text-xs font-medium text-fg-muted';
 const primaryBtn =
-  'flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-medium text-on-brand transition hover:bg-brand-hover disabled:opacity-60';
+  'flex h-11 w-full items-center justify-center gap-2 rounded-full bg-brand text-sm font-medium text-on-brand shadow-[0_0_24px_-8px_rgb(255_121_0/0.8)] transition hover:bg-brand-hover disabled:opacity-60';
 
 function ErrorBox({ message }: { message: string | null }) {
   if (!message) return null;
@@ -44,7 +44,7 @@ function BrandMark({ tone = 'brand' }: { tone?: 'brand' | 'dark' }) {
   return (
     <span
       className={`flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold ${
-        tone === 'brand' ? 'bg-brand text-on-brand' : 'bg-surface/20 text-fg'
+        tone === 'brand' ? 'bg-brand text-on-brand shadow-[0_0_18px_rgb(255_121_0/0.55)]' : 'bg-surface/20 text-fg'
       }`}
     >
       B
@@ -112,8 +112,8 @@ export function LoginForm() {
   };
 
   return (
-    <div className="grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-border bg-surface shadow-xl md:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-gradient-to-br from-brand-soft via-surface-2 to-accent-soft p-8 md:flex">
+    <div className="glass grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-3xl shadow-2xl md:grid-cols-2">
+      <div className="hidden flex-col justify-between bg-gradient-to-br from-brand-soft via-accent-soft to-surface-2 p-8 md:flex">
         <div>
           <div className="flex items-center gap-2.5">
             <BrandMark />
@@ -162,7 +162,7 @@ export function LoginForm() {
           </button>
         </form>
 
-        <div className="mt-5 rounded-xl border border-border bg-surface-2/60 p-3">
+        <div className="mt-5 rounded-2xl border border-border bg-surface-2/60 p-3">
           <div className="text-xs font-semibold text-fg">Demo hisoblar</div>
           <p className="mt-0.5 text-[11px] text-fg-muted">
             Parol: <code className="rounded bg-surface px-1">Balans2026!</code> — bosing va email to‘ladi.
@@ -184,7 +184,7 @@ export function LoginForm() {
           </div>
           <a
             href="/dashboard"
-            className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-fg transition hover:bg-surface-2"
+            className="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-border-strong bg-surface-2/60 text-xs font-medium text-fg transition hover:bg-surface-3"
           >
             <Play className="h-3.5 w-3.5 text-brand" /> Ro‘yxatdan o‘tish shart emas — demo panelni ochish
           </a>
@@ -237,7 +237,7 @@ export function RegisterForm() {
 
   if (result) {
     return (
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-xl sm:p-8">
+      <div className="w-full max-w-lg glass rounded-3xl p-6 shadow-2xl sm:p-8">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-success-soft text-success">
             <Mail className="h-5 w-5" />
@@ -269,7 +269,7 @@ export function RegisterForm() {
   }
 
   return (
-    <div className="w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-xl sm:p-8">
+    <div className="w-full max-w-lg glass rounded-3xl p-6 shadow-2xl sm:p-8">
       <div className="mb-5 flex items-center gap-2.5">
         <BrandMark />
         <div>
@@ -340,7 +340,7 @@ export function RegisterForm() {
 
 function AuthCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl sm:p-8">
+    <div className="w-full max-w-md glass rounded-3xl p-6 shadow-2xl sm:p-8">
       <div className="mb-5 flex items-center gap-2.5">
         <BrandMark />
         <div>

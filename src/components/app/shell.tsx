@@ -4,51 +4,16 @@
  * Application shell: collapsible sidebar, top bar with company switcher,
  * notification bell, theme toggle and the user menu.
  */
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  Bell, Building2, ChevronDown, LogOut, Menu, Moon, Search, Settings, Sparkles, Sun, X,
-} from 'lucide-react';
+import { Bell, Building2, ChevronDown, LogOut, Menu, Search, Settings, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { api, ApiError } from '@/lib/api-client';
 import { useToast } from '@/components/ui/controls';
 import { Avatar } from '@/components/ui/primitives';
 import { pageTitle, visibleNav, type NavItem } from './nav';
-
-/* ───────────── Theme ───────────── */
-
-type Theme = 'light' | 'dark';
-const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({ theme: 'dark', toggle: () => undefined });
-export const useTheme = () => useContext(ThemeContext);
-
-/** The dark palette is the default; the `light` class on <html> switches to the day variant. */
-function applyTheme(theme: Theme) {
-  document.documentElement.classList.toggle('light', theme === 'light');
-  document.documentElement.classList.toggle('dark', theme === 'dark');
-}
-
-function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('dark');
-  useEffect(() => {
-    const stored = (typeof localStorage !== 'undefined' && localStorage.getItem('balans-theme')) as Theme | null;
-    const initial: Theme = stored === 'dark' || stored === 'light' ? stored : 'dark';
-    setTheme(initial);
-    applyTheme(initial);
-  }, []);
-  const toggle = () => {
-    setTheme((prev) => {
-      const next: Theme = prev === 'light' ? 'dark' : 'light';
-      localStorage.setItem('balans-theme', next);
-      applyTheme(next);
-      return next;
-    });
-  };
-  const value = useMemo(() => ({ theme, toggle }), [theme]);
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-/* ───────────── Shell ───────────── */
+import { ThemeProvider, ThemeToggle } from './theme';
 
 export interface ShellUser {
   id: string;
@@ -90,15 +55,20 @@ export function AppShell({
 
   const sidebar = (
     <nav className="flex h-full flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">
-        <Link href="/dashboard" className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand text-sm font-bold text-on-brand shadow-sm">B</span>
-          <span className="text-sm font-semibold tracking-tight text-fg">
+      <div className="flex h-14 shrink-0 items-center gap-2 px-4">
+        <span className="flex items-center gap-1.5" aria-hidden>
+          <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+        </span>
+        <Link href="/dashboard" className="ml-1.5 flex min-w-0 items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand text-xs font-bold text-on-brand shadow-[0_0_18px_rgb(255_121_0/0.55)]">B</span>
+          <span className="truncate text-sm font-semibold tracking-tight text-fg">
             Balans <span className="text-brand">AI</span>
           </span>
         </Link>
         {company.isDemo && (
-          <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">Demo</span>
+          <span className="shrink-0 rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">Demo</span>
         )}
       </div>
       <div className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 py-2">
@@ -114,8 +84,10 @@ export function AppShell({
                     <Link
                       href={`${item.href}${item.query ?? ''}`}
                       className={cn(
-                        'group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition',
-                        active ? 'bg-brand-soft text-brand' : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
+                        'group flex items-center gap-2.5 rounded-full border px-3 py-2 text-[13px] font-medium transition',
+                        active
+                          ? 'border-border-strong bg-surface-2 text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]'
+                          : 'border-transparent text-fg-muted hover:bg-surface-2 hover:text-fg',
                       )}
                     >
                       <span className={cn(active ? 'text-brand' : 'text-fg-subtle group-hover:text-fg-muted')}>{item.icon}</span>
@@ -136,7 +108,7 @@ export function AppShell({
       <div className="shrink-0 border-t border-border p-3">
         <Link
           href="/ai-cfo"
-          className="flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-brand-soft to-surface-2 px-3 py-2.5 text-xs transition hover:opacity-90"
+          className="flex items-center gap-2.5 rounded-2xl border border-border bg-gradient-to-r from-brand-soft via-accent-soft to-surface-2 px-3 py-2.5 text-xs transition hover:border-border-strong"
         >
           <Sparkles className="h-4 w-4 shrink-0 text-brand" />
           <div className="min-w-0">
@@ -150,16 +122,16 @@ export function AppShell({
 
   return (
     <ThemeProvider>
-      <div className="flex min-h-dvh bg-bg">
-        {/* desktop sidebar */}
-        <aside className="no-print sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-border bg-surface lg:block">{sidebar}</aside>
+      <div className="flex min-h-dvh lg:gap-3 lg:p-3">
+        {/* desktop sidebar: a floating glass panel */}
+        <aside className="no-print glass sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-60 shrink-0 overflow-hidden rounded-[26px] lg:block">{sidebar}</aside>
 
         {/* mobile drawer */}
         {mobileOpen && (
           <div className="no-print fixed inset-0 z-50 lg:hidden">
-            <div className="absolute inset-0 bg-black/45" onClick={() => setMobileOpen(false)} />
-            <aside className="relative z-10 h-full w-64 bg-surface shadow-2xl">
-              <button onClick={() => setMobileOpen(false)} className="absolute top-3 right-3 rounded-lg p-1.5 text-fg-subtle hover:bg-surface-2" aria-label="Menyuni yopish">
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={() => setMobileOpen(false)} />
+            <aside className="glass relative z-10 h-full w-64 rounded-r-3xl shadow-2xl">
+              <button onClick={() => setMobileOpen(false)} className="absolute top-3.5 right-3 rounded-full p-1.5 text-fg-subtle hover:bg-surface-2" aria-label="Menyuni yopish">
                 <X className="h-4 w-4" />
               </button>
               {sidebar}
@@ -168,23 +140,25 @@ export function AppShell({
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="no-print sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface/85 px-3 backdrop-blur sm:px-5">
-            <button onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-fg-muted hover:bg-surface-2 lg:hidden" aria-label="Menyu">
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold text-fg">{title}</div>
+          <header className="no-print sticky top-0 z-30 px-3 pt-2 sm:px-4 lg:px-0 lg:pt-0">
+            <div className="glass flex h-12 items-center gap-1.5 rounded-full px-2 sm:gap-2 sm:px-3">
+              <button onClick={() => setMobileOpen(true)} className="rounded-full p-2 text-fg-muted hover:bg-surface-2 lg:hidden" aria-label="Menyu">
+                <Menu className="h-5 w-5" />
+              </button>
+              <div className="min-w-0 flex-1 px-1">
+                <div className="truncate text-sm font-medium text-fg">{title}</div>
+              </div>
+              <CompanySwitcher company={company} companies={companies} />
+              <Link href="/ai-cfo" className="hidden items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-xs font-medium text-fg-muted transition hover:border-border-strong hover:text-fg sm:inline-flex" title="AI CFO">
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Savol berish…</span>
+              </Link>
+              <NotificationBell count={badges.notifications} />
+              <ThemeToggle />
+              <UserMenu user={user} canViewSettings={permissions.includes('settings.view')} />
             </div>
-            <CompanySwitcher company={company} companies={companies} />
-            <Link href="/ai-cfo" className="hidden items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-fg-muted transition hover:bg-surface-2 hover:text-fg sm:inline-flex" title="AI CFO">
-              <Search className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">Savol berish…</span>
-            </Link>
-            <NotificationBell count={badges.notifications} />
-            <ThemeToggle />
-            <UserMenu user={user} canViewSettings={permissions.includes('settings.view')} />
           </header>
-          <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6">
+          <main className="min-w-0 flex-1 px-3 py-4 sm:px-5 sm:py-5">
             <div className="mx-auto w-full max-w-[1440px]">{children}</div>
           </main>
         </div>
@@ -193,18 +167,9 @@ export function AppShell({
   );
 }
 
-function ThemeToggle() {
-  const { theme, toggle } = useTheme();
-  return (
-    <button onClick={toggle} className="rounded-lg p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Mavzuni almashtirish" title={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}>
-      {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-    </button>
-  );
-}
-
 function NotificationBell({ count }: { count: number }) {
   return (
-    <Link href="/notifications" className="relative rounded-lg p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Bildirishnomalar" title="Bildirishnomalar">
+    <Link href="/notifications" className="relative rounded-full p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Bildirishnomalar" title="Bildirishnomalar">
       <Bell className="h-4 w-4" />
       {count > 0 && (
         <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-on-danger">
@@ -239,7 +204,7 @@ function CompanySwitcher({ company, companies }: { company: ShellCompany; compan
 
   if (companies.length <= 1) {
     return (
-      <div className="hidden items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-fg sm:flex">
+      <div className="hidden items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-xs font-medium text-fg sm:flex">
         <Building2 className="h-3.5 w-3.5 text-fg-subtle" />
         <span className="max-w-44 truncate">{company.name}</span>
       </div>
@@ -251,7 +216,7 @@ function CompanySwitcher({ company, companies }: { company: ShellCompany; compan
       <button
         onClick={() => setOpen((v) => !v)}
         disabled={loading}
-        className="flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-fg transition hover:bg-surface-3"
+        className="flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-xs font-medium text-fg transition hover:border-border-strong hover:bg-surface-3"
       >
         <Building2 className="h-3.5 w-3.5 text-fg-subtle" />
         <span className="max-w-32 truncate sm:max-w-44">{company.name}</span>
@@ -260,7 +225,7 @@ function CompanySwitcher({ company, companies }: { company: ShellCompany; compan
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="animate-fade absolute right-0 z-50 mt-1.5 w-64 overflow-hidden rounded-xl border border-border bg-surface shadow-xl">
+          <div className="popover animate-fade absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl shadow-2xl">
             <div className="border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">Kompaniyalar</div>
             {companies.map((c) => (
               <button
@@ -295,13 +260,13 @@ function UserMenu({ user, canViewSettings }: { user: ShellUser; canViewSettings:
 
   return (
     <div className="relative">
-      <button onClick={() => setOpen((v) => !v)} className="flex items-center gap-2 rounded-lg p-1 hover:bg-surface-2" aria-label="Foydalanuvchi menyusi">
+      <button onClick={() => setOpen((v) => !v)} className="flex items-center gap-2 rounded-full p-0.5 hover:bg-surface-2" aria-label="Foydalanuvchi menyusi">
         <Avatar name={user.fullName} size="sm" />
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="animate-fade absolute right-0 z-50 mt-1.5 w-60 overflow-hidden rounded-xl border border-border bg-surface shadow-xl">
+          <div className="popover animate-fade absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl shadow-2xl">
             <div className="border-b border-border px-3 py-2.5">
               <div className="truncate text-xs font-semibold text-fg">{user.fullName}</div>
               <div className="truncate text-[11px] text-fg-muted">{user.email}</div>
