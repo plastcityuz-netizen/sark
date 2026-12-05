@@ -52,12 +52,12 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
         actions={canManage ? (
           <>
             <BomForm
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><Plus className="h-3.5 w-3.5" /> Retsept (BOM)</span>}
+              trigger={<span className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Plus className="h-3.5 w-3.5" /> Retsept (BOM)</span>}
               products={finished}
               materials={materials}
             />
             <FormModal
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Ish buyurtmasi</span>}
+              trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Ish buyurtmasi</span>}
               title="Yangi ish buyurtmasi"
               fields={[
                 { name: 'productId', label: 'Mahsulot', type: 'select', required: true, options: finished },
@@ -87,7 +87,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           </Suspense>
           <DataTable
             columns={[
-              { key: 'number', header: 'Raqam', render: (o: Order) => <Link href={`/manufacturing/${o.id}`} className="font-medium text-brand hover:underline">{o.number}</Link> },
+              { key: 'number', header: 'Raqam', render: (o: Order) => <Link href={`/manufacturing/${o.id}`} className="font-medium text-brand transition hover:text-brand-hover">{o.number}</Link> },
               { key: 'product', header: 'Mahsulot', render: (o: Order) => <div><div className="font-medium text-fg">{o.product_name}</div><div className="text-[11px] text-fg-subtle">{o.sku} · {o.warehouse_name}</div></div> },
               { key: 'qty', header: 'Miqdor', align: 'right', render: (o: Order) => <span className="tabular">{num(o.qty, 2)} {o.unit}</span> },
               { key: 'plan', header: 'Reja', hideOnMobile: true, render: (o: Order) => `${dateUz(o.planned_start)} — ${dateUz(o.planned_end)}` },

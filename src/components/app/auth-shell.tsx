@@ -13,9 +13,9 @@ export function AuthShell({ children, headline, kicker }: { children: ReactNode;
       <main className="flex min-h-dvh flex-col items-center px-4 py-5 sm:py-8">
         <nav className="glass flex h-12 w-full max-w-2xl shrink-0 items-center gap-1 rounded-full px-2 sm:px-3">
           <Link href="/login" className="flex items-center gap-2 rounded-full px-1.5 py-1">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-xs font-bold text-on-brand shadow-[0_0_18px_rgb(255_121_0/0.55)]">B</span>
+            <span aria-hidden className="btn-primary flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold">B</span>
             <span className="text-sm font-semibold tracking-tight text-fg">
-              Balans <span className="text-brand">AI</span>
+              Balans <span className="text-gradient">AI</span>
             </span>
           </Link>
           <div className="flex-1" />
@@ -26,7 +26,7 @@ export function AuthShell({ children, headline, kicker }: { children: ReactNode;
           <Link href="/register" className="rounded-full px-3 py-1.5 text-xs font-medium text-fg-muted transition hover:bg-surface-2 hover:text-fg">
             Ro‘yxatdan o‘tish
           </Link>
-          <a href="/dashboard" className="rounded-full border border-border-strong bg-surface-2 px-3.5 py-1.5 text-xs font-medium text-fg transition hover:bg-surface-3">
+          <a href="/dashboard" className="btn-primary rounded-full px-3.5 py-1.5 text-xs font-medium transition">
             Demo panel
           </a>
         </nav>
@@ -34,7 +34,7 @@ export function AuthShell({ children, headline, kicker }: { children: ReactNode;
         {headline && (
           <div className="mt-10 text-center sm:mt-14">
             {kicker && <p className="text-2xl font-light tracking-tight text-fg-muted sm:text-4xl">{kicker}</p>}
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-fg sm:text-4xl">{headline}</h1>
+            <h1 className="text-gradient mt-1 text-2xl font-semibold tracking-tight sm:text-4xl">{headline}</h1>
           </div>
         )}
 

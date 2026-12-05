@@ -4,9 +4,9 @@
  * Interactive line charts of the dashboard. The first render comes from the
  * server; switching granularity refetches `GET /api/dashboard/series`.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { money, moneyShort } from '@/lib/format';
@@ -35,17 +35,19 @@ interface SeriesDef {
   key: keyof LinePoint & string;
   name: string;
   color: string;
+  /** Neon glow of the line (see globals.css). */
+  glow: string;
 }
 
 const VIEWS: Record<View, SeriesDef[]> = {
   pnl: [
-    { key: 'revenue', name: 'Tushum', color: 'var(--brand)' },
-    { key: 'expenses', name: 'Xarajat', color: 'var(--warning)' },
-    { key: 'netProfit', name: 'Sof foyda', color: 'var(--success)' },
+    { key: 'revenue', name: 'Tushum', color: 'var(--chart-purple)', glow: 'glow-purple' },
+    { key: 'expenses', name: 'Xarajat', color: 'var(--chart-pink)', glow: 'glow-pink' },
+    { key: 'netProfit', name: 'Sof foyda', color: 'var(--chart-green)', glow: 'glow-green' },
   ],
   cash: [
-    { key: 'cashIn', name: 'Kirim', color: 'var(--success)' },
-    { key: 'cashOut', name: 'Chiqim', color: 'var(--danger)' },
+    { key: 'cashIn', name: 'Kirim', color: 'var(--chart-cyan)', glow: 'glow-cyan' },
+    { key: 'cashOut', name: 'Chiqim', color: 'var(--chart-orange)', glow: 'glow-orange' },
   ],
 };
 
@@ -64,7 +66,7 @@ function LineTooltip({
   const row = payload[0]?.payload as LinePoint | undefined;
   const net = row ? (row.cashIn ?? 0) - (row.cashOut ?? 0) : 0;
   return (
-    <div className="rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-xl">
+    <div className="popover rounded-xl px-3 py-2 text-xs">
       <div className="mb-1.5 text-[11px] font-medium text-fg-muted">{row?.key ?? label}</div>
       {payload.map((p) => (
         <div key={p.dataKey} className="flex items-center justify-between gap-6">
@@ -98,6 +100,7 @@ export function FinancialLineChart({
   to?: string;
   height?: number;
 }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [series, setSeries] = useState(initial);
   const [view, setView] = useState<View>('pnl');
   const [loading, setLoading] = useState(false);
@@ -129,33 +132,28 @@ export function FinancialLineChart({
     const sum = (k: keyof LinePoint) => series.points.reduce((a, p) => a + (Number(p[k]) || 0), 0);
     return { revenue: sum('revenue'), expenses: sum('expenses'), netProfit: sum('netProfit'), cashIn: sum('cashIn'), cashOut: sum('cashOut') };
   }, [series.points]);
+  /** A perfectly flat series has no height to glow in, so it is drawn without the filter. */
+  const isFlat = (key: keyof LinePoint) => series.points.every((p) => (Number(p[key]) || 0) === (Number(series.points[0]?.[key]) || 0));
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
-        <div className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5">
+        <div className="segmented inline-flex p-0.5">
           {(['pnl', 'cash'] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => setView(v)}
-              className={cn('rounded-md px-2.5 py-1 text-xs font-medium transition', view === v ? 'bg-brand text-on-brand' : 'text-fg-muted hover:text-fg')}
-            >
+            <button key={v} onClick={() => setView(v)} className={cn('px-3 py-1 text-xs font-medium', view === v && 'on')}>
               {v === 'pnl' ? 'Foyda va zarar' : 'Pul oqimi'}
             </button>
           ))}
         </div>
         <div className="flex items-center gap-2">
           {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-fg-subtle" />}
-          <div className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5">
+          <div className="segmented inline-flex p-0.5">
             {GRANULARITY.map((g) => (
               <button
                 key={g.id}
                 onClick={() => void load(g.id)}
                 disabled={loading}
-                className={cn(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition disabled:opacity-60',
-                  series.granularity === g.id ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg',
-                )}
+                className={cn('px-3 py-1 text-xs font-medium disabled:opacity-60', series.granularity === g.id && 'on')}
               >
                 {g.label}
               </button>
@@ -173,9 +171,9 @@ export function FinancialLineChart({
               key={d.key}
               onClick={() => toggle(d.key)}
               aria-pressed={!off}
-              className={cn('flex items-center gap-1.5 rounded-md px-1.5 py-0.5 transition hover:bg-surface-2', off && 'opacity-40')}
+              className={cn('flex items-center gap-1.5 rounded-full px-2 py-0.5 transition hover:bg-surface-2', off && 'opacity-40')}
             >
-              <span className="h-2 w-2 rounded-full" style={{ background: d.color }} />
+              <span className="h-2 w-2 rounded-full" style={{ background: d.color, boxShadow: `0 0 8px ${d.color}` }} />
               <span className="text-fg-muted">{d.name}</span>
               <span className="tabular font-semibold text-fg">{moneyShort(value)}</span>
             </button>
@@ -190,7 +188,15 @@ export function FinancialLineChart({
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={height}>
-            <LineChart data={series.points} margin={{ top: 10, right: 14, left: 0, bottom: 0 }}>
+            <AreaChart data={series.points} margin={{ top: 10, right: 14, left: 0, bottom: 0 }}>
+              <defs>
+                {defs.map((d) => (
+                  <linearGradient key={d.key} id={`${uid}-${d.key}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={d.color} stopOpacity={0.3} />
+                    <stop offset="100%" stopColor={d.color} stopOpacity={0} />
+                  </linearGradient>
+                ))}
+              </defs>
               <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={18} />
               <YAxis tick={AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={(v: number) => moneyShort(v, false)} />
@@ -199,19 +205,21 @@ export function FinancialLineChart({
               {defs
                 .filter((d) => !hidden.includes(d.key))
                 .map((d) => (
-                  <Line
+                  <Area
                     key={d.key}
                     type="monotone"
                     dataKey={d.key}
                     name={d.name}
                     stroke={d.color}
                     strokeWidth={2}
+                    fill={`url(#${uid}-${d.key})`}
+                    className={isFlat(d.key) ? undefined : d.glow}
                     dot={series.points.length <= 31 ? { r: 2.5, strokeWidth: 0, fill: d.color } : false}
-                    activeDot={{ r: 5, stroke: 'var(--surface)', strokeWidth: 2 }}
+                    activeDot={{ r: 5, stroke: 'var(--bg)', strokeWidth: 2 }}
                     isAnimationActive={false}
                   />
                 ))}
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
         )}
       </div>

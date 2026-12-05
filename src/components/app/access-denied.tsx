@@ -11,7 +11,7 @@ export function AccessDenied({ permission }: { permission: string }) {
       <p className="mt-1 text-xs leading-5 text-fg-muted">
         Ushbu bo‘limni ko‘rish uchun hisobingizda huquq yo‘q ({permission}). Kerak bo‘lsa, kompaniya direktori bilan bog‘laning.
       </p>
-      <Link href="/dashboard" className="mt-4 inline-flex h-9 items-center rounded-lg bg-brand px-4 text-xs font-medium text-on-brand hover:bg-brand-hover">
+      <Link href="/dashboard" className="btn-primary mt-4 inline-flex h-9 items-center rounded-full px-4 text-xs font-medium transition">
         Boshqaruv paneliga qaytish
       </Link>
     </Card>

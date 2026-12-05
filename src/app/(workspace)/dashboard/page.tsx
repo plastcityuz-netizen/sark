@@ -85,21 +85,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">Biznesingizning bugungi holati</h1>
+            <h1 className="text-xl font-medium tracking-tight text-fg sm:text-[27px]">Biznesingizning bugungi holati</h1>
             {info.company.is_demo === 1 && <Badge tone="warning">DEMO</Badge>}
           </div>
           <p className="mt-1 text-sm text-fg-muted">
             {d.period.label}: {dateUz(d.period.from)} — {dateUz(d.period.to)} · oldingi davr bilan taqqoslangan
           </p>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 xl:max-w-[52%] xl:justify-end">
           <Suspense fallback={null}>
             <PeriodPicker value={d.period.key} from={d.period.from} to={d.period.to} />
           </Suspense>
-          <Link href="/invoices?type=sales&new=1" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover">
+          <Link href="/invoices?type=sales&new=1" className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition">
             <FilePlus2 className="h-3.5 w-3.5" /> Hisob-faktura
           </Link>
-          <Link href="/payments?new=1" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+          <Link href="/payments?new=1" className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition">
             <Wallet className="h-3.5 w-3.5" /> To‘lov
           </Link>
         </div>
@@ -114,10 +114,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             description="Birinchi hisob-faktura, to‘lov yoki ombor harakatini kiriting — tushum, xarajat, foyda va qoldiqlar shundan so‘ng hisoblanadi."
             action={
               <div className="flex flex-wrap justify-center gap-2">
-                <Link href="/invoices?type=sales&new=1" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand hover:bg-brand-hover">
+                <Link href="/invoices?type=sales&new=1" className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition">
                   <FilePlus2 className="h-3.5 w-3.5" /> Hisob-faktura yaratish
                 </Link>
-                <Link href="/inventory?tab=receipt" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+                <Link href="/inventory?tab=receipt" className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition">
                   <Boxes className="h-3.5 w-3.5" /> Omborga kirim
                 </Link>
               </div>
@@ -149,7 +149,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <li>• {d.recent.length} ta so‘nggi provodka, jami {moneyShort(d.recent.reduce((a, r) => a + r.amount, 0))}</li>
               <li>• Pul qoldig‘i {moneyShort(cashTotal)} (kassa {moneyShort(k.cash)}, bank {moneyShort(k.bank)})</li>
             </ul>
-            <Link href="/analytics" className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline">
+            <Link href="/analytics" className="inline-flex items-center gap-1 text-xs font-medium text-brand transition hover:text-brand-hover">
               Batafsil tahlil <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
@@ -159,7 +159,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <CardHeader title="Nimaga e’tibor kerak?" subtitle="Risklar va kechikishlar" icon={<AlertTriangle className="h-4 w-4" />} />
           <div className="space-y-2.5 p-4">
             {d.overdueInvoices.items.slice(0, 3).map((inv) => (
-              <Link key={inv.id} href={`/invoices/${inv.id}`} className="flex items-center justify-between gap-3 rounded-lg bg-surface-2/60 px-3 py-2 transition hover:bg-surface-2">
+              <Link key={inv.id} href={`/invoices/${inv.id}`} className="flex items-center justify-between gap-3 rounded-xl bg-surface-2/60 px-3 py-2 transition hover:bg-surface-3">
                 <div className="min-w-0">
                   <div className="truncate text-xs font-medium text-fg">{inv.counterparty}</div>
                   <div className="text-[11px] text-fg-muted">
@@ -170,7 +170,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </Link>
             ))}
             {d.lowStock.slice(0, 2).map((p) => (
-              <Link key={p.id} href="/inventory?low=1" className="flex items-center justify-between gap-3 rounded-lg bg-surface-2/60 px-3 py-2 transition hover:bg-surface-2">
+              <Link key={p.id} href="/inventory?low=1" className="flex items-center justify-between gap-3 rounded-xl bg-surface-2/60 px-3 py-2 transition hover:bg-surface-3">
                 <div className="min-w-0">
                   <div className="truncate text-xs font-medium text-fg">{p.name}</div>
                   <div className="text-[11px] text-fg-muted">Kam qoldiq: {p.qty} / {p.minStock} {p.unit}</div>
@@ -182,16 +182,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </div>
         </Card>
 
-        <Card className="border-brand/30 bg-gradient-to-br from-brand-soft/60 to-surface">
+        <Card className="border-brand/35 bg-[linear-gradient(135deg,rgb(155_92_255/0.16),rgb(244_114_182/0.06)_55%,transparent)]">
           <CardHeader title="Keyin nima qilish kerak?" subtitle="AI CFO tavsiyasi" icon={<Bot className="h-4 w-4 text-brand" />} />
           <div className="space-y-3 p-4">
             {insights.filter((i) => i.kind === 'insight' || i.kind === 'opportunity').slice(0, 2).map((ins, i) => (
-              <div key={i} className="rounded-lg bg-surface/80 p-3">
+              <div key={i} className="rounded-xl border border-border bg-surface-2/60 p-3">
                 <div className="text-xs font-semibold text-fg">{ins.title}</div>
                 <p className="mt-1 text-xs leading-5 text-fg-muted">{ins.text}</p>
               </div>
             ))}
-            <Link href="/ai-cfo" className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-on-brand hover:bg-brand-hover">
+            <Link href="/ai-cfo" className="btn-primary inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition">
               <Bot className="h-3.5 w-3.5" /> AI CFO dan so‘rash
             </Link>
           </div>
@@ -201,13 +201,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {/* Financial dynamics + cash forecast */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title="Moliyaviy dinamika" subtitle="Tushum, xarajat, sof foyda va pul oqimi — chiziqli grafik" action={<Link href="/reports?report=pnl" className="text-xs font-medium text-brand hover:underline">P&L hisobot</Link>} />
+          <CardHeader title="Moliyaviy dinamika" subtitle="Tushum, xarajat, sof foyda va pul oqimi — chiziqli grafik" action={<Link href="/reports?report=pnl" className="text-xs font-medium text-brand transition hover:text-brand-hover">P&L hisobot</Link>} />
           {/* remounted when the period changes so the chart always shows the series of the selected period */}
           <FinancialLineChart key={`${key}|${from ?? ''}|${to ?? ''}|${d.series.granularity}`} initial={d.series} periodKey={key} from={from} to={to} />
         </Card>
 
         <Card>
-          <CardHeader title="Pul oqimi va prognoz" subtitle="Keyingi 90 kun (taxminiy)" action={<Link href="/finance?tab=forecast" className="text-xs font-medium text-brand hover:underline">Batafsil</Link>} />
+          <CardHeader title="Pul oqimi va prognoz" subtitle="Keyingi 90 kun (taxminiy)" action={<Link href="/finance?tab=forecast" className="text-xs font-medium text-brand transition hover:text-brand-hover">Batafsil</Link>} />
           <div className="space-y-3 p-4">
             <div className="grid grid-cols-3 gap-2">
               {[
@@ -215,7 +215,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 { label: '60 kun', value: forecast60 },
                 { label: '90 kun', value: forecast.endBalance },
               ].map((f) => (
-                <div key={f.label} className="rounded-lg bg-surface-2/60 px-2.5 py-2">
+                <div key={f.label} className="rounded-xl border border-border bg-surface-2/60 px-2.5 py-2">
                   <div className="text-[11px] text-fg-subtle">{f.label}</div>
                   <div className={`tabular mt-0.5 text-sm font-semibold ${f.value < 0 ? 'text-danger' : 'text-fg'}`}>{moneyShort(f.value)}</div>
                 </div>
@@ -232,7 +232,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {/* Receivables aging + payables calendar */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Debitorlik yoshi" subtitle={`DSO: ${d.arAging.dso} kun · jami ${moneyShort(d.arAging.total)}`} action={<Link href="/invoices?type=sales" className="text-xs font-medium text-brand hover:underline">Hisob-fakturalar</Link>} />
+          <CardHeader title="Debitorlik yoshi" subtitle={`DSO: ${d.arAging.dso} kun · jami ${moneyShort(d.arAging.total)}`} action={<Link href="/invoices?type=sales" className="text-xs font-medium text-brand transition hover:text-brand-hover">Hisob-fakturalar</Link>} />
           <div className="space-y-3 p-4">
             {aging.map((b) => (
               <div key={b.name}>
@@ -249,7 +249,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Card>
 
         <Card>
-          <CardHeader title="Kreditorlik va to‘lovlar" subtitle="Yaqinlashayotgan to‘lovlar (30 kun)" icon={<CalendarClock className="h-4 w-4" />} action={<Link href="/finance?tab=calendar" className="text-xs font-medium text-brand hover:underline">Kalendar</Link>} />
+          <CardHeader title="Kreditorlik va to‘lovlar" subtitle="Yaqinlashayotgan to‘lovlar (30 kun)" icon={<CalendarClock className="h-4 w-4" />} action={<Link href="/finance?tab=calendar" className="text-xs font-medium text-brand transition hover:text-brand-hover">Kalendar</Link>} />
           <div className="divide-y divide-border">
             {d.upcomingPayments.slice(0, 5).map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -270,7 +270,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {/* Budget control + AI insights */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Byudjet nazorati" subtitle={`${d.period.label} bo‘yicha reja va haqiqat`} action={<Link href="/finance?tab=budget" className="text-xs font-medium text-brand hover:underline">Byudjet</Link>} />
+          <CardHeader title="Byudjet nazorati" subtitle={`${d.period.label} bo‘yicha reja va haqiqat`} action={<Link href="/finance?tab=budget" className="text-xs font-medium text-brand transition hover:text-brand-hover">Byudjet</Link>} />
           <div className="space-y-3 p-4">
             {budget.slice(0, 6).map((b) => (
               <div key={b.id}>
@@ -288,12 +288,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Card>
 
         <Card>
-          <CardHeader title="AI CFO insightlari" subtitle="Faktlar, risklar va taxminlar" icon={<Lightbulb className="h-4 w-4 text-brand" />} action={<Link href="/ai-cfo" className="text-xs font-medium text-brand hover:underline">AI CFO</Link>} />
+          <CardHeader title="AI CFO insightlari" subtitle="Faktlar, risklar va taxminlar" icon={<Lightbulb className="h-4 w-4 text-brand" />} action={<Link href="/ai-cfo" className="text-xs font-medium text-brand transition hover:text-brand-hover">AI CFO</Link>} />
           <div className="space-y-2.5 p-4">
             {insights.map((ins, i) => {
               const t = INSIGHT_TONE[ins.kind] ?? INSIGHT_TONE.fact;
               return (
-                <div key={i} className="rounded-lg border border-border bg-surface-2/40 p-3">
+                <div key={i} className="rounded-xl bg-surface-2/60 p-3">
                   <div className="flex items-center gap-2">
                     <Badge tone={t.tone}>{t.label}</Badge>
                     <span className="text-xs font-semibold text-fg">{ins.title}</span>
@@ -312,7 +312,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <CardHeader title="Bugun nima muhim?" subtitle="Signallar" icon={<ShieldAlert className="h-4 w-4" />} />
           <div className="space-y-2 p-4">
             {signals.map((s, i) => (
-              <Link key={i} href={s.href} className="flex items-start gap-2.5 rounded-lg px-2 py-1.5 transition hover:bg-surface-2">
+              <Link key={i} href={s.href} className="flex items-start gap-2.5 rounded-xl px-2 py-1.5 transition hover:bg-surface-2">
                 {s.tone === 'danger' ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger" /> : s.tone === 'warning' ? <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> : s.tone === 'success' ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" /> : <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" />}
                 <span className="text-xs leading-5 text-fg">{s.text}</span>
               </Link>
@@ -321,7 +321,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Card>
 
         <Card>
-          <CardHeader title="Soliq kalendari" subtitle="Joriy oy" icon={<Receipt className="h-4 w-4" />} action={<Link href="/taxes" className="text-xs font-medium text-brand hover:underline">Soliqlar</Link>} />
+          <CardHeader title="Soliq kalendari" subtitle="Joriy oy" icon={<Receipt className="h-4 w-4" />} action={<Link href="/taxes" className="text-xs font-medium text-brand transition hover:text-brand-hover">Soliqlar</Link>} />
           <div className="divide-y divide-border">
             {taxes.slice(0, 5).map((t) => (
               <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -359,7 +359,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {/* Recent ledger entries */}
       <Card>
-        <CardHeader title="So‘nggi operatsiyalar" subtitle="Buxgalteriya yozuvlari" action={<Link href="/accounting?tab=journal" className="text-xs font-medium text-brand hover:underline">Barchasi</Link>} />
+        <CardHeader title="So‘nggi operatsiyalar" subtitle="Buxgalteriya yozuvlari" action={<Link href="/accounting?tab=journal" className="text-xs font-medium text-brand transition hover:text-brand-hover">Barchasi</Link>} />
         <div className="divide-y divide-border">
           {d.recent.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-2.5">

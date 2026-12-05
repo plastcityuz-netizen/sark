@@ -66,7 +66,7 @@ export function DetailGrid({ items }: { items: Array<{ label: string; value: Rea
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {items.map((it) => (
-        <div key={it.label} className="rounded-lg bg-surface-2/60 px-3 py-2">
+        <div key={it.label} className="rounded-xl bg-surface-2/60 px-3 py-2">
           <div className="text-[11px] text-fg-subtle">{it.label}</div>
           <div className="mt-0.5 text-sm font-medium text-fg">{it.value}</div>
         </div>

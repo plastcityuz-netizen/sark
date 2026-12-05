@@ -76,6 +76,11 @@ async function main(): Promise<void> {
   check('GET /dashboard/series?granularity=day', series.series.granularity === 'day' && series.series.points.length > 0);
   const weekly = data<{ series: { granularity: string } }>((await call('/api/dashboard/series?period=year&granularity=week', {}, director)).body);
   check('GET /dashboard/series?granularity=week', weekly.series.granularity === 'week');
+  const custom = data<{ period: { from: string; to: string }; series: { granularity: string; points: Array<{ key: string }> } }>(
+    (await call('/api/dashboard/series?period=custom&from=2026-11-01&to=2026-11-30&granularity=day', {}, director)).body,
+  );
+  const inRange = custom.series.points.length > 0 && custom.series.points.every((p) => p.key >= '2026-11-01' && p.key <= '2026-11-30');
+  check('GET /dashboard/series?from&to — o‘z davri', custom.period.from === '2026-11-01' && custom.period.to === '2026-11-30' && custom.series.granularity === 'day' && inRange, `${custom.series.points.length} nuqta`);
 
   /* ── AI ── */
   console.log('\n■ AI CFO');

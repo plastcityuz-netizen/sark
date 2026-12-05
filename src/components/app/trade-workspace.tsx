@@ -51,7 +51,7 @@ export async function TradeWorkspace({ type, searchParams }: { type: 'sales' | '
   const avg = invoices.length ? total / invoices.length : 0;
 
   const invoiceColumns = [
-    { key: 'number', header: 'Raqam', render: (r: InvoiceRow) => <Link href={`/invoices/${r.id}`} className="font-medium text-brand hover:underline">{r.number}</Link> },
+    { key: 'number', header: 'Raqam', render: (r: InvoiceRow) => <Link href={`/invoices/${r.id}`} className="font-medium whitespace-nowrap text-brand transition hover:text-brand-hover">{r.number}</Link> },
     { key: 'date', header: 'Sana', render: (r: InvoiceRow) => dateUz(r.date) },
     { key: 'cp', header: isSales ? 'Mijoz' : 'Ta’minotchi', render: (r: InvoiceRow) => <span className="line-clamp-1">{r.counterparty_name ?? '—'}</span> },
     { key: 'due', header: 'Muddat', hideOnMobile: true, render: (r: InvoiceRow) => <span className={r.status !== 'paid' && r.due_date < today ? 'font-medium text-danger' : ''}>{dateUz(r.due_date)}</span> },
@@ -61,7 +61,7 @@ export async function TradeWorkspace({ type, searchParams }: { type: 'sales' | '
   ];
 
   const orderColumns = [
-    { key: 'number', header: 'Raqam', render: (r: OrderRow) => <Link href={`/orders/${r.id}`} className="font-medium text-brand hover:underline">{r.number}</Link> },
+    { key: 'number', header: 'Raqam', render: (r: OrderRow) => <Link href={`/orders/${r.id}`} className="font-medium whitespace-nowrap text-brand transition hover:text-brand-hover">{r.number}</Link> },
     { key: 'date', header: 'Sana', render: (r: OrderRow) => dateUz(r.date) },
     { key: 'cp', header: isSales ? 'Mijoz' : 'Ta’minotchi', render: (r: OrderRow) => <span className="line-clamp-1">{r.counterparty_name ?? '—'}</span> },
     { key: 'delivery', header: 'Yetkazish', hideOnMobile: true, render: (r: OrderRow) => dateUz(r.delivery_date) },
@@ -85,7 +85,7 @@ export async function TradeWorkspace({ type, searchParams }: { type: 'sales' | '
         subtitle={isSales ? 'Sotuv hisob-fakturalari, buyurtmalar, mijozlar va debitorlik' : 'Xarid hisob-fakturalari, buyurtmalar, ta’minotchilar va kreditorlik'}
         actions={
           <>
-            <a href={exportUrl('invoices', 'xlsx', { type, from, to })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2">
+            <a href={exportUrl('invoices', 'xlsx', { type, from, to })} className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition">
               <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
             </a>
             {canManage && (
@@ -95,7 +95,7 @@ export async function TradeWorkspace({ type, searchParams }: { type: 'sales' | '
                 counterparties={isSales ? customerOptions(db, companyId) : supplierOptions(db, companyId)}
                 products={productOptions(db, companyId, isSales ? 'sale_price' : 'cost_price')}
                 warehouses={warehouseOptions(db, companyId)}
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><FilePlus2 className="h-3.5 w-3.5" /> Yangi hisob-faktura</span>}
+                trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><FilePlus2 className="h-3.5 w-3.5" /> Yangi hisob-faktura</span>}
               />
             )}
           </>
@@ -128,7 +128,7 @@ export async function TradeWorkspace({ type, searchParams }: { type: 'sales' | '
         )}
       </Card>
       <p className="text-[11px] text-fg-subtle">
-        To‘langan: {moneyShort(paid)} · Barcha hisob-fakturalar: <Link href={`/invoices?type=${type}`} className="text-brand hover:underline">/invoices?type={type}</Link>
+        To‘langan: {moneyShort(paid)} · Barcha hisob-fakturalar: <Link href={`/invoices?type=${type}`} className="text-brand transition hover:text-brand-hover">/invoices?type={type}</Link>
       </p>
     </div>
   );

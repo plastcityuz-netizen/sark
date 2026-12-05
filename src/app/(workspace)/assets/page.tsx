@@ -44,9 +44,9 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
         subtitle="Bino, uskuna va transport: qiymat, amortizatsiya va hisobdan chiqarish"
         actions={canManage ? (
           <>
-            <FormModal trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><Calculator className="h-3.5 w-3.5" /> Amortizatsiya hisoblash</span>} title="Amortizatsiya" fields={[{ name: 'month', label: 'Oy', type: 'month', required: true, defaultValue: today.slice(0, 7), full: true }]} endpoint="/assets/depreciate" size="sm" submitLabel="Hisoblash" />
+            <FormModal trigger={<span className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Calculator className="h-3.5 w-3.5" /> Amortizatsiya hisoblash</span>} title="Amortizatsiya" fields={[{ name: 'month', label: 'Oy', type: 'month', required: true, defaultValue: today.slice(0, 7), full: true }]} endpoint="/assets/depreciate" size="sm" submitLabel="Hisoblash" />
             <FormModal
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi vosita</span>}
+              trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi vosita</span>}
               title="Asosiy vosita qo‘shish"
               fields={[
                 { name: 'name', label: 'Nomi', required: true, full: true },
@@ -97,7 +97,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
           rowKey={(a) => a.id}
           empty="Asosiy vositalar yo‘q"
         />
-        <p className="mt-2 text-[11px] text-fg-subtle">Amortizatsiya to‘g‘ri chiziqli usulda, har oy bir marta hisoblanadi. <Link href="/accounting?tab=journal" className="text-brand hover:underline">Provodkalar</Link>.</p>
+        <p className="mt-2 text-[11px] text-fg-subtle">Amortizatsiya to‘g‘ri chiziqli usulda, har oy bir marta hisoblanadi. <Link href="/accounting?tab=journal" className="text-brand transition hover:text-brand-hover">Provodkalar</Link>.</p>
       </Card>
     </div>
   );

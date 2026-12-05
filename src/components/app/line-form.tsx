@@ -189,12 +189,12 @@ export function DocumentForm({
     );
   }
 
-  const input = 'h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-[13px] text-fg focus:border-brand focus:outline-none';
+  const input = 'field h-9 w-full rounded-xl px-2.5 pr-7 text-[13px] text-fg';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/45" onClick={close} />
-      <form onSubmit={submit} className="animate-fade relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={close} />
+      <form role="dialog" aria-modal="true" onSubmit={submit} className="popover animate-fade relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl">
         <div className="border-b border-border px-5 py-3.5">
           <h2 className="text-sm font-semibold text-fg">
             {mode === 'invoice' ? (type === 'sales' ? 'Yangi sotuv hisob-fakturasi' : 'Yangi xarid hisob-fakturasi') : type === 'sales' ? 'Yangi sotuv buyurtmasi' : 'Yangi xarid buyurtmasi'}
@@ -205,7 +205,7 @@ export function DocumentForm({
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+            <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -318,7 +318,7 @@ export function DocumentForm({
               <tfoot className="bg-surface-2/60">
                 <tr>
                   <td colSpan={4} className="px-3 py-2">
-                    <button type="button" onClick={addLine} className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline">
+                    <button type="button" onClick={addLine} className="inline-flex items-center gap-1 text-xs font-medium text-brand transition hover:text-brand-hover">
                       <Plus className="h-3.5 w-3.5" /> Qator qo‘shish
                     </button>
                   </td>
@@ -347,27 +347,27 @@ export function DocumentForm({
             />
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-2/50 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">
           {createdOrderId ? (
             <>
-              <button type="button" onClick={close} className="h-9 rounded-lg px-3 text-[13px] text-fg-muted hover:bg-surface-2">
+              <button type="button" onClick={close} className="h-9 rounded-xl px-3 text-[13px] text-fg-muted hover:bg-surface-2">
                 Yopish
               </button>
               {uploadError && photoFile && (
-                <button type="button" onClick={() => void uploadPhoto(createdOrderId, photoFile)} disabled={progress !== null} className="h-9 rounded-lg border border-border px-3 text-[13px] font-medium text-fg hover:bg-surface-2 disabled:opacity-60">
+                <button type="button" onClick={() => void uploadPhoto(createdOrderId, photoFile)} disabled={progress !== null} className="btn-secondary h-9 rounded-full px-3 text-[13px] font-medium text-fg disabled:opacity-60 transition">
                   Qayta urinish
                 </button>
               )}
-              <button type="button" onClick={() => { close(); router.push(`/orders/${createdOrderId}`); }} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand hover:bg-brand-hover">
+              <button type="button" onClick={() => { close(); router.push(`/orders/${createdOrderId}`); }} className="btn-primary h-9 rounded-full px-4 text-[13px] font-medium transition">
                 Buyurtmaga o‘tish
               </button>
             </>
           ) : (
             <>
-              <button type="button" onClick={close} className="h-9 rounded-lg px-3 text-[13px] text-fg-muted hover:bg-surface-2">
+              <button type="button" onClick={close} className="h-9 rounded-xl px-3 text-[13px] text-fg-muted hover:bg-surface-2">
                 Bekor qilish
               </button>
-              <button type="submit" disabled={loading || progress !== null} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand hover:bg-brand-hover disabled:opacity-60">
+              <button type="submit" disabled={loading || progress !== null} className="btn-primary h-9 rounded-full px-4 text-[13px] font-medium disabled:opacity-60 transition">
                 {loading ? 'Saqlanmoqda…' : progress !== null ? `Rasm yuklanmoqda… ${progress}%` : 'Saqlash'}
               </button>
             </>

@@ -46,7 +46,7 @@ const TYPE_TONE: Record<string, 'brand' | 'info' | 'success' | 'warning' | 'neut
 };
 const PAGE_SIZE = 25;
 type SearchParams = Record<string, string | string[] | undefined>;
-const chip = 'inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-medium text-fg transition hover:bg-surface-2';
+const chip = 'btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition';
 
 export default async function InventoryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
@@ -144,7 +144,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
             </a>
             {canManage && (
-              <WarehouseModal types={typeChoices} branches={branches} managers={managers} trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi ombor</span>} />
+              <WarehouseModal types={typeChoices} branches={branches} managers={managers} trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi ombor</span>} />
             )}
           </>
         }
@@ -215,7 +215,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                             types={typeChoices}
                             branches={branches}
                             managers={managers}
-                            trigger={<button type="button" className="rounded-lg p-2 text-fg-subtle hover:bg-surface-2 hover:text-fg" aria-label={`${c.name} omborini tahrirlash`}><Pencil className="h-3.5 w-3.5" /></button>}
+                            trigger={<button type="button" className="rounded-xl p-2 text-fg-subtle hover:bg-surface-2 hover:text-fg" aria-label={`${c.name} omborini tahrirlash`}><Pencil className="h-3.5 w-3.5" /></button>}
                           />
                         </div>
                       )}
@@ -261,7 +261,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[11px] text-fg-subtle">
                       <span>Oxirgi 7 kunda {c.movements7d} ta harakat</span>
-                      <a href={`/inventory?tab=receipt&warehouseId=${c.id}`} className="inline-flex items-center gap-1 text-brand hover:underline">
+                      <a href={`/inventory?tab=receipt&warehouseId=${c.id}`} className="inline-flex items-center gap-1 text-brand transition hover:text-brand-hover">
                         Qabul qilish
                         <ArrowRight className="h-3 w-3" aria-hidden />
                       </a>
@@ -277,7 +277,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               <h3 className="text-sm font-semibold text-fg">
                 Qoldiqlar{selectedWarehouse ? ` — ${selectedWarehouse.name}` : ' — barcha omborlar'}
               </h3>
-              <a href={`/inventory?tab=counts${warehouseId ? `&warehouseId=${warehouseId}` : ''}`} className="inline-flex items-center gap-1 text-xs text-brand hover:underline">
+              <a href={`/inventory?tab=counts${warehouseId ? `&warehouseId=${warehouseId}` : ''}`} className="inline-flex items-center gap-1 text-xs text-brand transition hover:text-brand-hover">
                 Inventarizatsiya
                 <ArrowRight className="h-3 w-3" aria-hidden />
               </a>
@@ -396,7 +396,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               <StockCountForm
                 warehouses={whOptions}
                 products={countProducts}
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><ClipboardCheck className="h-3.5 w-3.5" /> Yangi inventarizatsiya</span>}
+                trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><ClipboardCheck className="h-3.5 w-3.5" /> Yangi inventarizatsiya</span>}
               />
             )}
           </div>
@@ -489,7 +489,7 @@ function HistoryCard({
                   {m.counterparty_name && <div className="text-fg-muted">{m.counterparty_name}</div>}
                   {m.journal_number && <div className="text-fg-subtle">Provodka {m.journal_number}</div>}
                   {docs.map((d) => (
-                    <a key={d.id} href={`/api/stock/documents/${d.id}`} target="_blank" rel="noreferrer" className="block truncate text-brand hover:underline">
+                    <a key={d.id} href={`/api/stock/documents/${d.id}`} target="_blank" rel="noreferrer" className="block truncate text-brand transition hover:text-brand-hover">
                       {d.filename}
                     </a>
                   ))}

@@ -45,7 +45,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           <>
             {tab === 'projects' && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi loyiha</span>}
+                trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi loyiha</span>}
                 title="Yangi loyiha"
                 fields={[
                   { name: 'name', label: 'Nomi', required: true, full: true },
@@ -62,7 +62,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             )}
             {tab === 'tasks' && projects.length > 0 && (
               <FormModal
-                trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Vazifa</span>}
+                trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Vazifa</span>}
                 title="Yangi vazifa"
                 fields={[
                   { name: 'title', label: 'Vazifa', required: true, full: true },
@@ -90,7 +90,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         <Card className="p-4">
           <DataTable
             columns={[
-              { key: 'name', header: 'Loyiha', render: (p: Project) => <Link href={`/projects/${p.id}`} className="font-medium text-brand hover:underline">{p.name}</Link> },
+              { key: 'name', header: 'Loyiha', render: (p: Project) => <Link href={`/projects/${p.id}`} className="font-medium text-brand transition hover:text-brand-hover">{p.name}</Link> },
               { key: 'customer', header: 'Mijoz', render: (p: Project) => p.customer_name ?? '—' },
               { key: 'manager', header: 'Rahbar', hideOnMobile: true, render: (p: Project) => p.manager_name ?? '—' },
               { key: 'dates', header: 'Muddat', hideOnMobile: true, render: (p: Project) => `${dateUz(p.start_date)} — ${dateUz(p.end_date)}` },

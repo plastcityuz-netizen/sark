@@ -116,20 +116,20 @@ export function PaymentForm({
     );
   }
 
-  const input = 'h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-[13px] text-fg focus:border-brand focus:outline-none';
+  const input = 'field h-9 w-full rounded-xl px-2.5 pr-7 text-[13px] text-fg';
   const label = 'mb-1 block text-xs font-medium text-fg-muted';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/45" onClick={() => setOpen(false)} />
-      <form onSubmit={submit} className="animate-fade relative z-10 flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
+      <form role="dialog" aria-modal="true" onSubmit={submit} className="popover animate-fade relative z-10 flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl">
         <div className="border-b border-border px-5 py-3.5">
           <h2 className="text-sm font-semibold text-fg">Yangi to‘lov</h2>
           <p className="mt-0.5 text-xs text-fg-muted">Kirim, chiqim yoki hisoblar o‘rtasida o‘tkazma.</p>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
+            <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -272,11 +272,11 @@ export function PaymentForm({
             </div>
           )}
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border bg-surface-2/50 px-5 py-3">
-          <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-lg px-3 text-[13px] text-fg-muted hover:bg-surface-2">
+        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+          <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-xl px-3 text-[13px] text-fg-muted hover:bg-surface-2">
             Bekor qilish
           </button>
-          <button type="submit" disabled={loading} className="h-9 rounded-lg bg-brand px-4 text-[13px] font-medium text-on-brand hover:bg-brand-hover disabled:opacity-60">
+          <button type="submit" disabled={loading} className="btn-primary h-9 rounded-full px-4 text-[13px] font-medium disabled:opacity-60 transition">
             {loading ? 'Saqlanmoqda…' : 'Saqlash'}
           </button>
         </div>

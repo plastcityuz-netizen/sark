@@ -30,7 +30,7 @@ export default async function PayrollDetailPage({ params }: { params: Promise<{ 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <Link href="/hr?tab=payroll" className="rounded-lg border border-border p-2 text-fg-muted hover:bg-surface-2"><ArrowLeft className="h-4 w-4" /></Link>
+        <Link href="/hr?tab=payroll" className="btn-secondary rounded-full p-2 text-fg-muted transition"><ArrowLeft className="h-4 w-4" /></Link>
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold text-fg">{run.number}</h1>

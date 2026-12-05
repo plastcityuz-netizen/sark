@@ -42,7 +42,7 @@ export default async function ApprovalDetailPage({ params }: { params: Promise<{
         subtitle={`${a.number} · ${a.type_label}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/approvals" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><ArrowLeft className="h-3.5 w-3.5" /> Orqaga</Link>
+            <Link href="/approvals" className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><ArrowLeft className="h-3.5 w-3.5" /> Orqaga</Link>
             {canDecide && (
               <>
                 <ActionButton endpoint={`/approvals/${a.id}/decide`} body={{ decision: 'approved' }} label="Tasdiqlash" variant="success" icon={<Check className="h-4 w-4" />} confirm="So‘rov tasdiqlansinmi?" />
@@ -67,7 +67,7 @@ export default async function ApprovalDetailPage({ params }: { params: Promise<{
             { label: 'Qaror sanasi', value: a.decided_at ? dateTimeUz(a.decided_at) : '—' },
           ]}
         />
-        {a.description && <p className="mt-3 rounded-lg bg-surface-2/60 px-3 py-2 text-xs text-fg">{a.description}</p>}
+        {a.description && <p className="mt-3 rounded-xl bg-surface-2/60 px-3 py-2 text-xs text-fg">{a.description}</p>}
         {a.decision_note && <p className="mt-2 text-xs text-fg-muted">Qaror izohi: {a.decision_note}</p>}
       </Card>
 

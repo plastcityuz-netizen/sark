@@ -203,7 +203,7 @@ export function CompanySettingsForm({
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      {error && <div className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
+      {error && <div className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
       <div>
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-fg-subtle">Kompaniya</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -402,7 +402,7 @@ export function BranchesManager({ branches, canManage }: { branches: BranchRow[]
         }
       >
         <form id="branch-form" onSubmit={save} className="space-y-3">
-          {error && <div className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
+          {error && <div className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
           <Field label="Nomi" required>
             <Input value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} required placeholder="Chilonzor filiali" />
           </Field>
@@ -508,7 +508,7 @@ export function UsersManager({
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Ism, email yoki rol bo‘yicha qidirish…"
           aria-label="Foydalanuvchilarni qidirish"
-          className="h-8 w-full max-w-xs rounded-lg border border-border bg-surface px-2.5 text-xs text-fg placeholder:text-fg-subtle focus:border-brand focus:outline-none"
+          className="field h-8 w-full max-w-xs rounded-xl px-2.5 text-xs text-fg placeholder:text-fg-subtle"
         />
         <span className="text-[11px] text-fg-subtle">{visible.length} / {rows.length}</span>
       </div>

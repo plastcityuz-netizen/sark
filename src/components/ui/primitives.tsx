@@ -64,7 +64,7 @@ export function PageHeader({
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-light tracking-tight text-fg sm:text-[26px]">{title}</h1>
+          <h1 className="text-xl font-medium tracking-tight text-fg sm:text-[27px]">{title}</h1>
           {badge}
         </div>
         {subtitle && <p className="mt-1 text-sm text-fg-muted">{subtitle}</p>}
@@ -91,13 +91,13 @@ export function KpiCard({
   const toneMap: Record<string, Tone> = { good: 'success', stable: 'info', attention: 'warning', bad: 'danger' };
   const positive = delta !== null && delta !== undefined ? (invertDelta ? delta < 0 : delta > 0) : null;
   const body = (
-    <div className="card group relative flex h-full flex-col justify-between p-4 transition hover:border-border-strong">
+    <div className="card card-lift group relative flex h-full flex-col justify-between p-4">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-fg-muted">{label}</span>
         {toneLabel && <Badge tone={toneMap[tone]}>{toneLabel}</Badge>}
       </div>
       <div className="mt-3 flex items-baseline gap-2">
-        <span className="tabular text-lg font-semibold tracking-tight text-fg sm:text-xl">{value}</span>
+        <span className="tabular text-xl font-semibold tracking-tight text-fg sm:text-2xl">{value}</span>
         {icon && <span className="text-fg-subtle">{icon}</span>}
       </div>
       <div className="mt-2 flex min-h-4 items-center gap-1.5 text-[11px]">
@@ -136,7 +136,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 export function Progress({ value, tone = 'brand', className }: { value: number; tone?: Tone; className?: string }) {
   const v = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
   const bar: Record<Tone, string> = {
-    neutral: 'bg-fg-subtle', brand: 'bg-brand', success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger', info: 'bg-info',
+    neutral: 'bg-fg-subtle', brand: 'bg-[linear-gradient(90deg,#a855f7,#f472b6)]', success: 'bg-success', warning: 'bg-warning', danger: 'bg-danger', info: 'bg-info',
   };
   return (
     <div className={cn('h-1.5 w-full overflow-hidden rounded-full bg-surface-3', className)}>
@@ -200,7 +200,7 @@ export function Th({ children, align = 'left', className }: { children?: ReactNo
   return (
     <th
       className={cn(
-        'sticky top-0 z-10 whitespace-nowrap border-b border-border bg-surface-2/80 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle backdrop-blur',
+        'th-glass sticky top-0 z-10 whitespace-nowrap border-b border-border px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle',
         align === 'right' && 'text-right',
         align === 'center' && 'text-center',
         className,
@@ -215,7 +215,7 @@ export function Td({ children, align = 'left', className, colSpan }: { children?
   return (
     <td
       colSpan={colSpan}
-      className={cn('border-b border-border/70 px-3 py-2 align-middle text-[13px] text-fg', align === 'right' && 'text-right', align === 'center' && 'text-center', className)}
+      className={cn('border-b border-border/60 px-3 py-2.5 align-middle text-[13px] text-fg', align === 'right' && 'text-right', align === 'center' && 'text-center', className)}
     >
       {children}
     </td>
@@ -223,7 +223,7 @@ export function Td({ children, align = 'left', className, colSpan }: { children?
 }
 
 export function Tr({ children, className, href }: { children: ReactNode; className?: string; href?: string }) {
-  return <tr className={cn('transition-colors hover:bg-surface-2/60', href && 'cursor-pointer', className)}>{children}</tr>;
+  return <tr className={cn('transition-colors hover:bg-surface-2', href && 'cursor-pointer', className)}>{children}</tr>;
 }
 
 export function KeyValue({ items }: { items: Array<{ label: string; value: ReactNode }> }) {

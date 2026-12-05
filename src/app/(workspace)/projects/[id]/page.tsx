@@ -68,7 +68,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/projects" className="rounded-lg border border-border p-2 text-fg-muted hover:bg-surface-2" aria-label="Orqaga">
+          <Link href="/projects" className="btn-secondary rounded-full p-2 text-fg-muted transition" aria-label="Orqaga">
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
@@ -86,7 +86,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         {canManage && (
           <FormModal
             trigger={
-              <span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover">
+              <span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition">
                 <Plus className="h-3.5 w-3.5" /> Vazifa
               </span>
             }
@@ -169,7 +169,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           <CardHeader title="Hisob-fakturalar" subtitle={`${invoices.length} ta`} />
           <DataTable
             columns={[
-              { key: 'number', header: 'Raqam', render: (i: InvoiceRow) => <Link href={`/invoices/${i.id}`} className="font-medium text-brand hover:underline">{i.number}</Link> },
+              { key: 'number', header: 'Raqam', render: (i: InvoiceRow) => <Link href={`/invoices/${i.id}`} className="font-medium text-brand transition hover:text-brand-hover">{i.number}</Link> },
               { key: 'date', header: 'Sana', render: (i: InvoiceRow) => dateUz(i.date) },
               { key: 'status', header: 'Holat', render: (i: InvoiceRow) => <Badge tone={i.status === 'paid' ? 'success' : i.status === 'void' ? 'danger' : i.status === 'draft' ? 'neutral' : 'info'}>{INVOICE_STATUS_LABELS[i.status] ?? i.status}</Badge> },
               { key: 'total', header: 'Summa', align: 'right', render: (i: InvoiceRow) => <span className="tabular font-medium">{money(i.total)}</span> },

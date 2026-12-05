@@ -47,7 +47,7 @@ export default async function TaxesPage() {
         actions={canManage ? (
           <>
             <FormModal
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><Calculator className="h-3.5 w-3.5" /> Hisoblash</span>}
+              trigger={<span className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Calculator className="h-3.5 w-3.5" /> Hisoblash</span>}
               title="Soliq davrini hisoblash"
               fields={[{ name: 'month', label: 'Oy', type: 'month', required: true, defaultValue: today.slice(0, 7), full: true }]}
               endpoint="/taxes/calculate"
@@ -55,7 +55,7 @@ export default async function TaxesPage() {
               submitLabel="Hisoblash"
             />
             <FormModal
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Wallet className="h-3.5 w-3.5" /> Soliq to‘lash</span>}
+              trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Wallet className="h-3.5 w-3.5" /> Soliq to‘lash</span>}
               title="Soliq to‘lovi"
               fields={[
                 { name: 'taxPeriodId', label: 'Davr', type: 'select', required: true, options: periods.filter((p) => p.status !== 'paid').map((p) => ({ value: p.id, label: `${TAX_TYPE_LABELS[p.tax_type] ?? p.tax_type} — ${monthUz(p.period_start.slice(0, 7))} (${moneyShort(p.tax_amount - p.paid_amount)})` })) },

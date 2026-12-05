@@ -42,7 +42,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
         subtitle={`${doc.number} · ${DOCUMENT_CATEGORY_LABELS[doc.category] ?? doc.category}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/documents" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg hover:bg-surface-2"><ArrowLeft className="h-3.5 w-3.5" /> Orqaga</Link>
+            <Link href="/documents" className="btn-secondary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><ArrowLeft className="h-3.5 w-3.5" /> Orqaga</Link>
             {canManage && Object.entries(DOCUMENT_STATUS_LABELS)
               .filter(([value]) => value !== doc.status)
               .map(([value, label]) => (

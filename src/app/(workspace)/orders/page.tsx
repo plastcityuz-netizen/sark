@@ -34,7 +34,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const total = rows.reduce((a, r) => a + r.total, 0);
 
   const columns: Array<Column<OrderRow>> = [
-    { key: 'number', header: 'Raqam', render: (r) => <Link href={`/orders/${r.id}`} className="font-medium text-brand hover:underline">{r.number}</Link> },
+    { key: 'number', header: 'Raqam', render: (r) => <Link href={`/orders/${r.id}`} className="font-medium text-brand transition hover:text-brand-hover">{r.number}</Link> },
     { key: 'date', header: 'Sana', render: (r) => dateUz(r.date) },
     { key: 'cp', header: type === 'sales' ? 'Mijoz' : 'Ta’minotchi', render: (r) => <span className="line-clamp-1">{r.counterparty_name ?? '—'}</span> },
     { key: 'delivery', header: 'Yetkazish', hideOnMobile: true, render: (r) => dateUz(r.delivery_date) },
@@ -58,7 +58,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             defaultBranchId={info.branchId ?? ''}
             companyName={info.company.name}
             employeeName={info.user.fullName}
-            trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><Plus className="h-3.5 w-3.5" /> Yangi buyurtma</span>}
+            trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi buyurtma</span>}
           />
         ) : undefined}
       />

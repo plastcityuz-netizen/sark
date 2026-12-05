@@ -47,7 +47,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         actions={
           canManage ? (
             <DocumentEditor
-              trigger={<span className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand shadow-sm hover:bg-brand-hover"><FilePlus2 className="h-3.5 w-3.5" /> Yangi hujjat</span>}
+              trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><FilePlus2 className="h-3.5 w-3.5" /> Yangi hujjat</span>}
               categories={Object.entries(DOCUMENT_CATEGORY_LABELS).map(([value, label]) => ({ value, label }))}
               statuses={Object.entries(DOCUMENT_STATUS_LABELS).map(([value, label]) => ({ value, label }))}
               parties={parties}
@@ -63,24 +63,24 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             <span className="mb-1 block text-[11px] text-fg-muted">Qidirish</span>
             <div className="relative">
               <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-fg-subtle" />
-              <input type="search" name="q" defaultValue={search} placeholder="Nomi, raqami yoki teglari" className="h-9 w-full rounded-lg border border-border bg-surface pr-2.5 pl-8 text-xs" />
+              <input type="search" name="q" defaultValue={search} placeholder="Nomi, raqami yoki teglari" className="field h-9 w-full rounded-xl pr-2.5 pl-8 text-xs" />
             </div>
           </label>
           <label className="block">
             <span className="mb-1 block text-[11px] text-fg-muted">Toifa</span>
-            <select name="category" defaultValue={category} className="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs">
+            <select name="category" defaultValue={category} className="field h-9 rounded-xl px-2.5 text-xs pr-8">
               <option value="">Barchasi</option>
               {Object.entries(DOCUMENT_CATEGORY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
           <label className="block">
             <span className="mb-1 block text-[11px] text-fg-muted">Holat</span>
-            <select name="status" defaultValue={status} className="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs">
+            <select name="status" defaultValue={status} className="field h-9 rounded-xl px-2.5 text-xs pr-8">
               <option value="">Barchasi</option>
               {Object.entries(DOCUMENT_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
-          <button type="submit" className="h-9 rounded-lg bg-brand px-3.5 text-xs font-medium text-on-brand hover:bg-brand-hover">Ko‘rsatish</button>
+          <button type="submit" className="btn-primary h-9 rounded-full px-3.5 text-xs font-medium transition">Ko‘rsatish</button>
           {(category || status || search) && <Link href="/documents" className="h-9 px-2 leading-9 text-xs text-fg-muted hover:text-fg">Tozalash</Link>}
         </form>
       </Card>
@@ -94,7 +94,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               header: 'Hujjat',
               render: (d: DocRow) => (
                 <div>
-                  <Link href={`/documents/${d.id}`} className="font-medium text-brand hover:underline">{d.title}</Link>
+                  <Link href={`/documents/${d.id}`} className="font-medium text-brand transition hover:text-brand-hover">{d.title}</Link>
                   <div className="text-[11px] text-fg-subtle">
                     {d.counterparty_name ?? 'Kompaniya ichki hujjati'}
                     {d.tags ? ` · ${d.tags}` : ''}

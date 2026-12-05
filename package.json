@@ -21,6 +21,7 @@
     "@types/three": "0.187.0",
     "better-sqlite3": "13.2.0",
     "exceljs": "4.4.0",
+    "geist": "1.9.2",
     "jose": "6.2.19",
     "jspdf": "4.2.1",
     "jspdf-autotable": "5.0.9",

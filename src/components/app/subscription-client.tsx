@@ -266,8 +266,8 @@ export function SubscriptionClient({
       </Card>
 
       {/* ── promo ── */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-brand/40 bg-gradient-to-r from-brand-soft to-surface p-4 sm:flex-row sm:items-center">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-on-brand">
+      <div className="card flex flex-col gap-3 border-brand/40 bg-[linear-gradient(90deg,rgb(155_92_255/0.16),rgb(244_114_182/0.06)_60%,transparent)] p-4 sm:flex-row sm:items-center">
+        <span className="btn-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
           <Tag className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -286,7 +286,7 @@ export function SubscriptionClient({
             onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
             placeholder="Promo-kod"
             aria-label="Promo-kod"
-            className="h-9 w-36 rounded-lg border border-border bg-surface px-3 text-xs uppercase text-fg placeholder:text-fg-subtle focus:border-brand focus:outline-none"
+            className="field h-9 w-36 rounded-xl px-3 text-xs uppercase text-fg placeholder:text-fg-subtle"
           />
           <Button size="sm" variant="secondary" onClick={() => void applyPromo()}>
             Qo‘llash
@@ -302,12 +302,12 @@ export function SubscriptionClient({
             Yillik to‘lovda 2 oy bepul{savings > 0 ? ` — ${subscription.plan.name} uchun ${money(savings)} tejash` : ''}.
           </p>
         </div>
-        <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+        <div className="segmented inline-flex p-0.5">
           {(['monthly', 'yearly'] as const).map((b) => (
             <button
               key={b}
               onClick={() => setBilling(b)}
-              className={cn('rounded-lg px-3 py-1.5 text-xs font-medium transition', billing === b ? 'bg-brand text-on-brand' : 'text-fg-muted hover:text-fg')}
+              className={cn('px-3 py-1.5 text-xs font-medium', billing === b && 'on')}
             >
               {b === 'monthly' ? 'Oylik' : 'Yillik'}
             </button>
@@ -323,12 +323,12 @@ export function SubscriptionClient({
             <div
               key={plan.id}
               className={cn(
-                'relative flex flex-col rounded-2xl border bg-surface p-5 transition',
-                plan.popular ? 'border-brand shadow-[0_0_0_1px_var(--brand)]' : 'border-border',
+                'card relative flex flex-col p-5',
+                plan.popular && 'border-brand/60 shadow-[0_0_0_1px_rgb(168_85_247/0.35),0_0_40px_-18px_rgb(168_85_247/0.8)]',
               )}
             >
               {plan.popular && (
-                <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-semibold text-on-brand">
+                <span className="btn-primary absolute -top-2.5 right-4 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold">
                   <Sparkles className="h-3 w-3" /> Eng ommabop
                 </span>
               )}
@@ -414,8 +414,8 @@ export function SubscriptionClient({
 
       {/* ── checkout ── */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="To‘lovni tasdiqlash">
-          <div className="animate-fade w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="To‘lovni tasdiqlash">
+          <div className="popover animate-fade w-full max-w-md rounded-3xl p-5">
             <div className="flex items-center gap-2.5">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
                 <CreditCard className="h-5 w-5" />
@@ -465,8 +465,8 @@ export function SubscriptionClient({
                       key={x.id}
                       onClick={() => setProvider(x.id)}
                       className={cn(
-                        'h-9 rounded-lg border text-xs font-medium transition',
-                        provider === x.id ? 'border-brand bg-brand-soft text-brand' : 'border-border bg-surface text-fg-muted hover:text-fg',
+                        'h-9 rounded-full border text-xs font-medium transition',
+                        provider === x.id ? 'border-brand bg-brand-soft text-brand' : 'border-border bg-surface-2/60 text-fg-muted hover:text-fg',
                       )}
                     >
                       {x.label}
