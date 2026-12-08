@@ -1,35 +1,38 @@
 'use client';
 
 /**
- * The living background of the whole site: pure black, large soft lights and
- * thin lines of light that drift across the screen like slow waves on water.
+ * The living background of the whole site: pure black and one very thin line of
+ * light. The line comes down from the left, bends softly in the lower left and
+ * then rises across the whole screen to the right. A wide soft glow lies above
+ * it like light spilling from a blade, violet on the left and pink on the
+ * right.
  *
- * Everything is painted on one small canvas (a few hundred pixels wide) that is
- * stretched over the viewport, so the lights stay silky however large the
- * screen is, and a frame costs next to nothing:
+ * The line is always there and only moves: it carries a long swell and a short
+ * ripple that both travel to the right, its bend breathes slowly, and a
+ * highlight glides along it. The motion is slow and calm, like a single wave on
+ * water.
  *
- *  • three "ribbons" — long soft bands of light whose brightness travels along
- *    them, so the light reads as flowing energy;
- *  • seven "waves" — thin neon lines that run from one side of the screen to
- *    the other. Every line carries a long swell and a short ripple that both
- *    travel to the right, a highlight rides along with them, and the whole
- *    field sinks very slowly. Nothing appears or disappears: the lines are
- *    always there, they only move, so the motion reads as one calm current.
+ * How it is painted:
  *
- * The lights are additive (`lighter`), so where they cross they brighten like
- * real light. The ribbons are small pre-rendered sprites that are scaled into
- * place, the lines are a few soft strokes each.
+ *  • the glow is soft, so it is painted on a small canvas behind the scenes
+ *    (a quarter of the size) as a stack of wide, faint strokes, coloured in
+ *    one pass and stretched over the screen — silky, and almost free;
+ *  • the line itself is very thin, so it is painted at screen resolution on
+ *    top: one hairline with two faint halos.
  *
- * The motion is slow (a wave needs about 20 s to cross the screen) and follows
- * the display, up to 60 frames per second. It is only shown where it can be
- * shown smoothly:
+ * The lights are additive (`lighter`) in the night theme, so where the glow is
+ * strongest it reads as real light.
+ *
+ * The motion follows the display, up to 60 frames per second, and is only shown
+ * where it can be shown smoothly:
  *
  *  • "reduce motion" in the system settings → one still picture;
  *  • a browser without hardware graphics (remote desktops, virtual machines,
  *    blocked graphics drivers) → one still picture, because there every frame
  *    of the whole page is drawn by the processor and would stutter;
- *  • a browser that turns out to be too slow anyway → the picture gets smaller
- *    and is refreshed less often, and if that is not enough it stands still.
+ *  • a browser that turns out to be too slow anyway → the glow gets smaller
+ *    and is refreshed less often, and if that is not enough the picture
+ *    stands still.
  *
  * `?aurora=still` in the address always gives a still picture; `?aurora=animate`
  * forces motion on a machine without a graphics card.
@@ -44,100 +47,20 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [
   Math.round(a[1] + (b[1] - a[1]) * t),
   Math.round(a[2] + (b[2] - a[2]) * t),
 ];
-/** 0 below `from`, 1 above `to`, a soft step in between (works in both directions). */
-const soft = (from: number, to: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
 
-/* electric purple · deep violet · bright magenta · neon pink · electric blue · cyan */
+const WHITE: RGB = [255, 255, 255];
+/* electric purple · deep violet · bright magenta · neon pink */
 const PURPLE: RGB = [168, 85, 247];
 const VIOLET: RGB = [109, 40, 217];
 const MAGENTA: RGB = [217, 70, 239];
 const PINK: RGB = [255, 46, 154];
-const BLUE: RGB = [59, 130, 246];
-const CYAN: RGB = [34, 211, 238];
 
-interface Ribbon {
-  /** End points as fractions of the viewport; they wander a little over time. */
-  from: [number, number];
-  to: [number, number];
-  drift: number;
-  /** Height of the wave, as a fraction of the long side. */
-  amp: number;
-  /** Waves along the ribbon, and how fast they travel (cycles per second). */
-  freq: number;
-  wave: number;
-  /** Speed of the brightness that travels along the ribbon. */
-  flow: number;
-  /** Radius of one soft light, as a fraction of the long side. */
-  radius: number;
-  alpha: number;
-  a: RGB;
-  b: RGB;
-  phase: number;
-}
-
-const RIBBONS: Ribbon[] = [
-  { from: [-0.12, 0.88], to: [1.12, 0.08], drift: 0.09, amp: 0.085, freq: 1.35, wave: 0.012, flow: 0.03, radius: 0.2, alpha: 0.1, a: VIOLET, b: PURPLE, phase: 0 },
-  { from: [-0.12, 0.6], to: [1.12, 0.4], drift: 0.11, amp: 0.1, freq: 1.1, wave: -0.009, flow: 0.022, radius: 0.17, alpha: 0.082, a: MAGENTA, b: PINK, phase: 0.37 },
-  { from: [-0.15, 1.04], to: [1.15, -0.08], drift: 0.08, amp: 0.07, freq: 1.6, wave: 0.007, flow: 0.016, radius: 0.26, alpha: 0.058, a: BLUE, b: VIOLET, phase: 0.71 },
-];
-
-interface Wave {
-  /** Where the line sits in the field, 0 = top … 1 = bottom. */
-  offset: number;
-  /** Shifts its waves along the line. Each line is a little ahead of the one above, so the crests line up like a real wave front. */
-  phase: number;
-  /** Size of its waves compared with the others. */
-  amp: number;
-  /** Speed of the highlight that rides the line (screen widths per second) and where it starts. */
-  glint: number;
-  glintPhase: number;
-  alpha: number;
-}
-
-const WAVES: Wave[] = [
-  { offset: 0.0, phase: 0.0, amp: 1.0, glint: 0.046, glintPhase: 0.1, alpha: 0.9 },
-  { offset: 0.15, phase: 0.5, amp: 0.8, glint: 0.037, glintPhase: 0.55, alpha: 0.7 },
-  { offset: 0.29, phase: 1.1, amp: 1.1, glint: 0.05, glintPhase: 0.3, alpha: 1.0 },
-  { offset: 0.43, phase: 1.5, amp: 0.9, glint: 0.041, glintPhase: 0.8, alpha: 0.8 },
-  { offset: 0.57, phase: 2.1, amp: 1.0, glint: 0.047, glintPhase: 0.15, alpha: 1.0 },
-  { offset: 0.71, phase: 2.5, amp: 0.85, glint: 0.035, glintPhase: 0.65, alpha: 0.75 },
-  { offset: 0.86, phase: 3.1, amp: 1.05, glint: 0.049, glintPhase: 0.4, alpha: 0.9 },
-];
-
-/* the lines live on a band that is taller than the screen and sink through it,
-   so a line that leaves at the bottom comes back in at the top out of sight */
-const FIELD = 1.3;
-/** How fast the whole field sinks, in screen heights per second. */
-const TIDE = 1 / 220;
-/** Rise of the lines towards the right, in pixels per pixel. */
-const TILT = 0.22;
-/** The long wave every line carries, and the short one riding on it. */
-const SWELL = { amp: 0.034, freq: 1.1, speed: 0.05 };
-const RIPPLE = { amp: 0.011, freq: 2.7, speed: 0.085 };
-const SEGMENTS = 72;
-/** The glow of a line: several strokes, each wider and fainter than the last. */
-const GLOW: Array<[number, number]> = [
-  [0.046, 0.022],
-  [0.034, 0.032],
-  [0.024, 0.042],
-  [0.015, 0.058],
-  [0.007, 0.08],
-];
-/** The same for the highlight that rides a line. */
-const HALO: Array<[number, number]> = [
-  [0.028, 0.07],
-  [0.016, 0.1],
-  [0.008, 0.14],
-];
-/** Colour of the lines from the left edge of the screen to the right. */
+/** Colour of the line from the left edge of the screen to the right. */
 const LINE_COLOURS: Array<[number, RGB]> = [
   [0, PURPLE],
-  [0.38, MAGENTA],
-  [0.62, PINK],
-  [1, CYAN],
+  [0.2, VIOLET],
+  [0.52, MAGENTA],
+  [1, PINK],
 ];
 
 function colourAt(u: number): RGB {
@@ -152,35 +75,66 @@ function colourAt(u: number): RGB {
   return LINE_COLOURS[LINE_COLOURS.length - 1][1];
 }
 
-const BLOBS = 16;
 const TAU = Math.PI * 2;
-/** Colour steps pre-rendered along a ribbon. */
-const STEPS = 6;
-const SPRITE = 64;
+/** Pieces the line is made of. */
+const SEGMENTS = 96;
 
-/** A soft round light: full strength in the middle, nothing at the rim. */
-function blobSprite(rgb: RGB): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = SPRITE;
-  const g = c.getContext('2d');
-  if (g) {
-    const r = SPRITE / 2;
-    const grad = g.createRadialGradient(r, r, 0, r, r, r);
-    grad.addColorStop(0, css(rgb, 1));
-    grad.addColorStop(0.45, css(rgb, 0.42));
-    grad.addColorStop(1, css(rgb, 0));
-    g.fillStyle = grad;
-    g.fillRect(0, 0, SPRITE, SPRITE);
-  }
-  return c;
-}
+/**
+ * The line's two arms, as fractions of the viewport (y grows downwards): where
+ * the left arm starts, where the arms meet and where the right arm ends. Both
+ * arms continue a little beyond the screen, so the line has no visible ends.
+ * On narrow screens the bend moves towards the middle.
+ */
+const LEFT = { u: -0.06, v: 0.47 };
+const BEND = { u: 0.18, v: 0.75 };
+const RIGHT = { u: 1.06, v: 0.315 };
+/** How softly the two arms meet, in screen heights. */
+const ROUND = 0.035;
+/** The long wave the line carries, and the short one riding on it. */
+const SWELL = { amp: 0.026, freq: 0.85, speed: 0.04 };
+const RIPPLE = { amp: 0.007, freq: 2.4, speed: 0.075 };
+/** Slow breathing of the whole line and of its bend (periods in seconds). */
+const LIFT = { amp: 0.012, period: 41 };
+const BREATH = { u: 0.025, v: 0.015, period: 59 };
+/** Speed of the highlight that glides along the line (screen widths per second). */
+const GLINT = { speed: 0.05, span: 0.11, start: 0.3 };
+
+/**
+ * The glow: forty strokes of the same faint strength, each wider than the last,
+ * so the light grows evenly from nothing to full strength towards the line.
+ * Widths are fractions of the glow unit (see `glowUnit`).
+ */
+const GLOW_WIDTHS = Array.from({ length: 40 }, (_, i) => ((i + 1) / 40) * 0.25);
+/** Strength of one stroke; forty of them add up to three quarters at the line. */
+const GLOW_ALPHA = 0.034;
+/**
+ * How far the glow is lifted above the line, as a share of its width: nearly
+ * all of it lies above the line on the left, and it is centred on the line on
+ * the right.
+ */
+const LEAN = { left: 0.38, right: -0.03 };
+/** The halos around the hairline: width in CSS pixels, strength. */
+const HALO: Array<[number, number]> = [
+  [7, 0.07],
+  [3.5, 0.13],
+  [1.9, 0.22],
+];
+/** The hairline itself, in CSS pixels. */
+const CORE = 1.2;
+/** The bloom around the highlight: width in CSS pixels, strength. */
+const GLINT_HALO: Array<[number, number]> = [
+  [11, 0.1],
+  [6, 0.18],
+  [3, 0.32],
+];
 
 /** How many pictures the pace is judged over. */
 const PAUSES = 8;
 /**
- * Resolution and frame rate of each quality step. The first step follows the
- * display (up to 60 frames per second), the others are 30, 20, 15 and 10; past
- * the last one the picture stands still.
+ * Quality steps. The first step follows the display (up to 60 frames per
+ * second), the others are 30, 20, 15 and 10 and paint a smaller glow; past the
+ * last one the picture stands still. The hairline keeps its sharpness in every
+ * step, because it costs next to nothing.
  */
 const LEVELS = [
   { scale: 1, interval: 15 },
@@ -215,13 +169,25 @@ export function AuroraBackground() {
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d', { alpha: false });
     if (!canvas || !ctx) return;
+    /* the glow is painted here and stretched over the screen */
+    const glow = document.createElement('canvas');
+    const gctx = glow.getContext('2d');
+    if (!gctx) return;
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const isLight = () => document.documentElement.classList.contains('light');
-    const ribbonSprites = RIBBONS.map((r) => Array.from({ length: STEPS }, (_, i) => blobSprite(mix(r.a, r.b, i / (STEPS - 1)))));
+    let vw = 1;
+    let vh = 1;
     let w = 0;
     let h = 0;
-    let lineGradient: CanvasGradient | null = null;
+    let gw = 0;
+    let gh = 0;
+    /** The glow is measured in this share of the long side of a canvas. */
+    let glowUnit = 1;
+    /* all three are made in resize(), which runs before the first picture */
+    let glowGradient: CanvasGradient;
+    let tintGradient: CanvasGradient;
+    let coreGradient: CanvasGradient;
     let level = 0;
     let last = 0;
     let fast = 0;
@@ -231,127 +197,148 @@ export function AuroraBackground() {
     let begun = 0;
     /** The pauses between the last few pictures, in milliseconds. */
     const pauses: number[] = [];
+    /** The line as (x, y) fractions of the screen, for the current picture. */
+    const points = new Float32Array((SEGMENTS + 1) * 2);
     let running = false;
     let raf = 0;
     const start = performance.now();
 
     const resize = () => {
-      const vw = Math.max(1, window.innerWidth);
-      const vh = Math.max(1, window.innerHeight);
-      // about 230 000 pixels at full quality: soft light needs no more
-      const scale = Math.min(0.6, Math.max(0.16, Math.sqrt(230000 / (vw * vh)))) * LEVELS[level].scale;
-      w = Math.max(32, Math.round(vw * scale));
-      h = Math.max(32, Math.round(vh * scale));
+      vw = Math.max(1, window.innerWidth);
+      vh = Math.max(1, window.innerHeight);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // the hairline is painted at (almost) screen resolution: at most 3 million pixels
+      const sharp = Math.min(dpr, Math.sqrt(3_000_000 / (vw * vh)));
+      const lineScale = sharp * Math.max(0.75, LEVELS[level].scale);
+      // the glow is soft: a quarter of that is plenty
+      const glowScale = sharp * 0.25 * LEVELS[level].scale;
+      // on a narrow screen the glow is measured against the short side, so it does not flood the page
+      glowUnit = Math.min(1, (1.25 * Math.min(vw, vh)) / Math.max(vw, vh));
+      w = Math.max(64, Math.round(vw * lineScale));
+      h = Math.max(64, Math.round(vh * lineScale));
+      gw = Math.max(48, Math.round(vw * glowScale));
+      gh = Math.max(48, Math.round(vh * glowScale));
       canvas.width = w;
       canvas.height = h;
-      /* the colour of the lines across the screen, fading out at both edges */
-      const g = ctx.createLinearGradient(0, 0, w, 0);
-      g.addColorStop(0, css(PURPLE, 0));
-      g.addColorStop(0.1, css(PURPLE, 1));
-      g.addColorStop(0.38, css(MAGENTA, 1));
-      g.addColorStop(0.62, css(PINK, 1));
-      g.addColorStop(0.9, css(CYAN, 1));
-      g.addColorStop(1, css(CYAN, 0));
-      lineGradient = g;
+      glow.width = gw;
+      glow.height = gh;
+      /* the colour of the line across the screen */
+      const tinted = (c: CanvasRenderingContext2D, white: number) => {
+        const g = c.createLinearGradient(0, 0, c.canvas.width, 0);
+        for (const [u, rgb] of LINE_COLOURS) g.addColorStop(u, css(mix(rgb, WHITE, white), 1));
+        return g;
+      };
+      glowGradient = tinted(gctx, 0.12);
+      tintGradient = tinted(ctx, 0);
+      coreGradient = tinted(ctx, 0.74);
+    };
+
+    /** Where the line runs at time `t` (seconds), as fractions of the screen. */
+    const trace = (t: number) => {
+      const narrow = Math.min(1, Math.max(0, (1.25 - vw / vh) / 0.8));
+      const uL = LEFT.u;
+      const vL = LEFT.v + 0.05 * narrow + 0.02 * Math.sin((TAU * t) / 43 + 4);
+      const uV = BEND.u + 0.22 * narrow + BREATH.u * Math.sin((TAU * t) / BREATH.period + 0.6);
+      const vV = BEND.v + BREATH.v * Math.sin((TAU * t) / 47 + 2.1);
+      const uR = RIGHT.u;
+      const vR = RIGHT.v - 0.05 * narrow + 0.02 * Math.sin((TAU * t) / 51 + 1);
+      const m1 = (vV - vL) / (uV - uL);
+      const m2 = (vR - vV) / (uR - uV);
+      const lift = LIFT.amp * Math.sin((TAU * t) / LIFT.period);
+      for (let j = 0; j <= SEGMENTS; j++) {
+        const u = uL + ((uR - uL) * j) / SEGMENTS;
+        const a = vL + m1 * (u - uL);
+        const b = vV + m2 * (u - uV);
+        const low = Math.min(a, b);
+        points[j * 2] = u;
+        points[j * 2 + 1] =
+          low -
+          ROUND * Math.log(Math.exp(-(a - low) / ROUND) + Math.exp(-(b - low) / ROUND)) +
+          lift +
+          SWELL.amp * Math.sin(TAU * (u * SWELL.freq - t * SWELL.speed)) +
+          RIPPLE.amp * Math.sin(TAU * (u * RIPPLE.freq - t * RIPPLE.speed) + 1.3);
+      }
+    };
+
+    /** The line on a canvas of the given size, lifted by `lift` (a share of the glow unit). */
+    const path = (c: CanvasRenderingContext2D, width: number, height: number, lift: number | ((u: number) => number) = 0) => {
+      const unit = Math.max(width, height) * glowUnit;
+      c.beginPath();
+      for (let j = 0; j <= SEGMENTS; j++) {
+        const u = points[j * 2];
+        const x = u * width;
+        const y = points[j * 2 + 1] * height - (typeof lift === 'function' ? lift(u) : lift) * unit;
+        if (j) c.lineTo(x, y);
+        else c.moveTo(x, y);
+      }
     };
 
     const draw = (t: number) => {
       const light = isLight();
-      const M = Math.max(w, h);
       const k = light ? 0.42 : 1;
+      trace(t);
 
-      /* the ground: black, easing into dark purple at the top */
+      /* The glow, on the small canvas: white strokes that build up a soft band,
+         then one pass of colour. (The colour is not painted stroke by stroke:
+         forty faint strokes of one gradient leave a visible lattice behind.) */
+      gctx.globalCompositeOperation = 'source-over';
+      gctx.globalAlpha = 1;
+      gctx.clearRect(0, 0, gw, gh);
+      gctx.lineCap = 'round';
+      gctx.lineJoin = 'round';
+      gctx.strokeStyle = '#ffffff';
+      const unit = Math.max(gw, gh) * glowUnit;
+      for (const width of GLOW_WIDTHS) {
+        path(gctx, gw, gh, (u) => (LEAN.left + (LEAN.right - LEAN.left) * Math.min(1, Math.max(0, u))) * width);
+        gctx.globalAlpha = GLOW_ALPHA * k;
+        gctx.lineWidth = width * unit;
+        gctx.stroke();
+      }
+      gctx.globalAlpha = 1;
+      gctx.globalCompositeOperation = 'source-in';
+      gctx.fillStyle = glowGradient;
+      gctx.fillRect(0, 0, gw, gh);
+      gctx.globalCompositeOperation = 'source-over';
+
+      /* the ground and the glow, then the line, at screen resolution */
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
-      const base = ctx.createLinearGradient(0, 0, 0, h);
-      if (light) {
-        base.addColorStop(0, '#f1ecff');
-        base.addColorStop(0.55, '#f6f5fb');
-        base.addColorStop(1, '#f6f5fb');
-      } else {
-        base.addColorStop(0, '#0a0614');
-        base.addColorStop(0.5, '#07050c');
-        base.addColorStop(1, '#050505');
-      }
-      ctx.fillStyle = base;
+      ctx.fillStyle = light ? '#f6f5fb' : '#050505';
       ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(glow, 0, 0, w, h);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      path(ctx, w, h);
+      const px = w / vw; // canvas pixels per CSS pixel
+      ctx.strokeStyle = tintGradient;
+      for (const [width, alpha] of HALO) {
+        ctx.globalAlpha = alpha * (light ? 0.7 : 1);
+        ctx.lineWidth = Math.max(0.8, width * px);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = light ? 0.92 : 1;
+      ctx.strokeStyle = light ? tintGradient : coreGradient;
+      ctx.lineWidth = Math.max(1, CORE * px);
+      ctx.stroke();
 
-      ctx.globalCompositeOperation = light ? 'source-over' : 'lighter';
-
-      /* ribbons of light */
-      RIBBONS.forEach((r, ri) => {
-        const fx = (r.from[0] + r.drift * Math.sin(t * 0.021 + r.phase * 9)) * w;
-        const fy = (r.from[1] + r.drift * Math.cos(t * 0.017 + r.phase * 7)) * h;
-        const tx = (r.to[0] + r.drift * Math.cos(t * 0.019 + r.phase * 5)) * w;
-        const ty = (r.to[1] + r.drift * Math.sin(t * 0.023 + r.phase * 11)) * h;
-        const len = Math.hypot(tx - fx, ty - fy) || 1;
-        const nx = -(ty - fy) / len;
-        const ny = (tx - fx) / len;
-        for (let i = 0; i < BLOBS; i++) {
-          const s = i / (BLOBS - 1);
-          const edge = Math.pow(Math.sin(Math.PI * s), 0.7);
-          const wave = Math.sin(TAU * (s * r.freq - t * r.wave + r.phase));
-          const glow = 0.5 + 0.5 * Math.sin(TAU * (s * 1.3 - t * r.flow + r.phase * 3));
-          const x = fx + (tx - fx) * s + nx * wave * r.amp * M;
-          const y = fy + (ty - fy) * s + ny * wave * r.amp * M;
-          const rad = r.radius * M * (0.62 + 0.38 * Math.sin(Math.PI * s)) * (0.85 + 0.15 * glow);
-          ctx.globalAlpha = r.alpha * k * edge * (0.45 + 0.55 * glow);
-          ctx.drawImage(ribbonSprites[ri][Math.round(s * (STEPS - 1))], x - rad, y - rad, rad * 2, rad * 2);
-        }
-      });
-
-      /* lines of light, drifting like waves */
-      if (lineGradient) {
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        for (const wv of WAVES) {
-          const cy = ((((wv.offset + t * TIDE) % 1) + 1) % 1) * FIELD - (FIELD - 1) / 2;
-          const a = wv.alpha * k * soft(-0.06, 0.08, cy) * soft(1.06, 0.92, cy);
-          if (a < 0.01) continue;
-          ctx.beginPath();
-          for (let j = 0; j <= SEGMENTS; j++) {
-            const x = ((j / SEGMENTS) * 1.16 - 0.08) * w; // from a little left of the screen to a little right of it
-            const u = x / w;
-            const y =
-              cy * h -
-              TILT * (x - w / 2) +
-              SWELL.amp * M * wv.amp * Math.sin(TAU * (u * SWELL.freq - t * SWELL.speed) + wv.phase) +
-              RIPPLE.amp * M * wv.amp * Math.sin(TAU * (u * RIPPLE.freq - t * RIPPLE.speed) + wv.phase * 1.7);
-            if (j === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.strokeStyle = lineGradient;
-          for (const [gw, ga] of GLOW) {
-            ctx.globalAlpha = a * ga;
-            ctx.lineWidth = gw * M;
-            ctx.stroke();
-          }
-          ctx.globalAlpha = a * 0.62;
-          ctx.lineWidth = 0.0022 * M;
-          ctx.stroke();
-
-          /* a highlight that rides the wave */
-          const gx = ((((t * wv.glint + wv.glintPhase) % 1.5) + 1.5) % 1.5 - 0.25) * w;
-          const span = 0.15 * w;
-          const c = colourAt(gx / w);
-          const hot = light ? c : mix(c, [255, 255, 255], 0.65);
-          const glint = ctx.createLinearGradient(gx - span, 0, gx + span, 0);
-          glint.addColorStop(0, css(hot, 0));
-          glint.addColorStop(0.5, css(hot, 1));
-          glint.addColorStop(1, css(hot, 0));
-          ctx.strokeStyle = glint;
-          for (const [hw, ha] of HALO) {
-            ctx.globalAlpha = a * ha;
-            ctx.lineWidth = hw * M;
-            ctx.stroke();
-          }
-          ctx.globalAlpha = a * 0.95;
-          ctx.lineWidth = 0.0034 * M;
-          ctx.stroke();
-        }
+      /* a highlight that glides along the line */
+      const gx = (((((t * GLINT.speed + GLINT.start) % 1.5) + 1.5) % 1.5) - 0.25) * w;
+      const span = GLINT.span * w;
+      const c = colourAt(gx / w);
+      const hot = light ? c : mix(c, WHITE, 0.82);
+      const glint = ctx.createLinearGradient(gx - span, 0, gx + span, 0);
+      glint.addColorStop(0, css(hot, 0));
+      glint.addColorStop(0.5, css(hot, 1));
+      glint.addColorStop(1, css(hot, 0));
+      ctx.strokeStyle = glint;
+      for (const [width, alpha] of GLINT_HALO) {
+        ctx.globalAlpha = alpha * (light ? 0.6 : 1);
+        ctx.lineWidth = Math.max(1, width * px);
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
+      ctx.lineWidth = Math.max(1, (CORE + 0.5) * px);
+      ctx.stroke();
     };
 
     const paint = () => draw((performance.now() - start) / 1000);
