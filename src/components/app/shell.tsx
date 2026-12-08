@@ -13,6 +13,7 @@ import { api, ApiError } from '@/lib/api-client';
 import { useToast } from '@/components/ui/controls';
 import { Avatar } from '@/components/ui/primitives';
 import { isNavActive, pageTitle, visibleNav, type NavItem } from './nav';
+import { BrandLogo } from './brand';
 import { ThemeProvider, ThemeToggle } from './theme';
 
 export interface ShellUser {
@@ -55,11 +56,8 @@ export function AppShell({
   const sidebar = (
     <nav className="flex h-full flex-col">
       <div className="flex h-16 shrink-0 items-center gap-2 px-4">
-        <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden className="btn-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-bold">B</span>
-          <span className="truncate text-[15px] font-semibold tracking-tight text-fg">
-            Balans <span className="text-gradient">AI</span>
-          </span>
+        <Link href="/dashboard" className="flex min-w-0 items-center" aria-label="FINEXPERT — boshqaruv paneli">
+          <BrandLogo className="h-7" />
         </Link>
         {company.isDemo && (
           <span className="shrink-0 rounded-full border border-warning/25 bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">Demo</span>

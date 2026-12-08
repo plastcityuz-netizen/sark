@@ -6,7 +6,7 @@ import { ToastProvider } from '@/components/ui/controls';
 import { AuroraBackground } from '@/components/app/aurora';
 
 export const metadata: Metadata = {
-  title: { default: 'Balans AI — moliyaviy boshqaruv platformasi', template: '%s · Balans AI' },
+  title: { default: 'FINEXPERT — moliyaviy boshqaruv platformasi', template: '%s · FINEXPERT' },
   description: 'Buxgalteriya, ombor, ishlab chiqarish, HR va soliq hisobotlarini sun’iy intellekt yordamida boshqaring.',
 };
 

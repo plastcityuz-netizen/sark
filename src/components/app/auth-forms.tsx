@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mail, Play, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
+import { BrandLogo, BrandMark } from './brand';
 
 const DEMO_ACCOUNTS = [
   { email: 'direktor@balans.uz', role: 'Direktor' },
@@ -37,18 +38,6 @@ function ErrorBox({ message }: { message: string | null }) {
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{message}</span>
     </div>
-  );
-}
-
-function BrandMark({ tone = 'brand' }: { tone?: 'brand' | 'dark' }) {
-  return (
-    <span
-      className={`flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold ${
-        tone === 'brand' ? 'btn-primary' : 'bg-surface-3 text-fg'
-      }`}
-    >
-      B
-    </span>
   );
 }
 
@@ -115,10 +104,7 @@ export function LoginForm() {
     <div className="glass grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-3xl shadow-2xl md:grid-cols-2">
       <div className="hidden flex-col justify-between bg-gradient-to-br from-brand-soft via-accent-soft to-surface-2 p-8 md:flex">
         <div>
-          <div className="flex items-center gap-2.5">
-            <BrandMark />
-            <span className="text-base font-semibold text-fg">Balans AI</span>
-          </div>
+          <BrandLogo className="h-8" />
           <h1 className="mt-8 text-2xl font-semibold leading-snug text-fg">Moliyaviy boshqaruvni bir oynada ko‘ring</h1>
           <p className="mt-3 text-sm leading-6 text-fg-muted">
             Buxgalteriya, ombor, ishlab chiqarish, HR va soliqlar — barchasi jonli ma’lumotlardan ishlaydi. AI CFO esa har bir ko‘rsatkichni izohlab beradi.
@@ -524,7 +510,7 @@ export function VerifyEmailCard() {
   const done = useMemo(() => state === 'done', [state]);
 
   return (
-    <AuthCard title="Email tasdiqlash" subtitle="Balans AI hisobingiz">
+    <AuthCard title="Email tasdiqlash" subtitle="FINEXPERT hisobingiz">
       {state === 'loading' && (
         <div className="flex items-center gap-2 text-sm text-fg-muted">
           <Loader2 className="h-4 w-4 animate-spin" /> Tekshirilmoqda…
