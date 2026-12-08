@@ -6,27 +6,25 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ThemeProvider, ThemeToggle } from './theme';
+import { BrandLogo } from './brand';
 
 export function AuthShell({ children, headline, kicker }: { children: ReactNode; headline?: string; kicker?: string }) {
   return (
     <ThemeProvider>
       <main className="flex min-h-dvh flex-col items-center px-4 py-5 sm:py-8">
         <nav className="glass flex h-12 w-full max-w-2xl shrink-0 items-center gap-1 rounded-full px-2 sm:px-3">
-          <Link href="/login" className="flex items-center gap-2 rounded-full px-1.5 py-1">
-            <span aria-hidden className="btn-primary flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold">B</span>
-            <span className="text-sm font-semibold tracking-tight text-fg">
-              Balans <span className="text-gradient">AI</span>
-            </span>
+          <Link href="/login" className="flex items-center rounded-full px-2 py-1" aria-label="FINEXPERT">
+            <BrandLogo className="h-6" />
           </Link>
           <div className="flex-1" />
           <ThemeToggle />
-          <Link href="/login" className="hidden rounded-full px-3 py-1.5 text-xs font-medium text-fg-muted transition hover:bg-surface-2 hover:text-fg sm:inline-flex">
+          <Link href="/login" className="hidden rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap text-fg-muted transition hover:bg-surface-2 hover:text-fg sm:inline-flex">
             Kirish
           </Link>
-          <Link href="/register" className="rounded-full px-3 py-1.5 text-xs font-medium text-fg-muted transition hover:bg-surface-2 hover:text-fg">
+          <Link href="/register" className="hidden rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap text-fg-muted transition hover:bg-surface-2 hover:text-fg sm:inline-flex">
             Ro‘yxatdan o‘tish
           </Link>
-          <a href="/dashboard" className="btn-primary rounded-full px-3.5 py-1.5 text-xs font-medium transition">
+          <a href="/dashboard" className="btn-primary rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition">
             Demo panel
           </a>
         </nav>

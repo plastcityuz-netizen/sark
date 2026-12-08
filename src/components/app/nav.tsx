@@ -140,5 +140,5 @@ export const PAGE_TITLES: Array<[RegExp, string]> = [
 
 export function pageTitle(pathname: string): string {
   for (const [re, title] of PAGE_TITLES) if (re.test(pathname)) return title;
-  return 'Balans AI';
+  return 'FINEXPERT';
 }

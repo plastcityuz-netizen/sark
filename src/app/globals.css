@@ -496,11 +496,11 @@ select.field {
 }
 
 /* ───────────── The aurora ─────────────
-   A fixed layer behind everything: pure black, large soft lights and diagonal
-   beams that travel slowly across the screen. The lights are painted on a small
-   canvas (see components/app/aurora.tsx) and stretched over the viewport; the
-   CSS below is what is seen before the canvas starts and when motion is
-   switched off. */
+   A fixed layer behind everything: pure black, large soft lights and thin
+   lines of light that drift across the screen like slow waves on water. The
+   lights are painted on a small canvas (see components/app/aurora.tsx) and
+   stretched over the viewport; the CSS below is what is seen before the canvas
+   starts. */
 .aurora {
   position: fixed;
   inset: 0;
@@ -614,18 +614,6 @@ select.field {
     opacity: 0;
   }
 }
-/* the two beams of the still picture that is seen before the canvas starts */
-.aurora .beam {
-  animation: none;
-  opacity: 0.5;
-}
-.aurora .beam.b1 {
-  transform: translate3d(-28vmax, -6vmax, 0) rotate(-33deg);
-}
-.aurora .beam.b2 {
-  transform: translate3d(34vmax, 14vmax, 0) rotate(-27deg);
-}
-
 /* Black stage for the 3D robot: its own beams cross behind the robot. */
 .stage {
   position: relative;

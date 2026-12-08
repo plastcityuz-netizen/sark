@@ -39,13 +39,18 @@ const ROBOT_WIDTH = 0.7;
 const TYPE_SPEED = 90;
 const SIGNED_PERCENTS = new Set(['growth']);
 
-/** The beams of the robot's stage: colour, width, direction, crossing time, start offset and brightness. */
+/**
+ * The beams behind the robot: colour, width, direction, start offset and
+ * brightness. They all cross at the same speed and one after another, like
+ * waves, so the rhythm is regular and nothing pops up at random.
+ */
+const STAGE_BEAM_PERIOD = 40;
 const STAGE_BEAMS = [
-  { cls: 'b1', rgb: '168 85 247', w: '22vmax', angle: '-33deg', dur: '38s', delay: '-6s', alpha: '0.55' },
-  { cls: 'b2', rgb: '255 46 154', w: '14vmax', angle: '-27deg', dur: '31s', delay: '-19s', alpha: '0.5' },
-  { cls: 'b3', rgb: '109 40 217', w: '30vmax', angle: '-37deg', dur: '47s', delay: '-30s', alpha: '0.5' },
-  { cls: 'b4', rgb: '217 70 239', w: '10vmax', angle: '-31deg', dur: '27s', delay: '-11s', alpha: '0.4' },
-  { cls: 'b5', rgb: '59 130 246', w: '16vmax', angle: '-35deg', dur: '43s', delay: '-25s', alpha: '0.3' },
+  { cls: 'b1', rgb: '168 85 247', w: '22vmax', angle: '-33deg', delay: '0s', alpha: '0.55' },
+  { cls: 'b2', rgb: '255 46 154', w: '14vmax', angle: '-27deg', delay: '-8s', alpha: '0.5' },
+  { cls: 'b3', rgb: '109 40 217', w: '30vmax', angle: '-37deg', delay: '-16s', alpha: '0.5' },
+  { cls: 'b4', rgb: '217 70 239', w: '10vmax', angle: '-31deg', delay: '-24s', alpha: '0.4' },
+  { cls: 'b5', rgb: '59 130 246', w: '16vmax', angle: '-35deg', delay: '-32s', alpha: '0.3' },
 ];
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -484,7 +489,7 @@ export function AiWorkspace({
           {/* the stage's own light: beams that travel behind the robot */}
           <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
             {STAGE_BEAMS.map((b) => (
-              <span key={b.cls} className={`beam ${b.cls}`} style={{ '--beam-rgb': b.rgb, '--beam-w': b.w, '--beam-angle': b.angle, '--beam-dur': b.dur, '--beam-delay': b.delay, '--beam-alpha': b.alpha } as React.CSSProperties} />
+              <span key={b.cls} className={`beam ${b.cls}`} style={{ '--beam-rgb': b.rgb, '--beam-w': b.w, '--beam-angle': b.angle, '--beam-dur': `${STAGE_BEAM_PERIOD}s`, '--beam-delay': b.delay, '--beam-alpha': b.alpha } as React.CSSProperties} />
             ))}
           </div>
           {/* control-centre frame: a neon line on top, brackets in the corners */}

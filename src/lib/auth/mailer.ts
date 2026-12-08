@@ -29,7 +29,7 @@ export function mailStatus(): { configured: boolean; host: string | null; from: 
   return {
     configured: Boolean(process.env.SMTP_HOST),
     host: process.env.SMTP_HOST ?? null,
-    from: process.env.EMAIL_FROM || 'Balans AI <no-reply@balans.uz>',
+    from: process.env.EMAIL_FROM || 'FINEXPERT <no-reply@balans.uz>',
   };
 }
 
@@ -119,11 +119,11 @@ export function consumePasswordReset(db: DB, token: string): string | null {
 
 export function verificationMail(fullName: string, link: string): { subject: string; body: string } {
   return {
-    subject: 'Balans AI — email manzilingizni tasdiqlang',
+    subject: 'FINEXPERT — email manzilingizni tasdiqlang',
     body: [
       `Assalomu alaykum, ${fullName}!`,
       '',
-      'Balans AI hisobingizni tasdiqlash uchun quyidagi havolani oching:',
+      'FINEXPERT hisobingizni tasdiqlash uchun quyidagi havolani oching:',
       link,
       '',
       `Havola ${VERIFY_DAYS} kun amal qiladi. Agar siz ro‘yxatdan o‘tmagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring.`,
@@ -133,7 +133,7 @@ export function verificationMail(fullName: string, link: string): { subject: str
 
 export function passwordResetMail(fullName: string, link: string): { subject: string; body: string } {
   return {
-    subject: 'Balans AI — parolni tiklash',
+    subject: 'FINEXPERT — parolni tiklash',
     body: [
       `Assalomu alaykum, ${fullName}!`,
       '',
