@@ -7,6 +7,7 @@ import { addDays, diffDays, isValidDate, nowISO, todayISO } from '@/lib/core/dat
 import { round2, sum2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountBalance, accountByCode, assertPeriodOpen, nextNumber, postEntry } from '@/lib/accounting/engine';
+import { ACCOUNT_CODES as C } from '@/lib/accounting/chart';
 import { inventoryAccountCode, recordMovement, round4 } from './inventory';
 import { getNumberSetting } from './settings';
 import { PRODUCTION_STATUS_LABELS, STAGE_TEMPLATE } from '@/lib/labels';
@@ -42,9 +43,9 @@ export function actualLaborRate(db: DB, companyId: string, asOf: string): { rate
          JOIN employees e ON e.id = ps.employee_id
          JOIN departments d ON d.id = e.department_id
          JOIN accounts a ON a.id = d.cost_account_id
-         WHERE ps.run_id=? AND ps.company_id=? AND a.code='2010'`,
+         WHERE ps.run_id=? AND ps.company_id=? AND a.code=?`,
       )
-      .get(run.id, companyId) as { pool: number; cnt: number };
+      .get(run.id, companyId, C.productionCost) as { pool: number; cnt: number };
     if (pool.pool > 0 && pool.cnt > 0) {
       return { rate: round2(pool.pool / (pool.cnt * STANDARD_MONTHLY_HOURS)), source: 'payroll', month: run.month };
     }
@@ -356,7 +357,7 @@ export function issueMaterials(db: DB, ctx: Ctx, orderId: string, input?: { ware
     }
     if (total <= 0) throw unprocessable('Chiqim summasi 0', 'ZERO_ISSUE');
 
-    const lines = [{ accountCode: '2010', debit: total, credit: 0, memo: `Xom ashyo sarfi ${o.number}` }];
+    const lines: JournalLineInput[] = [{ accountCode: C.productionCost, debit: total, credit: 0, memo: `Xom ashyo sarfi ${o.number}` }];
     for (const [code, amt] of byAcc) lines.push({ accountCode: code, debit: 0, credit: amt, memo: `Ishlab chiqarishga chiqim ${o.number}` });
     postEntry(db, ctx.companyId, {
       date,
@@ -419,9 +420,9 @@ export function completeProductionOrder(db: DB, ctx: Ctx, orderId: string, input
     if (!isValidDate(date)) throw unprocessable('Sana noto‘g‘ri formatda', 'INVALID_DATE');
     assertPeriodOpen(db, ctx.companyId, date);
 
-    const prodAcc = accountByCode(db, ctx.companyId, '2010');
-    const ohAcc = accountByCode(db, ctx.companyId, '2510');
-    const fgAcc = accountByCode(db, ctx.companyId, '1600');
+    const prodAcc = accountByCode(db, ctx.companyId, C.productionCost);
+    const ohAcc = accountByCode(db, ctx.companyId, C.overhead);
+    const fgAcc = accountByCode(db, ctx.companyId, C.finishedGoods);
 
     const materialCost = round2(sum2(mats.map((m) => m.amount)));
     const { rate } = actualLaborRate(db, ctx.companyId, date);
@@ -449,7 +450,7 @@ export function completeProductionOrder(db: DB, ctx: Ctx, orderId: string, input
       lines.push({ accountId: ohAcc.id, debit: 0, credit: overhead, memo: `Ish buyurtmasi ${o.number}` });
     }
     lines.push({ accountId: fgAcc.id, debit: goodCost, credit: 0, memo: `Tayyor mahsulot ${o.number}` });
-    if (defectiveCost > 0.005) lines.push({ accountCode: '2910', debit: defectiveCost, credit: 0, memo: `Brak ${o.number}` });
+    if (defectiveCost > 0.005) lines.push({ accountCode: C.otherExpense, debit: defectiveCost, credit: 0, memo: `Brak ${o.number}` });
     lines.push({ accountId: prodAcc.id, debit: 0, credit: total, memo: `Ishlab chiqarish tannarxi ${o.number}` });
 
     postEntry(db, ctx.companyId, {
@@ -505,14 +506,14 @@ export function allocateUnabsorbedProductionCosts(db: DB, ctx: Ctx, date: string
         .get(ctx.companyId) as { c: number });
   if (others.c > 0) return null;
 
-  const prodAcc = accountByCode(db, ctx.companyId, '2010');
-  const ohAcc = accountByCode(db, ctx.companyId, '2510');
+  const prodAcc = accountByCode(db, ctx.companyId, C.productionCost);
+  const ohAcc = accountByCode(db, ctx.companyId, C.overhead);
   const remWip = round2(accountBalance(db, ctx.companyId, prodAcc.id, date));
   const remOh = round2(accountBalance(db, ctx.companyId, ohAcc.id, date));
   if (remWip <= 0.01 && remOh <= 0.01) return null;
 
   const lines: JournalLineInput[] = [
-    { accountCode: '9110', debit: round2(remWip + remOh), credit: 0, memo: 'Taqsimlanmagan ishlab chiqarish xarajatlari' },
+    { accountCode: C.cogsFinished, debit: round2(remWip + remOh), credit: 0, memo: 'Taqsimlanmagan ishlab chiqarish xarajatlari' },
   ];
   if (remWip > 0.01) lines.push({ accountId: prodAcc.id, debit: 0, credit: remWip, memo: 'Taqsimlanmagan mehnat va material xarajatlari' });
   if (remOh > 0.01) lines.push({ accountId: ohAcc.id, debit: 0, credit: remOh, memo: 'Taqsimlanmagan umumiy xarajatlar' });

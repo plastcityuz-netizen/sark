@@ -10,6 +10,7 @@
 import type { DB } from './index';
 import { nowISO } from '@/lib/core/dates';
 import { ensureSubscription, ensureSubscriptionPlans } from '@/lib/services/subscription';
+import { migrateChartOfAccounts } from '@/lib/accounting/chart';
 
 export interface Migration {
   version: number;
@@ -170,6 +171,16 @@ export const MIGRATIONS: Migration[] = [
       index(db, 'idx_sm_operation', 'stock_movements', 'company_id, operation_id');
       index(db, 'idx_stock_documents_op', 'stock_documents', 'company_id, operation_id');
       index(db, 'idx_stock_documents_count', 'stock_documents', 'company_id, count_id');
+    },
+  },
+  {
+    version: 7,
+    name: 'chart_of_accounts_21_bhms',
+    up: (db) => {
+      // existing companies keep their account ids; only the codes and the
+      // classification move to the 21-son BHMS chart
+      const companies = db.prepare('SELECT id FROM companies').all() as Array<{ id: string }>;
+      for (const c of companies) migrateChartOfAccounts(db, c.id);
     },
   },
 ];

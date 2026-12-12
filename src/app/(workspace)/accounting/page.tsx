@@ -63,7 +63,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: P
         <Card className="p-4">
           <Suspense fallback={null}>
             <ListToolbar filters={[{ name: 'accountType', label: 'Tur', value: accountType, options: Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => ({ value, label })) }]}>
-              {canManage && <FormModal trigger={<span className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Plus className="h-3.5 w-3.5" /> Hisob qo‘shish</span>} title="Yangi hisob" fields={[{ name: 'code', label: 'Kod', required: true, placeholder: '2610' }, { name: 'name', label: 'Nomi', required: true }, { name: 'type', label: 'Tur', type: 'select', defaultValue: 'expense', options: Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => ({ value, label })) }, { name: 'subtype', label: 'Kichik tur', placeholder: 'admin' }]} endpoint="/accounts" size="sm" />}
+              {canManage && <FormModal trigger={<span className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Plus className="h-3.5 w-3.5" /> Hisob qo‘shish</span>} title="Yangi hisob" fields={[{ name: 'code', label: 'Kod', required: true, placeholder: '9420' }, { name: 'name', label: 'Nomi', required: true }, { name: 'type', label: 'Tur', type: 'select', defaultValue: 'expense', options: Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => ({ value, label })) }, { name: 'subtype', label: 'Kichik tur', placeholder: 'admin' }]} endpoint="/accounts" size="sm" />}
             </ListToolbar>
           </Suspense>
           <DataTable

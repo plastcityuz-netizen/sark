@@ -2,6 +2,7 @@ import type { DB } from '@/lib/db';
 import { newId } from '@/lib/core/ids';
 import { nowISO } from '@/lib/core/dates';
 import { accountByCode } from '@/lib/accounting/engine';
+import { ACCOUNT_CODES as C } from '@/lib/accounting/chart';
 import { TAX_TYPE_LABELS } from '@/lib/labels';
 export { TAX_TYPE_LABELS };
 
@@ -57,22 +58,22 @@ export function seedDefaultTaxSettings(db: DB, companyId: string): void {
     {
       tax_type: 'qqs', name: 'QQS', rate: 12,
       base: 'Soliqqa tortiladigan aylanma: sotuv QQS − xarid QQS',
-      deadline_day: 20, account: '4410', frequency: 'monthly',
+      deadline_day: 20, account: C.vat, frequency: 'monthly',
     },
     {
       tax_type: 'profit', name: 'Foyda solig‘i', rate: 15,
       base: 'Soliqgacha foyda (daromad − xarajat)',
-      deadline_day: 15, account: '5110', expense: '9810', frequency: 'monthly',
+      deadline_day: 15, account: C.profitTaxPayable, expense: C.profitTaxExpense, frequency: 'monthly',
     },
     {
       tax_type: 'jshds', name: 'JShDS', rate: 12,
       base: 'Xodimlarning soliqqa tortiladigan daromadi (ish haqi fondi)',
-      deadline_day: 15, account: '5120', frequency: 'monthly',
+      deadline_day: 15, account: C.jshdsPayable, frequency: 'monthly',
     },
     {
       tax_type: 'social', name: 'Ijtimoiy soliq', rate: 12,
       base: 'Ish haqi fondi (ish beruvchi ulushi)',
-      deadline_day: 15, account: '5130', frequency: 'monthly',
+      deadline_day: 15, account: C.socialTaxPayable, frequency: 'monthly',
     },
   ];
   const stmt = db.prepare(

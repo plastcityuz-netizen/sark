@@ -7,6 +7,7 @@ import { addDays, isValidDate, nowISO, todayISO } from '@/lib/core/dates';
 import { round2, sum2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountByCode, assertPeriodOpen, nextNumber, postEntry, reverseEntry } from '@/lib/accounting/engine';
+import { ACCOUNT_CODES as C } from '@/lib/accounting/chart';
 import { inventoryAccountCode, recordMovement } from './inventory';
 import { getTaxRate } from './tax-settings';
 
@@ -49,9 +50,9 @@ interface ResolvedLine {
 }
 
 const revenueAccountCode = (t: ProductRow['type']) =>
-  t === 'finished' ? '9010' : t === 'service' ? '9020' : '9030';
+  t === 'finished' ? C.salesFinished : t === 'service' ? C.salesServices : C.salesGoods;
 const cogsAccountCode = (t: ProductRow['type']) =>
-  t === 'finished' ? '9110' : t === 'service' ? '9130' : '9120';
+  t === 'finished' ? C.cogsFinished : t === 'service' ? C.cogsServices : C.cogsGoods;
 
 const counterpartyTable = (type: InvoiceType) => (type === 'sales' ? 'customers' : 'suppliers');
 const counterpartyLabel = (type: InvoiceType) => (type === 'sales' ? 'Mijoz' : 'Ta’minotchi');
@@ -241,11 +242,11 @@ function postInvoiceRecord(db: DB, ctx: Ctx, invoiceId: string): void {
       revMap.set(revCode, round2((revMap.get(revCode) ?? 0) + l.line_total));
     }
     jl.push({
-      accountCode: '4010', debit: inv.total, credit: 0,
+      accountCode: C.receivable, debit: inv.total, credit: 0,
       memo: `Hisob-faktura ${inv.number}`, counterpartyType: 'customer', counterpartyId: inv.counterparty_id,
     });
     for (const [code, amt] of revMap) if (amt > 0.005) jl.push({ accountCode: code, debit: 0, credit: amt, memo: `Sotuv ${inv.number}`, projectId: inv.project_id });
-    if (inv.tax_total > 0.005) jl.push({ accountCode: '4410', debit: 0, credit: inv.tax_total, memo: `QQS ${inv.number}` });
+    if (inv.tax_total > 0.005) jl.push({ accountCode: C.vat, debit: 0, credit: inv.tax_total, memo: `QQS ${inv.number}` });
     for (const [code, amt] of cogsMap) if (amt > 0.005) jl.push({ accountCode: code, debit: amt, credit: 0, memo: `Tannarx ${inv.number}`, projectId: inv.project_id });
     for (const [code, amt] of invMap) if (amt > 0.005) jl.push({ accountCode: code, debit: 0, credit: amt, memo: `Ombordan chiqim ${inv.number}` });
   } else {
@@ -271,14 +272,14 @@ function postInvoiceRecord(db: DB, ctx: Ctx, invoiceId: string): void {
         db.prepare('UPDATE invoice_lines SET cost_amount=? WHERE id=?').run(mov.amount, l.id);
         code = inventoryAccountCode(l.product_type)!;
       } else {
-        code = l.expense_account_id ? (db.prepare('SELECT code FROM accounts WHERE id=? AND company_id=?').get(l.expense_account_id, ctx.companyId) as { code: string } | undefined)?.code ?? '2610' : '2610';
+        code = l.expense_account_id ? (db.prepare('SELECT code FROM accounts WHERE id=? AND company_id=?').get(l.expense_account_id, ctx.companyId) as { code: string } | undefined)?.code ?? C.admin : C.admin;
       }
       debitMap.set(code, round2((debitMap.get(code) ?? 0) + l.line_total));
     }
     for (const [code, amt] of debitMap) if (amt > 0.005) jl.push({ accountCode: code, debit: amt, credit: 0, memo: `Xarid ${inv.number}`, projectId: inv.project_id });
-    if (inv.tax_total > 0.005) jl.push({ accountCode: '4410', debit: inv.tax_total, credit: 0, memo: `QQS ${inv.number}` });
+    if (inv.tax_total > 0.005) jl.push({ accountCode: C.vat, debit: inv.tax_total, credit: 0, memo: `QQS ${inv.number}` });
     jl.push({
-      accountCode: '5010', debit: 0, credit: inv.total,
+      accountCode: C.payable, debit: 0, credit: inv.total,
       memo: `Hisob-faktura ${inv.number}`, counterpartyType: 'supplier', counterpartyId: inv.counterparty_id,
     });
   }
@@ -493,14 +494,14 @@ export function createReturn(db: DB, ctx: Ctx, input: ReturnInput) {
         revMap.set(code, round2((revMap.get(code) ?? 0) + l.lineTotal));
       }
       for (const [code, amt] of revMap) jl.push({ accountCode: code, debit: amt, credit: 0, memo: `Qaytarish ${number}`, projectId: src.project_id });
-      if (absTax > 0.005) jl.push({ accountCode: '4410', debit: absTax, credit: 0, memo: `QQS qaytarish ${number}` });
-      jl.push({ accountCode: '4010', debit: 0, credit: absTotal, memo: `Qaytarish ${number}`, counterpartyType: 'customer', counterpartyId: src.counterparty_id });
+      if (absTax > 0.005) jl.push({ accountCode: C.vat, debit: absTax, credit: 0, memo: `QQS qaytarish ${number}` });
+      jl.push({ accountCode: C.receivable, debit: 0, credit: absTotal, memo: `Qaytarish ${number}`, counterpartyType: 'customer', counterpartyId: src.counterparty_id });
       for (const [code, amt] of invMap) jl.push({ accountCode: code, debit: amt, credit: 0, memo: `Omborga qaytarish ${number}` });
       for (const [code, amt] of costMap) jl.push({ accountCode: code, debit: 0, credit: amt, memo: `Tannarx qaytarish ${number}`, projectId: src.project_id });
     } else {
-      jl.push({ accountCode: '5010', debit: absTotal, credit: 0, memo: `Qaytarish ${number}`, counterpartyType: 'supplier', counterpartyId: src.counterparty_id });
+      jl.push({ accountCode: C.payable, debit: absTotal, credit: 0, memo: `Qaytarish ${number}`, counterpartyType: 'supplier', counterpartyId: src.counterparty_id });
       for (const [code, amt] of invMap) jl.push({ accountCode: code, debit: 0, credit: amt, memo: `Ta’minotchiga qaytarish ${number}` });
-      if (absTax > 0.005) jl.push({ accountCode: '4410', debit: 0, credit: absTax, memo: `QQS qaytarish ${number}` });
+      if (absTax > 0.005) jl.push({ accountCode: C.vat, debit: 0, credit: absTax, memo: `QQS qaytarish ${number}` });
     }
 
     const entry = postEntry(db, ctx.companyId, {

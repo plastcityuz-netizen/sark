@@ -364,9 +364,9 @@ const PURCHASE_GROUPS: Array<{ supplier: number; keys: string[] }> = [
 const DEPTS = [
   { key: 'prod', name: 'Ishlab chiqarish sexi', code: 'B-01', acc: '2010' },
   { key: 'wh', name: 'Ombor xo‘jaligi', code: 'B-02', acc: '2510' },
-  { key: 'sales', name: 'Sotuv bo‘limi', code: 'B-03', acc: '2710' },
-  { key: 'admin', name: 'Ma’muriyat', code: 'B-04', acc: '2610' },
-  { key: 'service', name: 'Montaj va servis', code: 'B-05', acc: '2610' },
+  { key: 'sales', name: 'Sotuv bo‘limi', code: 'B-03', acc: '9410' },
+  { key: 'admin', name: 'Ma’muriyat', code: 'B-04', acc: '9420' },
+  { key: 'service', name: 'Montaj va servis', code: 'B-05', acc: '9420' },
 ];
 
 interface StaffDef {
@@ -416,7 +416,7 @@ const BASE_REVENUE = FINISHED_KEYS.reduce((s, k) => s + BASE_VOLUME[k] * (PRODUC
  * long as it contains nothing but demo data), so every instance serves the
  * same, current demo.
  */
-export const DEMO_SEED_VERSION = '2';
+export const DEMO_SEED_VERSION = '3';
 
 /** Drops every table and recreates the schema (used before re-seeding demo data). */
 function rebuildSchema(db: DB): void {
@@ -524,9 +524,9 @@ function seedManufacturer(db: DB): void {
     M02: createWarehouseLocation(db, whCtx, whMain, { code: 'M-02', name: 'Zaxira' }).id,
   };
 
-  const cash = createCashAccount(db, bux, { name: 'Asosiy kassa', type: 'cash', accountCode: '3000' }).id;
-  const bank = createCashAccount(db, bux, { name: 'Kapitalbank — hisob-kitob schyoti', type: 'bank', accountCode: '3100', bankName: 'Kapitalbank', accountNumber: '20208000900123456701' }).id;
-  createCashAccount(db, bux, { name: 'Korporativ karta (Uzum Bank)', type: 'card', accountCode: '3300', bankName: 'Uzum Bank', cardNumber: '8600 4904 1234 7712' });
+  const cash = createCashAccount(db, bux, { name: 'Asosiy kassa', type: 'cash', accountCode: '5010' }).id;
+  const bank = createCashAccount(db, bux, { name: 'Kapitalbank — hisob-kitob schyoti', type: 'bank', accountCode: '5110', bankName: 'Kapitalbank', accountNumber: '20208000900123456701' }).id;
+  createCashAccount(db, bux, { name: 'Korporativ karta (Uzum Bank)', type: 'card', accountCode: '5530', bankName: 'Uzum Bank', cardNumber: '8600 4904 1234 7712' });
   setSetting(db, cid, 'default_cash_account', bank);
   setSetting(db, cid, 'labor_hour_rate', 30000);
   setSetting(db, cid, '__demo', '1');
@@ -685,7 +685,7 @@ function seedManufacturer(db: DB): void {
   const addAsset = (a: AssetDef) => {
     const date = dayOf(a.month, a.day);
     if (date > today) return;
-    const offsetAccountCode = a.finance === 'equity' ? '8090' : a.finance === 'loan' ? '6010' : '3100';
+    const offsetAccountCode = a.finance === 'equity' ? '8720' : a.finance === 'loan' ? '7810' : '5110';
     assetIds[a.name] = idOf(
       createAsset(db, admin, {
         name: a.name, category: a.category, acquisitionDate: date, purchaseValue: a.value, salvageValue: 0,
@@ -701,13 +701,13 @@ function seedManufacturer(db: DB): void {
   for (const k of FINISHED_KEYS) openPlan[k] = Math.round(BASE_VOLUME[k] * factor0 * 0.6);
   const openNeed = requirementFor(openPlan);
   for (const k of FINISHED_KEYS) {
-    createManualMovement(db, whCtx, { date: openDate, productId: prodId[k], warehouseId: whFin, type: 'opening', qty: openPlan[k], unitCost: prodDef[k].cost, description: 'Boshlang‘ich qoldiq', offsetAccountCode: '8090' });
+    createManualMovement(db, whCtx, { date: openDate, productId: prodId[k], warehouseId: whFin, type: 'opening', qty: openPlan[k], unitCost: prodDef[k].cost, description: 'Boshlang‘ich qoldiq', offsetAccountCode: '8720' });
   }
   for (const [k, qty] of Object.entries(openNeed)) {
     if (qty <= 0) continue;
-    createManualMovement(db, whCtx, { date: openDate, productId: prodId[k], warehouseId: whRaw, type: 'opening', qty: Math.ceil(qty * 0.5), unitCost: prodDef[k].cost, description: 'Boshlang‘ich qoldiq', offsetAccountCode: '8090' });
+    createManualMovement(db, whCtx, { date: openDate, productId: prodId[k], warehouseId: whRaw, type: 'opening', qty: Math.ceil(qty * 0.5), unitCost: prodDef[k].cost, description: 'Boshlang‘ich qoldiq', offsetAccountCode: '8720' });
   }
-  // Inventory (8090) and the existing fixed assets (8090) are already on the books;
+  // Inventory (8720) and the existing fixed assets (8720) are already on the books;
   // the entry below only adds cash, the bank loan and the share capital.
   const OPEN_CASH = 180_000_000;
   const OPEN_LOAN = 1_500_000_000;
@@ -720,10 +720,10 @@ function seedManufacturer(db: DB): void {
     isOpening: true,
     createdBy: director.id,
     lines: [
-      { accountCode: '3000', debit: OPEN_CASH, credit: 0, memo: 'Kassa qoldig‘i' },
-      { accountCode: '3100', debit: OPEN_BANK, credit: 0, memo: 'Bank hisobidagi qoldiq' },
-      { accountCode: '8010', debit: 0, credit: OPEN_CAPITAL, memo: 'Ustav kapitali' },
-      { accountCode: '6010', debit: 0, credit: OPEN_LOAN, memo: 'Uzoq muddatli bank krediti' },
+      { accountCode: '5010', debit: OPEN_CASH, credit: 0, memo: 'Kassa qoldig‘i' },
+      { accountCode: '5110', debit: OPEN_BANK, credit: 0, memo: 'Bank hisobidagi qoldiq' },
+      { accountCode: '8330', debit: 0, credit: OPEN_CAPITAL, memo: 'Ustav kapitali' },
+      { accountCode: '7810', debit: 0, credit: OPEN_LOAN, memo: 'Uzoq muddatli bank krediti' },
     ],
   });
   for (const a of assetDefs.filter((x) => x.month === openMonth)) addAsset(a);
@@ -1061,23 +1061,23 @@ function seedManufacturer(db: DB): void {
       const prj = projects.find((p) => mi >= p.def.start && mi <= p.def.end);
       expense(dayOf(month, 3), '2510', 32_000_000, 'Ishlab chiqarish maydoni ijarasi va kommunal xarajatlar');
       expense(dayOf(month, 12), '2510', randInt(13, 17) * 1_000_000, 'Elektr energiya va tabiiy gaz');
-      expense(dayOf(month, 5), '2610', 18_000_000, 'Ofis ijarasi');
-      expense(dayOf(month, 15), '2610', randInt(5, 8) * 1_000_000, 'Aloqa, internet va ofis xarajatlari', { cashAccountId: cash });
-      expense(dayOf(month, 18), '2710', randInt(12, 20) * 1_000_000, 'Transport va yetkazib berish xarajatlari', { projectId: prj?.id });
-      if (mi % 2 === 0) expense(dayOf(month, 20), '2710', randInt(6, 11) * 1_000_000, 'Reklama va marketing xarajatlari');
-      if (mi % 2 === 1) expense(dayOf(month, 22), '2610', 5_000_000, 'Yuridik va konsalting xizmatlari');
-      expense(dayOf(month, 25), '2610', randInt(15, 25) * 100_000, 'Bank xizmat haqi va komissiyalar');
-      if (mi === 3) expense(dayOf(month, 17), '2710', 22_000_000, 'Ko‘rgazma va taqdimot xarajatlari');
-      if (mi === 7) expense(dayOf(month, 21), '2910', 85_000_000, 'Sex uskunalarini kapital ta’mirlash');
+      expense(dayOf(month, 5), '9420', 18_000_000, 'Ofis ijarasi');
+      expense(dayOf(month, 15), '9420', randInt(5, 8) * 1_000_000, 'Aloqa, internet va ofis xarajatlari', { cashAccountId: cash });
+      expense(dayOf(month, 18), '9410', randInt(12, 20) * 1_000_000, 'Transport va yetkazib berish xarajatlari', { projectId: prj?.id });
+      if (mi % 2 === 0) expense(dayOf(month, 20), '9410', randInt(6, 11) * 1_000_000, 'Reklama va marketing xarajatlari');
+      if (mi % 2 === 1) expense(dayOf(month, 22), '9420', 5_000_000, 'Yuridik va konsalting xizmatlari');
+      expense(dayOf(month, 25), '9420', randInt(15, 25) * 100_000, 'Bank xizmat haqi va komissiyalar');
+      if (mi === 3) expense(dayOf(month, 17), '9410', 22_000_000, 'Ko‘rgazma va taqdimot xarajatlari');
+      if (mi === 7) expense(dayOf(month, 21), '9430', 85_000_000, 'Sex uskunalarini kapital ta’mirlash');
       const interest = round2(loanBalance * LOAN_RATE);
-      expense(dayOf(month, 28), '2810', interest, 'Bank krediti bo‘yicha foizlar');
+      expense(dayOf(month, 28), '9610', interest, 'Bank krediti bo‘yicha foizlar');
       if (mi >= 1) {
         const principal = Math.min(120_000_000, loanBalance);
         loanBalance = round2(loanBalance - principal);
         enqueue(dayOf(month, 28), () =>
           createPayment(db, bux, {
             date: dayOf(month, 28), direction: 'out', kind: 'other', cashAccountId: bank, amount: principal,
-            expenseAccountId: accId('6010'), description: 'Bank krediti asosiy qarzini to‘lash', idempotencyKey: `seed-loan-${mi}`,
+            expenseAccountId: accId('7810'), description: 'Bank krediti asosiy qarzini to‘lash', idempotencyKey: `seed-loan-${mi}`,
           }),
         );
       }
@@ -1088,9 +1088,9 @@ function seedManufacturer(db: DB): void {
         }),
       );
     } else {
-      expense(dayOf(month, 1), '2610', 18_000_000, 'Ofis ijarasi');
+      expense(dayOf(month, 1), '9420', 18_000_000, 'Ofis ijarasi');
       expense(dayOf(month, 2), '2510', 14_000_000, 'Ishlab chiqarish maydoni ijarasi va kommunal xarajatlar');
-      expense(dayOf(month, Math.min(3, todayDay)), '2710', 9_000_000, 'Transport va yetkazib berish xarajatlari');
+      expense(dayOf(month, Math.min(3, todayDay)), '9410', 9_000_000, 'Transport va yetkazib berish xarajatlari');
     }
 
     /* 5. Stock movements that are not sales or production */
@@ -1210,7 +1210,7 @@ function seedManufacturer(db: DB): void {
       enqueue(dayOf(month, 18), () =>
         addMaintenance(db, admin, cncId, {
           date: dayOf(month, 18), type: 'service', description: 'Rejali texnik xizmat va kalibrlash', cost: 9_500_000,
-          vendor: 'TexnoServis MChJ', nextDate: dayOf(months[5], 18), offsetAccountCode: '3100',
+          vendor: 'TexnoServis MChJ', nextDate: dayOf(months[5], 18), offsetAccountCode: '5110',
         }),
       );
     }
@@ -1221,7 +1221,7 @@ function seedManufacturer(db: DB): void {
       enqueue(dayOf(month, 11), () =>
         addMaintenance(db, admin, truckId, {
           date: dayOf(month, 11), type: 'repair', description: 'Dvigatel va tormoz tizimini ta’mirlash', cost: 6_800_000,
-          vendor: 'AvtoServis MChJ', nextDate: dayOf(months[8], 11), offsetAccountCode: '3100',
+          vendor: 'AvtoServis MChJ', nextDate: dayOf(months[8], 11), offsetAccountCode: '5110',
         }),
       );
     }
@@ -1299,10 +1299,10 @@ function seedManufacturer(db: DB): void {
   months.forEach((m, mi) => {
     const f = mi === lastIdx ? 1 : SEASON[mi];
     const rows: Array<[string, string, number]> = [
-      ['Ma’muriy xarajatlar', '2610', 110_000_000],
-      ['Sotuv xarajatlari', '2710', 55_000_000],
+      ['Ma’muriy xarajatlar', '9420', 110_000_000],
+      ['Sotuv xarajatlari', '9410', 55_000_000],
       ['Umumiy ishlab chiqarish xarajatlari', '2510', 90_000_000],
-      ['Boshqa operatsion xarajatlar', '2910', 8_000_000],
+      ['Boshqa operatsion xarajatlar', '9430', 8_000_000],
       ['Sotuvdan tushum (QQS siz)', '9010', Math.round(BASE_REVENUE * f * 0.97)],
     ];
     for (const [category, code, planned] of rows) {
@@ -1350,14 +1350,14 @@ function seedTrader(db: DB): void {
     createdAt: `${openDate}T05:00:00.000Z`,
   });
   const wh = company.warehouseId;
-  const cash = createCashAccount(db, bux, { name: 'Kassa', type: 'cash', accountCode: '3000' }).id;
-  const bank = createCashAccount(db, bux, { name: 'Ipoteka bank — hisob-kitob', type: 'bank', accountCode: '3100', bankName: 'Ipoteka bank', accountNumber: '20208000500456123789' }).id;
+  const cash = createCashAccount(db, bux, { name: 'Kassa', type: 'cash', accountCode: '5010' }).id;
+  const bank = createCashAccount(db, bux, { name: 'Ipoteka bank — hisob-kitob', type: 'bank', accountCode: '5110', bankName: 'Ipoteka bank', accountNumber: '20208000500456123789' }).id;
   setSetting(db, cid, 'default_cash_account', bank);
   setSetting(db, cid, '__demo', '1');
 
-  const deptAdmin = createDepartment(db, admin, { name: 'Ma’muriyat', code: 'B-01', costAccountCode: '2610' }).id;
-  const deptSales = createDepartment(db, admin, { name: 'Sotuv bo‘limi', code: 'B-02', costAccountCode: '2710' }).id;
-  const deptWh = createDepartment(db, admin, { name: 'Ombor', code: 'B-03', costAccountCode: '2610' }).id;
+  const deptAdmin = createDepartment(db, admin, { name: 'Ma’muriyat', code: 'B-01', costAccountCode: '9420' }).id;
+  const deptSales = createDepartment(db, admin, { name: 'Sotuv bo‘limi', code: 'B-02', costAccountCode: '9410' }).id;
+  const deptWh = createDepartment(db, admin, { name: 'Ombor', code: 'B-03', costAccountCode: '9420' }).id;
   const traderStaff: Array<{ name: string; dept: string; title: string; salary: number; user?: string }> = [
     { name: 'Azizbek Karimov', dept: deptAdmin, title: 'Direktor', salary: 18_000_000, user: 'usr_director' },
     { name: 'Dilnoza Rahimova', dept: deptAdmin, title: 'Bosh buxgalter', salary: 12_000_000, user: 'usr_accountant' },
@@ -1411,7 +1411,7 @@ function seedTrader(db: DB): void {
 
   /* opening */
   for (const g of goods) {
-    createManualMovement(db, admin, { date: openDate, productId: prodId[g.key], warehouseId: wh, type: 'opening', qty: Math.round(g.volume * 0.6), unitCost: g.cost, description: 'Boshlang‘ich qoldiq', offsetAccountCode: '8090' });
+    createManualMovement(db, admin, { date: openDate, productId: prodId[g.key], warehouseId: wh, type: 'opening', qty: Math.round(g.volume * 0.6), unitCost: g.cost, description: 'Boshlang‘ich qoldiq', offsetAccountCode: '8720' });
   }
   // Goods are already on the books through the opening stock movements (8090).
   const OPEN_CASH = 45_000_000;
@@ -1425,15 +1425,15 @@ function seedTrader(db: DB): void {
     isOpening: true,
     createdBy: director.id,
     lines: [
-      { accountCode: '3000', debit: OPEN_CASH, credit: 0, memo: 'Kassa' },
-      { accountCode: '3100', debit: OPEN_BANK, credit: 0, memo: 'Bank' },
-      { accountCode: '8010', debit: 0, credit: OPEN_CAPITAL, memo: 'Ustav kapitali' },
-      { accountCode: '6010', debit: 0, credit: OPEN_LOAN, memo: 'Bank krediti' },
-      { accountCode: '8090', debit: 0, credit: round2(OPEN_CASH + OPEN_BANK - OPEN_CAPITAL - OPEN_LOAN), memo: 'Taqsimlanmagan foyda' },
+      { accountCode: '5010', debit: OPEN_CASH, credit: 0, memo: 'Kassa' },
+      { accountCode: '5110', debit: OPEN_BANK, credit: 0, memo: 'Bank' },
+      { accountCode: '8330', debit: 0, credit: OPEN_CAPITAL, memo: 'Ustav kapitali' },
+      { accountCode: '7810', debit: 0, credit: OPEN_LOAN, memo: 'Bank krediti' },
+      { accountCode: '8720', debit: 0, credit: round2(OPEN_CASH + OPEN_BANK - OPEN_CAPITAL - OPEN_LOAN), memo: 'Taqsimlanmagan foyda' },
     ],
   });
-  createAsset(db, admin, { name: 'Savdo ombori javonlari va uskunalar', category: 'equipment', acquisitionDate: dayOf(openMonth, 12), purchaseValue: 180_000_000, usefulLifeMonths: 60, location: 'Ombor', responsibleEmployeeId: staff[5], offsetAccountCode: '3100' });
-  createAsset(db, admin, { name: 'Ofis jihozlari va kompyuterlar', category: 'it', acquisitionDate: dayOf(openMonth, 20), purchaseValue: 95_000_000, usefulLifeMonths: 48, location: 'Ofis', responsibleEmployeeId: staff[2], offsetAccountCode: '3100' });
+  createAsset(db, admin, { name: 'Savdo ombori javonlari va uskunalar', category: 'equipment', acquisitionDate: dayOf(openMonth, 12), purchaseValue: 180_000_000, usefulLifeMonths: 60, location: 'Ombor', responsibleEmployeeId: staff[5], offsetAccountCode: '5110' });
+  createAsset(db, admin, { name: 'Ofis jihozlari va kompyuterlar', category: 'it', acquisitionDate: dayOf(openMonth, 20), purchaseValue: 95_000_000, usefulLifeMonths: 48, location: 'Ofis', responsibleEmployeeId: staff[2], offsetAccountCode: '5110' });
 
   interface Queued { date: string; seq: number; run: () => void }
   const queue: Queued[] = [];
@@ -1564,12 +1564,12 @@ function seedTrader(db: DB): void {
     }
 
     if (isCurrent) {
-      expense(dayOf(month, 1), '2610', 12_000_000, 'Do‘kon va ombor ijarasi');
+      expense(dayOf(month, 1), '9420', 12_000_000, 'Do‘kon va ombor ijarasi');
     } else {
-      expense(dayOf(month, 5), '2610', 12_000_000, 'Do‘kon va ombor ijarasi');
-      expense(dayOf(month, 12), '2610', randInt(2, 4) * 1_000_000, 'Kommunal xarajatlar');
-      expense(dayOf(month, 18), '2710', randInt(5, 8) * 1_000_000, 'Yetkazib berish xarajatlari');
-      expense(dayOf(month, 26), '2610', 1_200_000, 'Bank xizmat haqi');
+      expense(dayOf(month, 5), '9420', 12_000_000, 'Do‘kon va ombor ijarasi');
+      expense(dayOf(month, 12), '9420', randInt(2, 4) * 1_000_000, 'Kommunal xarajatlar');
+      expense(dayOf(month, 18), '9410', randInt(5, 8) * 1_000_000, 'Yetkazib berish xarajatlari');
+      expense(dayOf(month, 26), '9420', 1_200_000, 'Bank xizmat haqi');
       enqueue(dayOf(month, 3), () =>
         createPayment(db, bux, {
           date: dayOf(month, 3), direction: 'out', kind: 'transfer', cashAccountId: bank, toCashAccountId: cash,

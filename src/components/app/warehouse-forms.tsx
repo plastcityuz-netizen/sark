@@ -16,6 +16,7 @@ import { api, ApiError } from '@/lib/api-client';
 import { compressImage, formatSize, toBase64 } from '@/lib/evidence-client';
 import { money, num } from '@/lib/format';
 import { ACCOUNT_TYPE_LABELS } from '@/lib/labels';
+import { ACCOUNT_CODES } from '@/lib/accounting/chart-of-accounts';
 import { useFormValidation } from '@/lib/use-form-validation';
 import { Button, Field, Input, Select, Textarea, useToast } from '@/components/ui/controls';
 import { DateInput } from '@/components/ui/date-input';
@@ -237,7 +238,7 @@ export function StockOperationForm({
   const [date, setDate] = useState(today);
   const [counterpartyId, setCounterpartyId] = useState('');
   const [offset, setOffset] = useState(() => {
-    const preferred = isReceipt ? '5010' : '9110';
+    const preferred = isReceipt ? ACCOUNT_CODES.payable : ACCOUNT_CODES.cogsFinished;
     return accounts.some((a) => a.code === preferred) ? preferred : accounts[0]?.code ?? '';
   });
   const [description, setDescription] = useState('');
