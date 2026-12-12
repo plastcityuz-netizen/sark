@@ -408,6 +408,21 @@
   background-color: rgb(255 255 255 / 0.8);
   box-shadow: none;
 }
+/* a control the form validation rejected, and the message under it */
+.field[aria-invalid='true'] {
+  border-color: color-mix(in oklab, var(--danger) 75%, transparent);
+}
+.field[aria-invalid='true']:focus,
+.field[aria-invalid='true']:focus-visible {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+.field-error {
+  margin-top: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--danger);
+}
 select.field {
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2386869c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");

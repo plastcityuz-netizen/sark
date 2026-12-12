@@ -73,6 +73,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                 counterparties={type === 'sales' ? customerOptions(db, companyId) : supplierOptions(db, companyId)}
                 products={productOptions(db, companyId, type === 'sales' ? 'sale_price' : 'cost_price')}
                 warehouses={warehouseOptions(db, companyId)}
+                defaultOpen={param(sp, 'new') === '1'}
                 trigger={
                   <span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition">
                     <FilePlus2 className="h-3.5 w-3.5" /> Yangi hisob-faktura

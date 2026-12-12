@@ -1268,6 +1268,12 @@ CREATE TABLE IF NOT EXISTS ai_usage_monthly (
   PRIMARY KEY (company_id, month)
 );
 
+-- ───────────── Demo sandbox (per-visitor changes on serverless) ─────────────
+CREATE TABLE IF NOT EXISTS demo_sandbox_applied (
+  id TEXT PRIMARY KEY,
+  applied_at TEXT NOT NULL
+);
+
 -- ───────────── Schema versioning ─────────────
 CREATE TABLE IF NOT EXISTS schema_migrations (
   version INTEGER PRIMARY KEY,

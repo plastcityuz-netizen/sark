@@ -1,12 +1,12 @@
 /** Approval detail — request, payload and decision history. */
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ArrowLeft, Check, X } from 'lucide-react';
 import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
+import { RecordNotFound } from '@/components/app/record-not-found';
 import { getApproval, canDecideApproval } from '@/lib/services/approvals';
 import { APPROVAL_STATUS_LABELS, APPROVAL_TYPE_LABELS } from '@/lib/labels';
 import { dateTimeUz, money, STATUS_TONE } from '@/lib/format';
@@ -28,7 +28,7 @@ export default async function ApprovalDetailPage({ params }: { params: Promise<{
   if (!canView(info, ['approvals.view'])) return <AccessDenied permission="approvals.view" />;
   const db = getDb();
   const companyId = info.company.id;
-  if (!db.prepare('SELECT id FROM approvals WHERE company_id=? AND id=?').get(companyId, id)) notFound();
+  if (!db.prepare('SELECT id FROM approvals WHERE company_id=? AND id=?').get(companyId, id)) return <RecordNotFound title="Tasdiqlash so‘rovi topilmadi" backHref="/approvals" />;
 
   const a = getApproval(db, companyId, id);
   const history = a.history as HistoryRow[];

@@ -55,6 +55,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             <FormModal trigger={<span className="btn-secondary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-fg transition"><Plus className="h-3.5 w-3.5" /> Kategoriya</span>} title="Yangi kategoriya" fields={[{ name: 'name', label: 'Nomi', required: true }, { name: 'description', label: 'Izoh', full: true }]} endpoint="/categories" size="sm" />
             <FormModal
               trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi mahsulot</span>}
+              defaultOpen={param(sp, 'new') === '1'}
               title="Yangi mahsulot"
               fields={[
                 { name: 'name', label: 'Nomi', required: true, full: true },

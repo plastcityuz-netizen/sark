@@ -18,8 +18,10 @@ import { deflateSync } from 'node:zlib';
  */
 import type { DB } from '@/lib/db';
 import { getMeta, setMeta, tx } from '@/lib/db';
+import { SCHEMA } from '@/lib/db/schema';
+import { runMigrations } from '@/lib/db/migrate';
 import type { Ctx, ProductRow, Role } from '@/lib/types';
-import { newId } from '@/lib/core/ids';
+import { newId, withSeedIds } from '@/lib/core/ids';
 import { addDays, addMonths, daysInMonth, eachDay, eachMonth, lastDayOfMonth, nowISO, todayISO } from '@/lib/core/dates';
 import { round2 } from '@/lib/core/money';
 import { hashPassword } from '@/lib/auth/password';
@@ -408,16 +410,48 @@ const BASE_REVENUE = FINISHED_KEYS.reduce((s, k) => s + BASE_VOLUME[k] * (PRODUC
 
 /* ───────────────────────── Entry point ───────────────────────── */
 
+/**
+ * Version of the demo dataset. Bump it whenever the seeded content or the
+ * identifiers change: a database that holds an older demo copy is rebuilt (as
+ * long as it contains nothing but demo data), so every instance serves the
+ * same, current demo.
+ */
+export const DEMO_SEED_VERSION = '2';
+
+/** Drops every table and recreates the schema (used before re-seeding demo data). */
+function rebuildSchema(db: DB): void {
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string }>;
+  db.pragma('foreign_keys = OFF');
+  for (const t of tables) db.exec(`DROP TABLE IF EXISTS "${t.name}"`);
+  db.pragma('foreign_keys = ON');
+  db.exec(SCHEMA);
+  runMigrations(db);
+}
+
 /** Seeds the demo companies once. Returns true when data was created. */
 export function ensureSeeded(db: DB): boolean {
-  if (getMeta(db, 'demo_seeded') === '1') return false;
+  if (getMeta(db, 'demo_seed_version') === DEMO_SEED_VERSION) return false;
+  if (getMeta(db, 'demo_seeded') === '1') {
+    // An older demo copy carries random identifiers. It is rebuilt from scratch,
+    // but only when no real company has been registered in the same database.
+    const real = (db.prepare('SELECT COUNT(*) AS c FROM companies WHERE is_demo = 0').get() as { c: number }).c;
+    if (real > 0) {
+      setMeta(db, 'demo_seed_version', DEMO_SEED_VERSION);
+      return false;
+    }
+    rebuildSchema(db);
+  }
   tx(db, () => {
-    if (getMeta(db, 'demo_seeded') === '1') return;
-    seedUsers(db);
-    seedManufacturer(db);
-    seedTrader(db);
-    seedMemberships(db);
+    if (getMeta(db, 'demo_seed_version') === DEMO_SEED_VERSION) return;
+    // deterministic identifiers: the same record gets the same id on every instance
+    withSeedIds(() => {
+      seedUsers(db);
+      seedManufacturer(db);
+      seedTrader(db);
+      seedMemberships(db);
+    });
     setMeta(db, 'demo_seeded', '1');
+    setMeta(db, 'demo_seed_version', DEMO_SEED_VERSION);
     setMeta(db, 'demo_seeded_at', nowISO());
   });
   return true;

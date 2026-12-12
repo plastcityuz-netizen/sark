@@ -6,12 +6,13 @@
  */
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, CreditCard, Loader2, ShieldCheck, Sparkles, Tag, XCircle } from 'lucide-react';
+import { Check, Loader2, ShieldCheck, Sparkles, Tag, XCircle } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { dateUz, dateTimeUz, money } from '@/lib/format';
 import { Badge, Card, Progress } from '@/components/ui/primitives';
 import { Button, useToast } from '@/components/ui/controls';
+import { Dialog } from '@/components/ui/dialog';
 
 export interface PlanView {
   id: string;
@@ -413,85 +414,83 @@ export function SubscriptionClient({
       </Card>
 
       {/* ── checkout ── */}
-      {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="To‘lovni tasdiqlash">
-          <div className="popover animate-fade w-full max-w-md rounded-3xl p-5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                <CreditCard className="h-5 w-5" />
-              </span>
-              <div>
-                <h3 className="text-sm font-semibold text-fg">{selected.name} — {billing === 'yearly' ? 'yillik' : 'oylik'} obuna</h3>
-                <p className="text-xs text-fg-muted">{selected.description}</p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2 rounded-xl border border-border bg-surface-2/50 p-3 text-xs">
-              {quote ? (
-                <>
-                  <div className="flex justify-between text-fg-muted">
-                    <span>Tarif narxi</span>
-                    <span className="tabular">{money(quote.listPrice)}</span>
-                  </div>
-                  {quote.discountAmount > 0 && (
-                    <div className="flex justify-between text-brand">
-                      <span>Chegirma ({quote.promo?.code ?? '—'}, {quote.discountPct}%)</span>
-                      <span className="tabular">−{money(quote.discountAmount)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between border-t border-border pt-2 text-sm font-semibold text-fg">
-                    <span>To‘lov summasi</span>
-                    <span className="tabular">{money(quote.amount)}</span>
-                  </div>
-                </>
-              ) : (
-                <div className="flex items-center gap-2 text-fg-muted">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Hisoblanmoqda…
+      <Dialog
+        open={Boolean(selected)}
+        onClose={() => {
+          if (!busy) setSelected(null);
+        }}
+        title={selected ? `${selected.name} — ${billing === 'yearly' ? 'yillik' : 'oylik'} obuna` : ''}
+        description={selected?.description}
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setSelected(null)} disabled={busy}>
+              Bekor qilish
+            </Button>
+            <Button size="sm" onClick={() => void pay()} loading={busy} disabled={!quote}>
+              To‘lash
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-2 rounded-xl border border-border bg-surface-2/50 p-3 text-xs">
+            {quote ? (
+              <>
+                <div className="flex justify-between text-fg-muted">
+                  <span>Tarif narxi</span>
+                  <span className="tabular">{money(quote.listPrice)}</span>
                 </div>
-              )}
-            </div>
-
-            <div className="mt-4">
-              <div className="mb-1.5 text-xs font-medium text-fg-muted">To‘lov usuli</div>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { id: 'click', label: 'Click', enabled: providers.click },
-                  { id: 'payme', label: 'Payme', enabled: providers.payme },
-                  { id: 'sandbox', label: 'Sinov', enabled: providers.sandbox },
-                ]
-                  .filter((x) => x.enabled)
-                  .map((x) => (
-                    <button
-                      key={x.id}
-                      onClick={() => setProvider(x.id)}
-                      className={cn(
-                        'h-9 rounded-full border text-xs font-medium transition',
-                        provider === x.id ? 'border-brand bg-brand-soft text-brand' : 'border-border bg-surface-2/60 text-fg-muted hover:text-fg',
-                      )}
-                    >
-                      {x.label}
-                    </button>
-                  ))}
+                {quote.discountAmount > 0 && (
+                  <div className="flex justify-between text-brand">
+                    <span>Chegirma ({quote.promo?.code ?? '—'}, {quote.discountPct}%)</span>
+                    <span className="tabular">−{money(quote.discountAmount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-border pt-2 text-sm font-semibold text-fg">
+                  <span>To‘lov summasi</span>
+                  <span className="tabular">{money(quote.amount)}</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center gap-2 text-fg-muted">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Hisoblanmoqda…
               </div>
-              {provider === 'sandbox' && (
-                <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-4 text-fg-subtle">
-                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-info" />
-                  Sinov rejimi: haqiqiy pul yechilmaydi, to‘lov shu oynada tasdiqlanadi.
-                </p>
-              )}
-            </div>
+            )}
+          </div>
 
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setSelected(null)} disabled={busy}>
-                Bekor qilish
-              </Button>
-              <Button size="sm" onClick={() => void pay()} loading={busy} disabled={!quote}>
-                To‘lash
-              </Button>
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-fg-muted">To‘lov usuli</div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'click', label: 'Click', enabled: providers.click },
+                { id: 'payme', label: 'Payme', enabled: providers.payme },
+                { id: 'sandbox', label: 'Sinov', enabled: providers.sandbox },
+              ]
+                .filter((x) => x.enabled)
+                .map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    onClick={() => setProvider(x.id)}
+                    className={cn(
+                      'h-9 rounded-full border text-xs font-medium transition',
+                      provider === x.id ? 'border-brand bg-brand-soft text-brand' : 'border-border bg-surface-2/60 text-fg-muted hover:text-fg',
+                    )}
+                  >
+                    {x.label}
+                  </button>
+                ))}
             </div>
+            {provider === 'sandbox' && (
+              <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-4 text-fg-subtle">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-info" />
+                Sinov rejimi: haqiqiy pul yechilmaydi, to‘lov shu oynada tasdiqlanadi.
+              </p>
+            )}
           </div>
         </div>
-      )}
+      </Dialog>
     </div>
   );
 }

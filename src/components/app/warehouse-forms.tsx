@@ -16,7 +16,10 @@ import { api, ApiError } from '@/lib/api-client';
 import { compressImage, formatSize, toBase64 } from '@/lib/evidence-client';
 import { money, num } from '@/lib/format';
 import { ACCOUNT_TYPE_LABELS } from '@/lib/labels';
-import { Button, Field, Input, Modal, Select, Textarea, useToast } from '@/components/ui/controls';
+import { useFormValidation } from '@/lib/use-form-validation';
+import { Button, Field, Input, Select, Textarea, useToast } from '@/components/ui/controls';
+import { DateInput } from '@/components/ui/date-input';
+import { Dialog, ModalTrigger } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/primitives';
 
 export interface WarehouseChoice {
@@ -340,7 +343,7 @@ export function StockOperationForm({
           </Select>
         </Field>
         <Field label="Sana" required>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput value={date} onChange={setDate} />
         </Field>
         <Field label={isReceipt ? 'Ta’minotchi' : 'Mijoz'} hint="Ixtiyoriy">
           <Select value={counterpartyId} onChange={(e) => setCounterpartyId(e.target.value)}>
@@ -598,7 +601,7 @@ export function TransferForm({ warehouses, products, locations, balances, today 
           </Select>
         </Field>
         <Field label="Sana" required>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput value={date} onChange={setDate} />
         </Field>
       </div>
 
@@ -718,15 +721,18 @@ export interface LocationRow {
   product_count: number;
 }
 
-export function LocationsModal({ warehouseId, warehouseName, initial, canManage, trigger }: {
+export function LocationsModal({ warehouseId, warehouseName, initial, canManage, trigger, triggerTitle }: {
   warehouseId: string;
   warehouseName: string;
   initial: LocationRow[];
   canManage: boolean;
   trigger: ReactNode;
+  /** Tooltip of the trigger. */
+  triggerTitle?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { formRef, validate } = useFormValidation<HTMLFormElement>();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState(initial);
   const [code, setCode] = useState('');
@@ -736,6 +742,7 @@ export function LocationsModal({ warehouseId, warehouseName, initial, canManage,
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setBusy(true);
     setError(null);
     try {
@@ -769,8 +776,8 @@ export function LocationsModal({ warehouseId, warehouseName, initial, canManage,
 
   return (
     <>
-      <span onClick={() => { setRows(initial); setError(null); setOpen(true); }} className="inline-flex">{trigger}</span>
-      <Modal open={open} onClose={() => setOpen(false)} title={`Joylar — ${warehouseName}`} description="Stellaj va joy kodlari. Bandlik — mahsulot turgan joylar ulushi." size="md">
+      <ModalTrigger onClick={() => { setRows(initial); setError(null); setOpen(true); }} title={triggerTitle}>{trigger}</ModalTrigger>
+      <Dialog open={open} onClose={() => setOpen(false)} title={`Joylar — ${warehouseName}`} description="Stellaj va joy kodlari. Bandlik — mahsulot turgan joylar ulushi." size="md">
         <div className="space-y-4">
           {rows.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-xs text-fg-muted">
@@ -797,7 +804,7 @@ export function LocationsModal({ warehouseId, warehouseName, initial, canManage,
             </ul>
           )}
           {canManage && (
-            <form onSubmit={add} className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-end">
+            <form ref={formRef} noValidate onSubmit={add} className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-end">
               <div className="sm:col-span-4">
                 <Field label="Kod" required>
                   <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="R-05" required maxLength={16} />
@@ -815,7 +822,7 @@ export function LocationsModal({ warehouseId, warehouseName, initial, canManage,
           )}
           {error && <p role="alert" className="text-xs text-danger">{error}</p>}
         </div>
-      </Modal>
+      </Dialog>
     </>
   );
 }
@@ -832,23 +839,32 @@ export interface WarehouseDraft {
   managerEmployeeId: string;
 }
 
-export function WarehouseModal({ initial, types, branches, managers, trigger }: {
+export function WarehouseModal({ initial, types, branches, managers, trigger, triggerLabel }: {
   initial?: WarehouseDraft;
   types: Array<{ value: string; label: string }>;
   branches: WarehouseChoice[];
   managers: WarehouseChoice[];
   trigger: ReactNode;
+  /** Name and tooltip of the trigger when it has no text of its own (an icon). */
+  triggerLabel?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { formRef, validate, clear } = useFormValidation<HTMLFormElement>();
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<WarehouseDraft>(initial ?? { name: '', code: '', type: 'main', branchId: '', address: '', managerEmployeeId: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const editing = Boolean(initial?.id);
 
+  const close = () => {
+    setOpen(false);
+    clear();
+  };
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setBusy(true);
     setError(null);
     try {
@@ -863,7 +879,7 @@ export function WarehouseModal({ initial, types, branches, managers, trigger }: 
       if (editing) await api.patch(`/warehouses/${initial!.id}`, payload);
       else await api.post('/warehouses', payload);
       toast(editing ? 'Ombor saqlandi' : 'Ombor qo‘shildi');
-      setOpen(false);
+      close();
       router.refresh();
     } catch (err) {
       setError(errorOf(err, 'Xatolik'));
@@ -874,18 +890,19 @@ export function WarehouseModal({ initial, types, branches, managers, trigger }: 
 
   return (
     <>
-      <span
+      <ModalTrigger
         onClick={() => {
           setValues(initial ?? { name: '', code: '', type: 'main', branchId: '', address: '', managerEmployeeId: '' });
           setError(null);
           setOpen(true);
         }}
-        className="inline-flex"
+        title={triggerLabel}
+        ariaLabel={triggerLabel}
       >
         {trigger}
-      </span>
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Omborni tahrirlash' : 'Yangi ombor'} size="md">
-        <form onSubmit={save} className="space-y-3">
+      </ModalTrigger>
+      <Dialog open={open} onClose={close} title={editing ? 'Omborni tahrirlash' : 'Yangi ombor'} size="md">
+        <form ref={formRef} noValidate onSubmit={save} className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Nomi" required>
               <Input value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} required placeholder="Xom ashyo ombori" />
@@ -916,11 +933,11 @@ export function WarehouseModal({ initial, types, branches, managers, trigger }: 
           </div>
           {error && <p role="alert" className="text-xs text-danger">{error}</p>}
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Bekor qilish</Button>
+            <Button type="button" variant="ghost" onClick={close}>Bekor qilish</Button>
             <Button type="submit" loading={busy}>Saqlash</Button>
           </div>
         </form>
-      </Modal>
+      </Dialog>
     </>
   );
 }

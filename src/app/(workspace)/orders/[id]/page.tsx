@@ -1,11 +1,11 @@
 /** Order detail with lines, linked invoices and status actions. */
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { ArrowLeft, Ban, CheckCircle2, FilePlus2 } from 'lucide-react';
 import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
+import { RecordNotFound } from '@/components/app/record-not-found';
 import { getOrder } from '@/lib/services/orders';
 import { ORDER_STATUS_LABELS, INVOICE_STATUS_LABELS } from '@/lib/labels';
 import { dateUz, money, STATUS_TONE } from '@/lib/format';
@@ -27,7 +27,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   try {
     order = getOrder(db, info.company.id, id);
   } catch {
-    notFound();
+    return <RecordNotFound title="Buyurtma topilmadi" backHref="/orders" />;
   }
   const managePermission = order.type === 'purchase' ? 'purchases.manage' : 'sales.manage';
   const canManage = info.permissions.includes(managePermission);

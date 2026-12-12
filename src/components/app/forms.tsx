@@ -40,22 +40,27 @@ export function BomForm({ trigger, products, materials }: { trigger: ReactNode; 
 
 /* ───────────── Manual journal entry ───────────── */
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
 import { money } from '@/lib/format';
+import { useFormValidation } from '@/lib/use-form-validation';
 import { useToast } from '@/components/ui/controls';
+import { DateInput, todayInTashkent } from '@/components/ui/date-input';
+import { Dialog, ModalTrigger } from '@/components/ui/dialog';
 
 interface JLine { key: number; accountId: string; debit: string; credit: string; memo: string }
 
 export function JournalEntryForm({ accounts, trigger }: { accounts: Array<{ value: string; label: string }>; trigger: ReactNode }) {
   const router = useRouter();
   const { toast } = useToast();
+  const formId = useId();
+  const { formRef, validate, clear } = useFormValidation<HTMLFormElement>();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayInTashkent);
   const [description, setDescription] = useState('');
   const [lines, setLines] = useState<JLine[]>([
     { key: 1, accountId: '', debit: '', credit: '', memo: '' },
@@ -66,8 +71,14 @@ export function JournalEntryForm({ accounts, trigger }: { accounts: Array<{ valu
   const balanced = Math.abs(totalDebit - totalCredit) < 0.005 && totalDebit > 0;
   const patch = (key: number, c: Partial<JLine>) => setLines((p) => p.map((l) => (l.key === key ? { ...l, ...c } : l)));
 
+  const close = () => {
+    setOpen(false);
+    clear();
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setLoading(true);
     setError(null);
     try {
@@ -77,7 +88,7 @@ export function JournalEntryForm({ accounts, trigger }: { accounts: Array<{ valu
         lines: lines.filter((l) => l.accountId && (Number(l.debit) > 0 || Number(l.credit) > 0)).map((l) => ({ accountId: l.accountId, debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, memo: l.memo || undefined })),
       });
       toast('Provodka kiritildi');
-      setOpen(false);
+      close();
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Xatolik');
@@ -86,34 +97,41 @@ export function JournalEntryForm({ accounts, trigger }: { accounts: Array<{ valu
     }
   };
 
-  if (!open) return <span onClick={() => setOpen(true)} className="inline-flex">{trigger}</span>;
   const input = 'field h-9 w-full rounded-xl px-2 pr-7 text-[13px] text-fg';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
-      <form role="dialog" aria-modal="true" onSubmit={submit} className="popover animate-fade relative z-10 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl">
-        <div className="border-b border-border px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-fg">Qo‘lda provodka</h2>
-          <p className="mt-0.5 text-xs text-fg-muted">Debet va kredit jami teng bo‘lishi shart. Yopiq davrga yozib bo‘lmaydi.</p>
-        </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
+    <>
+      <ModalTrigger onClick={() => setOpen(true)}>{trigger}</ModalTrigger>
+      <Dialog
+        open={open}
+        onClose={close}
+        title="Qo‘lda provodka"
+        description="Debet va kredit jami teng bo‘lishi shart. Yopiq davrga yozib bo‘lmaydi."
+        size="3xl"
+        footer={
+          <>
+            <button type="button" onClick={close} className="btn-secondary h-9 rounded-full px-4 text-[13px] font-medium transition">Bekor qilish</button>
+            <button type="submit" form={formId} disabled={loading || !balanced} className="btn-primary h-9 rounded-full px-4 text-[13px] font-medium transition disabled:opacity-50">{loading ? 'Saqlanmoqda…' : 'Kiritish'}</button>
+          </>
+        }
+      >
+        <form id={formId} ref={formRef} noValidate onSubmit={submit} className="space-y-3">
           {error && <div className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger"><AlertCircle className="mt-0.5 h-4 w-4" />{error}</div>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="block"><span className="mb-1 block text-xs font-medium text-fg-muted">Sana</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={input} /></label>
+            <div><span className="mb-1 block text-xs font-medium text-fg-muted">Sana</span><DateInput value={date} onChange={setDate} required ariaLabel="Sana" /></div>
             <label className="block sm:col-span-2"><span className="mb-1 block text-xs font-medium text-fg-muted">Izoh *</span><input value={description} onChange={(e) => setDescription(e.target.value)} required placeholder="Operatsiya mazmuni" className={input} /></label>
           </div>
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full min-w-[600px] text-left text-[13px]">
               <thead className="bg-surface-2 text-[11px] uppercase text-fg-subtle"><tr><th className="px-3 py-2">Hisob</th><th className="w-32 px-2 py-2">Debet</th><th className="w-32 px-2 py-2">Kredit</th><th className="px-2 py-2">Izoh</th><th className="w-10" /></tr></thead>
               <tbody className="divide-y divide-border">
-                {lines.map((l) => (
+                {lines.map((l, i) => (
                   <tr key={l.key}>
-                    <td className="px-3 py-1.5"><select value={l.accountId} onChange={(e) => patch(l.key, { accountId: e.target.value })} className={input}><option value="">— tanlang —</option>{accounts.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}</select></td>
-                    <td className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.debit} onChange={(e) => patch(l.key, { debit: e.target.value, credit: e.target.value ? '' : l.credit })} className={input} /></td>
-                    <td className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.credit} onChange={(e) => patch(l.key, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} className={input} /></td>
-                    <td className="px-2 py-1.5"><input value={l.memo} onChange={(e) => patch(l.key, { memo: e.target.value })} className={input} /></td>
-                    <td className="px-1 py-1.5 text-center"><button type="button" onClick={() => setLines((p) => (p.length > 2 ? p.filter((x) => x.key !== l.key) : p))} className="rounded p-1 text-fg-subtle hover:text-danger"><Trash2 className="h-4 w-4" /></button></td>
+                    <td className="px-3 py-1.5"><select value={l.accountId} onChange={(e) => patch(l.key, { accountId: e.target.value })} aria-label={`${i + 1}-qator hisobi`} className={input}><option value="">— tanlang —</option>{accounts.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}</select></td>
+                    <td className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.debit} onChange={(e) => patch(l.key, { debit: e.target.value, credit: e.target.value ? '' : l.credit })} aria-label={`${i + 1}-qator debet`} className={input} /></td>
+                    <td className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.credit} onChange={(e) => patch(l.key, { credit: e.target.value, debit: e.target.value ? '' : l.debit })} aria-label={`${i + 1}-qator kredit`} className={input} /></td>
+                    <td className="px-2 py-1.5"><input value={l.memo} onChange={(e) => patch(l.key, { memo: e.target.value })} aria-label={`${i + 1}-qator izohi`} className={input} /></td>
+                    <td className="px-1 py-1.5 text-center"><button type="button" onClick={() => setLines((p) => (p.length > 2 ? p.filter((x) => x.key !== l.key) : p))} className="rounded p-1 text-fg-subtle hover:text-danger" aria-label={`${i + 1}-qatorni o‘chirish`}><Trash2 className="h-4 w-4" /></button></td>
                   </tr>
                 ))}
               </tbody>
@@ -127,13 +145,9 @@ export function JournalEntryForm({ accounts, trigger }: { accounts: Array<{ valu
               </tfoot>
             </table>
           </div>
-        </div>
-        <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-          <button type="button" onClick={() => setOpen(false)} className="btn-secondary h-9 rounded-full px-4 text-[13px] font-medium transition">Bekor qilish</button>
-          <button type="submit" disabled={loading || !balanced} className="btn-primary h-9 rounded-full px-4 text-[13px] font-medium transition disabled:opacity-50">{loading ? 'Saqlanmoqda…' : 'Kiritish'}</button>
-        </div>
-      </form>
-    </div>
+        </form>
+      </Dialog>
+    </>
   );
 }
 

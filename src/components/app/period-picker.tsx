@@ -2,9 +2,9 @@
 
 /** Period selector that keeps the choice in the URL so server components re-query. */
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Calendar } from 'lucide-react';
 import { PERIOD_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/cn';
+import { DateInput } from '@/components/ui/date-input';
 
 const ORDER = ['today', 'week', 'month', 'last_month', 'quarter', 'year', 'last30', 'custom'];
 
@@ -29,6 +29,7 @@ export function PeriodPicker({ value, from, to, className }: { value: string; fr
         {ORDER.filter((k) => k !== 'custom').map((k) => (
           <button
             key={k}
+            type="button"
             onClick={() => set(k, { from: null, to: null })}
             className={cn(
               'shrink-0 px-2.5 py-1 text-xs font-medium',
@@ -40,22 +41,9 @@ export function PeriodPicker({ value, from, to, className }: { value: string; fr
         ))}
       </div>
       <div className="flex max-w-full min-w-0 items-center gap-1 rounded-full border border-border bg-surface-2/60 px-2.5 py-1 transition focus-within:border-brand/60">
-        <Calendar className="h-3.5 w-3.5 text-fg-subtle" />
-        <input
-          type="date"
-          value={from ?? ''}
-          onChange={(e) => set('custom', { from: e.target.value || null, to: to ?? null })}
-          className="w-28 min-w-0 bg-transparent text-xs text-fg focus:outline-none"
-          aria-label="Boshlanish sanasi"
-        />
+        <DateInput bare value={from ?? ''} onChange={(iso) => set('custom', { from: iso || null, to: to ?? null })} ariaLabel="Boshlanish sanasi" />
         <span className="text-xs text-fg-subtle">—</span>
-        <input
-          type="date"
-          value={to ?? ''}
-          onChange={(e) => set('custom', { from: from ?? null, to: e.target.value || null })}
-          className="w-28 min-w-0 bg-transparent text-xs text-fg focus:outline-none"
-          aria-label="Tugash sanasi"
-        />
+        <DateInput bare value={to ?? ''} onChange={(iso) => set('custom', { from: from ?? null, to: iso || null })} ariaLabel="Tugash sanasi" />
       </div>
     </div>
   );

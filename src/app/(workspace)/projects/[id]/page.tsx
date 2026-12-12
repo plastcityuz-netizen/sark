@@ -1,11 +1,11 @@
 /** Project detail: budget, financials, tasks, invoices and expenses. */
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, Plus } from 'lucide-react';
 import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
+import { RecordNotFound } from '@/components/app/record-not-found';
 import { projectDetail } from '@/lib/services/projects';
 import { listEmployees } from '@/lib/services/catalog';
 import { INVOICE_STATUS_LABELS, PRIORITY_LABELS, PROJECT_STATUS_LABELS, TASK_STATUS_LABELS } from '@/lib/labels';
@@ -53,7 +53,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   try {
     p = projectDetail(db, info.company.id, id);
   } catch {
-    notFound();
+    return <RecordNotFound title="Loyiha topilmadi" backHref="/projects" />;
   }
   const canManage = info.permissions.includes('projects.manage');
   const employees = listEmployees(db, info.company.id, { status: 'active' }).map((e) => ({ value: e.id, label: e.full_name }));

@@ -320,6 +320,8 @@ export function useAiChat(periodKey?: string) {
       setError(null);
       const userMsg: ChatMessage = { id: `u${Date.now()}`, role: 'user', content: q, isVoice };
       const answerId = `a${Date.now() + 1}`;
+      // a new conversation is named here, so every serverless instance files it under the same id
+      const chatId = conversationId ?? `aic_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
       setMessages((prev) => [...prev, userMsg, { id: answerId, role: 'assistant', content: '', tools: [], streaming: true }]);
       setLoading(true);
       const controller = new AbortController();
@@ -329,7 +331,7 @@ export function useAiChat(periodKey?: string) {
         const res = await fetch('/api/ai/stream', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question: q, periodKey, conversationId, isVoice }),
+          body: JSON.stringify({ question: q, periodKey, conversationId: chatId, isVoice }),
           signal: controller.signal,
           cache: 'no-store',
         });
@@ -361,7 +363,7 @@ export function useAiChat(periodKey?: string) {
         if (failure && !answer) throw new ApiError(500, 'AI_ERROR', failure);
         if (final) {
           const done = final as AiResponse & { conversationId?: string };
-          if (done.conversationId) setConversationId(done.conversationId);
+          setConversationId(done.conversationId ?? chatId);
           setMessages((prev) => prev.map((m) => (m.id === answerId ? { ...m, content: done.answer || answer, response: done, streaming: false } : m)));
           return done.answer || answer;
         }

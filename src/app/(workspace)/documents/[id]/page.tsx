@@ -1,12 +1,12 @@
 /** Document detail — content, attachments and version history. */
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ArrowLeft, Download, History } from 'lucide-react';
 import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
+import { RecordNotFound } from '@/components/app/record-not-found';
 import { getDocument } from '@/lib/services/documents';
 import { DOCUMENT_CATEGORY_LABELS, DOCUMENT_STATUS_LABELS } from '@/lib/labels';
 import { dateTimeUz, dateUz, STATUS_TONE } from '@/lib/format';
@@ -28,7 +28,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
   if (!canView(info, ['documents.view'])) return <AccessDenied permission="documents.view" />;
   const db = getDb();
   const companyId = info.company.id;
-  if (!db.prepare('SELECT id FROM documents WHERE company_id=? AND id=?').get(companyId, id)) notFound();
+  if (!db.prepare('SELECT id FROM documents WHERE company_id=? AND id=?').get(companyId, id)) return <RecordNotFound title="Hujjat topilmadi" backHref="/documents" />;
 
   const doc = getDocument(db, companyId, id);
   const attachments = doc.attachments as Attachment[];

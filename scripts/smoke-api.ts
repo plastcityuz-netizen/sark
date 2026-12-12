@@ -67,8 +67,11 @@ async function main(): Promise<void> {
   check('GET /auth/me — direktor roli va barcha ruxsatlar', me.role === 'director' && me.permissions.length >= 40, `${me.role} / ${me.permissions.length}`);
   const bad = await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'direktor@balans.uz', password: 'wrong' }) });
   check('Noto‘g‘ri parol → 401 INVALID_CREDENTIALS', bad.status === 401 && errCode(bad.body) === 'INVALID_CREDENTIALS');
+  // without a session nothing is readable: no automatic demo session any more
   const anon = await call('/api/orders');
-  check('Sessiyasiz /api/orders → demo sessiya (200)', anon.status === 200, String(anon.status));
+  check('Sessiyasiz /api/orders → 401 UNAUTHORIZED', anon.status === 401 && errCode(anon.body) === 'UNAUTHORIZED', `${anon.status} ${errCode(anon.body)}`);
+  const anonExport = await call('/api/export/invoices?format=csv');
+  check('Sessiyasiz /api/export/invoices → 401', anonExport.status === 401, String(anonExport.status));
 
   /* ── dashboard ── */
   console.log('\n■ Boshqaruv paneli');

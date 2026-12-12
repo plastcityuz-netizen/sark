@@ -6,11 +6,12 @@
  */
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
-import { getDb } from '@/lib/db';
+import { getDb, type DB } from '@/lib/db';
 import { newId } from '@/lib/core/ids';
 import { addDays, nowISO } from '@/lib/core/dates';
 import { forbidden, unauthorized } from '@/lib/core/errors';
 import { effectivePermissions, isRole } from '@/lib/auth/permissions';
+import { applySandbox, sandboxLogFromCookies } from '@/lib/demo/sandbox';
 import type { CompanyRow, Ctx, Role, SessionInfo } from '@/lib/types';
 
 export const SESSION_COOKIE = 'balans_session';
@@ -62,44 +63,20 @@ export function destroySession(sessionId: string): void {
   getDb().prepare('DELETE FROM sessions WHERE id=?').run(sessionId);
 }
 
-/** Reads the session cookie and resolves it against the database. */
-export async function getSessionInfo(): Promise<SessionInfo | null> {
-  const jar = await cookies();
-  const raw = jar.get(SESSION_COOKIE)?.value;
-  if (!raw) return null;
-  const token = await verifySessionToken(raw);
-  if (!token) return null;
-  const db = getDb();
+interface SessionRow {
+  sid: string; expires_at: string; uid: string; email: string; full_name: string; phone: string | null; is_demo: number; is_active: number;
+  email_verified_at: string | null; role: string; company_id: string; branch_id: string | null; department_id: string | null; job_title: string | null;
+}
 
-  // Demo sessions are issued by the middleware without a row in `sessions`.
-  const row = (
-    token.sid === 'demo'
-      ? db
-          .prepare(
-            `SELECT 'demo' AS sid, '2999-12-31T23:59:59.000Z' AS expires_at, u.id AS uid, u.email, u.full_name, u.phone, u.is_demo, u.is_active,
-                    u.email_verified_at, m.role, m.company_id, m.branch_id, m.department_id, m.job_title
-             FROM users u JOIN memberships m ON m.user_id = u.id
-             WHERE u.id = ? AND m.company_id = ? AND m.is_active = 1 AND u.is_demo = 1`,
-          )
-          .get(token.uid, token.cid)
-      : db
-          .prepare(
-            `SELECT s.id AS sid, s.expires_at, u.id AS uid, u.email, u.full_name, u.phone, u.is_demo, u.is_active,
-                    u.email_verified_at, m.role, m.company_id, m.branch_id, m.department_id, m.job_title
-             FROM sessions s
-             JOIN users u ON u.id = s.user_id
-             JOIN memberships m ON m.user_id = u.id AND m.company_id = s.company_id
-             WHERE s.id = ? AND m.is_active = 1`,
-          )
-          .get(token.sid)
-  ) as
-    | {
-        sid: string; expires_at: string; uid: string; email: string; full_name: string; phone: string | null; is_demo: number; is_active: number;
-        email_verified_at: string | null; role: string; company_id: string; branch_id: string | null; department_id: string | null; job_title: string | null;
-      }
-    | undefined;
-  if (!row || !row.is_active || row.expires_at < nowISO()) return null;
+/** Demo sessions are issued without a row in `sessions` (see `src/app/demo/route.ts`). */
+const DEMO_SELECT = `
+  SELECT 'demo' AS sid, '2999-12-31T23:59:59.000Z' AS expires_at, u.id AS uid, u.email, u.full_name, u.phone, u.is_demo, u.is_active,
+         u.email_verified_at, m.role, m.company_id, m.branch_id, m.department_id, m.job_title
+  FROM users u JOIN memberships m ON m.user_id = u.id
+  WHERE u.id = ? AND m.company_id = ? AND m.is_active = 1 AND u.is_demo = 1`;
 
+function buildSessionInfo(db: DB, row: SessionRow): SessionInfo | null {
+  if (!row.is_active || row.expires_at < nowISO()) return null;
   const company = db.prepare('SELECT * FROM companies WHERE id=?').get(row.company_id) as CompanyRow | undefined;
   if (!company) return null;
 
@@ -137,6 +114,50 @@ export async function getSessionInfo(): Promise<SessionInfo | null> {
     jobTitle: row.job_title,
     emailVerified: row.email_verified_at !== null || row.is_demo === 1,
   };
+}
+
+/**
+ * Resolves a demo user in one of the demo companies. Used to replay the
+ * visitor's sandbox entries in the company each of them was made in.
+ */
+export function resolveDemoSession(db: DB, userId: string, companyId: string): SessionInfo | null {
+  const row = db.prepare(DEMO_SELECT).get(userId, companyId) as SessionRow | undefined;
+  return row ? buildSessionInfo(db, row) : null;
+}
+
+/** Reads the session cookie and resolves it against the database. */
+export async function getSessionInfo(): Promise<SessionInfo | null> {
+  const jar = await cookies();
+  const raw = jar.get(SESSION_COOKIE)?.value;
+  if (!raw) return null;
+  const token = await verifySessionToken(raw);
+  if (!token) return null;
+  const db = getDb();
+
+  const row = (
+    token.sid === 'demo'
+      ? db.prepare(DEMO_SELECT).get(token.uid, token.cid)
+      : db
+          .prepare(
+            `SELECT s.id AS sid, s.expires_at, u.id AS uid, u.email, u.full_name, u.phone, u.is_demo, u.is_active,
+                    u.email_verified_at, m.role, m.company_id, m.branch_id, m.department_id, m.job_title
+             FROM sessions s
+             JOIN users u ON u.id = s.user_id
+             JOIN memberships m ON m.user_id = u.id AND m.company_id = s.company_id
+             WHERE s.id = ? AND m.is_active = 1`,
+          )
+          .get(token.sid)
+  ) as SessionRow | undefined;
+  if (!row) return null;
+  const info = buildSessionInfo(db, row);
+  if (!info) return null;
+
+  // A demo visitor's own changes are replayed before any page or API handler
+  // reads the database, so every instance shows the same sandbox.
+  if (info.sessionId === 'demo') {
+    await applySandbox(db, info.user.id, sandboxLogFromCookies(jar.getAll()));
+  }
+  return info;
 }
 
 export async function requireSessionInfo(): Promise<SessionInfo> {

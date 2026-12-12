@@ -124,7 +124,14 @@ async function fallback(input: CfoInput, note?: string): Promise<CfoResponse> {
   };
 }
 
+/** Answers a question and counts it: every question uses one AI request, computed answers included. */
 export async function askCfo(input: CfoInput): Promise<CfoResponse> {
+  const response = await answerQuestion(input);
+  recordAiUsage(input.db, input.companyId, response.usage.tokensIn, response.usage.tokensOut);
+  return response;
+}
+
+async function answerQuestion(input: CfoInput): Promise<CfoResponse> {
   const period = periodFor(input.question, input.periodKey);
   const cfg = geminiConfig();
   if (!cfg) return fallback(input);
@@ -228,7 +235,6 @@ export async function askCfo(input: CfoInput): Promise<CfoResponse> {
     };
   }
 
-  recordAiUsage(input.db, input.companyId, tokensIn, tokensOut);
   if (!answer.trim()) return fallback(input, 'Gemini bo‘sh javob qaytardi — hisoblangan tahlil ko‘rsatildi.');
 
   // the model's prose is the explanation; the headline figures and the links come from the ledger

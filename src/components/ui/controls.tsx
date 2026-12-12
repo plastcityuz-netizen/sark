@@ -9,6 +9,10 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Info, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { api, ApiError } from '@/lib/api-client';
+import { useFormValidation } from '@/lib/use-form-validation';
+import { DateInput } from './date-input';
+import { Dialog, ModalTrigger, useQueryFlag } from './dialog';
+import { MonthSelect } from './month-input';
 
 /* ───────────── Toast ───────────── */
 
@@ -158,38 +162,8 @@ export function SearchInput({ value, onChange, placeholder = 'Qidirish…', clas
   );
 }
 
-/* ───────────── Modal ───────────── */
-
-export function Modal({
-  open, onClose, title, description, children, footer, size = 'md',
-}: { open: boolean; onClose: () => void; title: string; description?: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl' }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-  if (!open) return null;
-  const width = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size];
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-modal="true" className={cn('popover animate-fade relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl', width)}>
-        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-3.5">
-          <div>
-            <h2 className="text-sm font-semibold text-fg">{title}</h2>
-            {description && <p className="mt-0.5 text-xs text-fg-muted">{description}</p>}
-          </div>
-          <button onClick={onClose} className="rounded-lg p-1 text-fg-subtle hover:bg-surface-2 hover:text-fg" aria-label="Yopish">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">{footer}</div>}
-      </div>
-    </div>
-  );
-}
+/** Modal dialog. Same component as `Dialog`, kept under the old name for existing callers. */
+export const Modal = Dialog;
 
 /* ───────────── Tabs (URL-driven) ───────────── */
 
@@ -291,8 +265,9 @@ export interface FormFieldSpec {
   step?: number;
 }
 
+
 export function FormModal({
-  trigger, title, description, fields, endpoint, method = 'POST', submitLabel = 'Saqlash', size = 'md', transform, onSuccess, children,
+  trigger, title, description, fields, endpoint, method = 'POST', submitLabel = 'Saqlash', size = 'md', transform, onSuccess, children, defaultOpen = false,
 }: {
   trigger: ReactNode;
   title: string;
@@ -307,30 +282,45 @@ export function FormModal({
   onSuccess?: (data: unknown) => void;
   /** Extra content rendered above the fields (e.g. line items). */
   children?: ReactNode;
+  /** Opens the dialog right away (`?new=1` in the address). */
+  defaultOpen?: boolean;
 }) {
   const { toast } = useToast();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [requested, clearRequested] = useQueryFlag('new');
+  const [open, setOpen] = useState(defaultOpen);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(fields));
   const formId = useId();
+  const { formRef, validate, clear } = useFormValidation<HTMLFormElement>();
+
+  // a link with `?new=1` opens the dialog even when the component was already mounted
+  useEffect(() => {
+    if (requested) setOpen(true);
+  }, [requested]);
 
   const openModal = () => {
     setValues(initialValues(fields));
     setError(null);
     setOpen(true);
   };
+  const closeModal = () => {
+    setOpen(false);
+    clear();
+    clearRequested();
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setLoading(true);
     setError(null);
     try {
       const payload = transform ? transform(values) : values;
       const data = await api.request(method, endpoint, payload);
       toast(`${title}: saqlandi`);
-      setOpen(false);
+      closeModal();
       onSuccess?.(data);
       router.refresh();
     } catch (err) {
@@ -342,18 +332,16 @@ export function FormModal({
 
   return (
     <>
-      <span onClick={openModal} className="inline-flex">
-        {trigger}
-      </span>
-      <Modal
+      <ModalTrigger onClick={openModal}>{trigger}</ModalTrigger>
+      <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeModal}
         title={title}
         description={description}
         size={size}
         footer={
           <>
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button type="button" variant="ghost" onClick={closeModal}>
               Bekor qilish
             </Button>
             <Button type="submit" form={formId} loading={loading}>
@@ -362,7 +350,7 @@ export function FormModal({
           </>
         }
       >
-        <form id={formId} onSubmit={submit} className="space-y-4">
+        <form id={formId} ref={formRef} noValidate onSubmit={submit} className="space-y-4">
           {error && (
             <div className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -403,9 +391,17 @@ export function FormModal({
                     />
                     Ha
                   </label>
+                ) : f.type === 'date' ? (
+                  <DateInput
+                    value={String(values[f.name] ?? '')}
+                    required={f.required}
+                    onChange={(iso) => setValues((v) => ({ ...v, [f.name]: iso }))}
+                  />
+                ) : f.type === 'month' ? (
+                  <MonthSelect value={String(values[f.name] ?? '')} onChange={(month) => setValues((v) => ({ ...v, [f.name]: month }))} />
                 ) : (
                   <Input
-                    type={f.type === 'money' || f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : f.type === 'month' ? 'month' : f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}
+                    type={f.type === 'money' || f.type === 'number' ? 'number' : f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}
                     value={String(values[f.name] ?? '')}
                     required={f.required}
                     placeholder={f.placeholder}
@@ -421,7 +417,7 @@ export function FormModal({
             ))}
           </div>
         </form>
-      </Modal>
+      </Dialog>
     </>
   );
 }

@@ -17,7 +17,28 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Mutations are sent one after another. In the demo every accepted change is
+ * appended to the sandbox cookie, and two changes sent at the same time would
+ * each answer with a cookie that lacks the other one.
+ */
+let mutations: Promise<unknown> = Promise.resolve();
+function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const result = mutations.then(run, run);
+  mutations = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') return inTurn(() => send<T>(path, init));
+  return send<T>(path, init);
+}
+
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path.startsWith('/api') ? path : `/api${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },

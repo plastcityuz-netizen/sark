@@ -19,7 +19,7 @@ import type { CardStatus, MetricCard } from '@/lib/dashboard-cards';
 import { STATUS_LABELS } from '@/lib/dashboard-cards';
 import { moneyShort } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { Modal } from '@/components/ui/controls';
+import { Dialog } from '@/components/ui/dialog';
 
 const ICONS: Record<string, LucideIcon> = {
   TrendingUp, TrendingDown, Percent, CircleDollarSign, Wallet, HandCoins, CreditCard, Package, Landmark,
@@ -384,7 +384,7 @@ export function MetricCardView({
         </div>
       )}
 
-      <Modal
+      <Dialog
         open={expanded}
         onClose={() => setExpanded(false)}
         title={card.label}
@@ -409,7 +409,7 @@ export function MetricCardView({
           </p>
           <p className="text-xs leading-5 text-fg-muted">{card.explanation}</p>
         </div>
-      </Modal>
+      </Dialog>
     </article>
   );
 }

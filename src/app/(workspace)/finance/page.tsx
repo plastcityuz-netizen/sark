@@ -16,6 +16,7 @@ import { todayISO, addDays, lastDayOfMonth } from '@/lib/core/dates';
 import { Badge, Card, PageHeader, Progress, Stat } from '@/components/ui/primitives';
 import { DataTable } from '@/components/ui/data-table';
 import { ActionButton, FormModal, Tabs } from '@/components/ui/controls';
+import { MonthField } from '@/components/ui/month-input';
 import { ForecastChart } from '@/components/charts';
 
 export const dynamic = 'force-dynamic';
@@ -96,7 +97,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <form className="flex items-center gap-2" method="get">
             <input type="hidden" name="tab" value="budget" />
             <label className="text-xs text-fg-muted">Oy:</label>
-            <input type="month" name="month" defaultValue={month} className="field h-9 rounded-xl px-2.5 text-xs" />
+            <MonthField name="month" defaultValue={month} />
             <button type="submit" className="btn-secondary h-9 rounded-full px-3 text-xs font-medium transition">Ko‘rsatish</button>
           </form>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
