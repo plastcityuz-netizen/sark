@@ -1,11 +1,11 @@
 /** Payroll run detail with payslips. */
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
+import { RecordNotFound } from '@/components/app/record-not-found';
 import { getPayrollRun } from '@/lib/services/hr';
 import { money, monthUz, num } from '@/lib/format';
 import { Badge, Card, CardHeader, Stat } from '@/components/ui/primitives';
@@ -23,7 +23,7 @@ export default async function PayrollDetailPage({ params }: { params: Promise<{ 
   try {
     run = getPayrollRun(db, info.company.id, id);
   } catch {
-    notFound();
+    return <RecordNotFound title="Ish haqi hisoboti topilmadi" backHref="/hr" />;
   }
   const payslips = run.payslips as Array<{ id: string; full_name?: string; employee_name?: string; base_salary: number; worked_days: number; standard_days: number; overtime_pay: number; bonus: number; gross: number; income_tax: number; social_tax: number; deductions: number; advance: number; net_pay: number }>;
 

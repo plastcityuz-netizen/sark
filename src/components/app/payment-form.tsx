@@ -4,13 +4,16 @@
  * Payment form: incoming / outgoing / transfer with automatic allocation to
  * the counterparty's open invoices (oldest due date first).
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
 import { dateUz, money } from '@/lib/format';
 import { PAYMENT_KIND_LABELS, PAYMENT_METHOD_LABELS } from '@/lib/labels';
+import { useFormValidation } from '@/lib/use-form-validation';
 import { useToast } from '@/components/ui/controls';
+import { DateInput, todayInTashkent } from '@/components/ui/date-input';
+import { Dialog, ModalTrigger, useQueryFlag } from '@/components/ui/dialog';
 
 export interface PayOption {
   value: string;
@@ -26,7 +29,7 @@ export interface OpenInvoice {
 }
 
 export function PaymentForm({
-  cashAccounts, customers, suppliers, openInvoices, trigger, defaultDirection = 'in', taxPeriods = [], expenseAccounts = [],
+  cashAccounts, customers, suppliers, openInvoices, trigger, defaultDirection = 'in', taxPeriods = [], expenseAccounts = [], defaultOpen = false,
 }: {
   cashAccounts: PayOption[];
   customers: PayOption[];
@@ -36,10 +39,15 @@ export function PaymentForm({
   defaultDirection?: 'in' | 'out';
   taxPeriods?: Array<{ id: string; label: string; outstanding: number }>;
   expenseAccounts?: PayOption[];
+  /** Opens the form right away (`?new=1` in the address). */
+  defaultOpen?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
+  const [requested, clearRequested] = useQueryFlag('new');
+  const { formRef, validate, clear } = useFormValidation<HTMLFormElement>();
+  const formId = useId();
+  const [open, setOpen] = useState(defaultOpen);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [direction, setDirection] = useState<'in' | 'out'>(defaultDirection);
@@ -48,7 +56,7 @@ export function PaymentForm({
   const [cashAccountId, setCashAccountId] = useState(cashAccounts[0]?.value ?? '');
   const [toCashAccountId, setToCashAccountId] = useState('');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayInTashkent());
   const [method, setMethod] = useState('bank_transfer');
   const [reference, setReference] = useState('');
   const [description, setDescription] = useState('');
@@ -77,8 +85,21 @@ export function PaymentForm({
     return out;
   }, [amount, candidateInvoices]);
 
+  // a link with `?new=1` opens the form even when the component was already mounted
+  useEffect(() => {
+    if (requested) setOpen(true);
+  }, [requested]);
+
+  const close = () => {
+    setOpen(false);
+    setError(null);
+    clear();
+    clearRequested();
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setLoading(true);
     setError(null);
     try {
@@ -99,7 +120,7 @@ export function PaymentForm({
         allocations,
       });
       toast(res.pendingApproval ? 'To‘lov tasdiqlashga yuborildi' : 'To‘lov qayd etildi');
-      setOpen(false);
+      close();
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Xatolik yuz berdi');
@@ -108,26 +129,31 @@ export function PaymentForm({
     }
   };
 
-  if (!open) {
-    return (
-      <span onClick={() => setOpen(true)} className="inline-flex">
-        {trigger}
-      </span>
-    );
-  }
-
   const input = 'field h-9 w-full rounded-xl px-2.5 pr-7 text-[13px] text-fg';
   const label = 'mb-1 block text-xs font-medium text-fg-muted';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
-      <form role="dialog" aria-modal="true" onSubmit={submit} className="popover animate-fade relative z-10 flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl">
-        <div className="border-b border-border px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-fg">Yangi to‘lov</h2>
-          <p className="mt-0.5 text-xs text-fg-muted">Kirim, chiqim yoki hisoblar o‘rtasida o‘tkazma.</p>
-        </div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+    <>
+      {/* the trigger stays mounted, so focus returns to it when the form closes */}
+      <ModalTrigger onClick={() => setOpen(true)}>{trigger}</ModalTrigger>
+      <Dialog
+        open={open}
+        onClose={close}
+        title="Yangi to‘lov"
+        description="Kirim, chiqim yoki hisoblar o‘rtasida o‘tkazma."
+        size="lg"
+        footer={
+          <>
+            <button type="button" onClick={close} className="h-9 rounded-xl px-3 text-[13px] text-fg-muted hover:bg-surface-2">
+              Bekor qilish
+            </button>
+            <button type="submit" form={formId} disabled={loading} className="btn-primary h-9 rounded-full px-4 text-[13px] font-medium transition disabled:opacity-60">
+              {loading ? 'Saqlanmoqda…' : 'Saqlash'}
+            </button>
+          </>
+        }
+      >
+        <form id={formId} ref={formRef} noValidate onSubmit={submit} className="space-y-4">
           {error && (
             <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -229,10 +255,10 @@ export function PaymentForm({
               <span className={label}>Summa *</span>
               <input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required className={input} />
             </label>
-            <label className="block">
+            <div className="block">
               <span className={label}>Sana *</span>
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className={input} />
-            </label>
+              <DateInput value={date} onChange={setDate} required ariaLabel="Sana" />
+            </div>
             <label className="block">
               <span className={label}>To‘lov usuli</span>
               <select value={method} onChange={(e) => setMethod(e.target.value)} className={input}>
@@ -271,16 +297,8 @@ export function PaymentForm({
               </div>
             </div>
           )}
-        </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
-          <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-xl px-3 text-[13px] text-fg-muted hover:bg-surface-2">
-            Bekor qilish
-          </button>
-          <button type="submit" disabled={loading} className="btn-primary h-9 rounded-full px-4 text-[13px] font-medium disabled:opacity-60 transition">
-            {loading ? 'Saqlanmoqda…' : 'Saqlash'}
-          </button>
-        </div>
-      </form>
-    </div>
+        </form>
+      </Dialog>
+    </>
   );
 }

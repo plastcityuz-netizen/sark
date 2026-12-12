@@ -10,6 +10,8 @@ import { getDb, type DB } from '@/lib/db';
 import { AppError, forbidden, notFound } from '@/lib/core/errors';
 import { ctxFrom, getSessionInfo } from '@/lib/auth/session';
 import { logAudit } from '@/lib/services/settings';
+import { attachSandbox, encodeIds, markSandboxApplied, readSandboxCookie, sandboxEntry, sandboxFullError } from '@/lib/demo/sandbox';
+import { captureIds } from '@/lib/core/ids';
 import type { Ctx, SessionInfo } from '@/lib/types';
 
 export interface ApiContext {
@@ -143,9 +145,23 @@ export async function dispatch(table: RouteTable, req: NextRequest, segments: st
 
     const db = getDb();
     const ctx = ctxFrom(info);
-    const result = await match.def.handler({
-      req, db, info, ctx, params: match.params, query: req.nextUrl.searchParams, body,
-    });
+    // demo sandbox: accepted changes are recorded so every instance can replay them
+    const entry = info.sessionId === 'demo' ? sandboxEntry(method, segments, body, info.company.id) : null;
+    const log = entry ? await readSandboxCookie() : null;
+    if (entry) {
+      const full = sandboxFullError(log, info.user.id, entry);
+      if (full) return errorResponse(full);
+    }
+    const context = { req, db, info, ctx, params: match.params, query: req.nextUrl.searchParams, body };
+    // A recorded demo change also stores the identifiers it generated, so every
+    // instance creates the same records under the same ids. The AI stream is
+    // left out: it finishes after the response has started.
+    const captured = entry && match.key !== 'POST /ai/stream' ? await captureIds(() => match.def.handler(context)) : null;
+    const result = captured ? captured.result : await match.def.handler(context);
+    if (entry) {
+      markSandboxApplied(db, entry.i);
+      if (captured) entry.d = encodeIds(captured.ids);
+    }
 
     if (method !== 'GET' && !match.def.noAudit) {
       const pattern = match.key.slice(match.key.indexOf(' ') + 1);
@@ -161,8 +177,11 @@ export async function dispatch(table: RouteTable, req: NextRequest, segments: st
       });
     }
 
-    if (result instanceof NextResponse) return result;
-    return NextResponse.json({ data: result ?? null });
+    const res = result instanceof NextResponse ? result : NextResponse.json({ data: result ?? null });
+    if (entry) {
+      attachSandbox(res, log, info.user.id, entry, req.nextUrl.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https');
+    }
+    return res;
   } catch (err) {
     return errorResponse(err);
   }

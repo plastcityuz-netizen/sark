@@ -6,13 +6,15 @@
  * before calling the API (server components cannot pass functions across the
  * server → client boundary).
  */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building2, Pencil, Plus, Save } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
 import { dateTimeUz } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/auth/permissions';
-import { Button, Field, FormModal, Input, Modal, Select, Textarea, useToast, type FormFieldSpec } from '@/components/ui/controls';
+import { useFormValidation } from '@/lib/use-form-validation';
+import { Button, Field, FormModal, Input, Select, Textarea, useToast, type FormFieldSpec } from '@/components/ui/controls';
+import { Dialog } from '@/components/ui/dialog';
 import { Badge, Card, CardHeader } from '@/components/ui/primitives';
 
 /* ───────────── Documents ───────────── */
@@ -174,9 +176,11 @@ export function CompanySettingsForm({
   const [s, setS] = useState(settings);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { formRef, validate } = useFormValidation<HTMLFormElement>();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setLoading(true);
     setError(null);
     try {
@@ -202,7 +206,7 @@ export function CompanySettingsForm({
   );
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form ref={formRef} noValidate onSubmit={submit} className="space-y-5">
       {error && <div className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
       <div>
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-fg-subtle">Kompaniya</h3>
@@ -274,6 +278,8 @@ export function BranchesManager({ branches, canManage }: { branches: BranchRow[]
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState({ name: '', code: '', address: '', phone: '' });
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
+  const { formRef, validate, clear } = useFormValidation<HTMLFormElement>();
 
   const start = (row: BranchRow | null) => {
     setEditing(row);
@@ -284,10 +290,12 @@ export function BranchesManager({ branches, canManage }: { branches: BranchRow[]
   const close = () => {
     setOpen(false);
     setEditing(null);
+    clear();
   };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setBusy(editing?.id ?? 'new');
     setError(null);
     try {
@@ -386,7 +394,7 @@ export function BranchesManager({ branches, canManage }: { branches: BranchRow[]
         )}
       </div>
 
-      <Modal
+      <Dialog
         open={open}
         onClose={close}
         title={editing ? 'Filialni tahrirlash' : 'Yangi filial'}
@@ -395,13 +403,13 @@ export function BranchesManager({ branches, canManage }: { branches: BranchRow[]
             <Button type="button" variant="ghost" onClick={close}>
               Bekor qilish
             </Button>
-            <Button type="submit" form="branch-form" loading={busy !== null}>
+            <Button type="submit" form={formId} loading={busy !== null}>
               Saqlash
             </Button>
           </>
         }
       >
-        <form id="branch-form" onSubmit={save} className="space-y-3">
+        <form id={formId} ref={formRef} noValidate onSubmit={save} className="space-y-3">
           {error && <div className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
           <Field label="Nomi" required>
             <Input value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} required placeholder="Chilonzor filiali" />
@@ -418,7 +426,7 @@ export function BranchesManager({ branches, canManage }: { branches: BranchRow[]
             <Input value={values.phone} onChange={(e) => setValues({ ...values, phone: e.target.value })} placeholder="+998 71 000 00 00" />
           </Field>
         </form>
-      </Modal>
+      </Dialog>
     </Card>
     </>
   );

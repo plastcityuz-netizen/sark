@@ -1,11 +1,11 @@
 /** Bank reconciliation detail: clear lines and complete the reconciliation. */
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
+import { RecordNotFound } from '@/components/app/record-not-found';
 import { getReconciliation } from '@/lib/services/finance';
 import { RECONCILIATION_STATUS_LABELS } from '@/lib/labels';
 import { dateUz, money } from '@/lib/format';
@@ -25,7 +25,7 @@ export default async function ReconciliationPage({ params }: { params: Promise<{
   try {
     r = getReconciliation(db, info.company.id, id);
   } catch {
-    notFound();
+    return <RecordNotFound title="Akt topilmadi" backHref="/finance" />;
   }
   const canManage = info.permissions.includes('finance.manage');
   const rec = r as unknown as { cash_account_name: string; period_start: string; period_end: string; statement_balance: number; book_balance: number; cleared_total: number; difference: number; status: string; lines: Array<{ id: string; date: string; number: string; description: string; amount: number; is_cleared: number }> };

@@ -16,6 +16,7 @@ import { todayISO, lastDayOfMonth } from '@/lib/core/dates';
 import { Badge, Card, PageHeader, Stat } from '@/components/ui/primitives';
 import { DataTable } from '@/components/ui/data-table';
 import { ActionButton, FormModal, Tabs } from '@/components/ui/controls';
+import { MonthField } from '@/components/ui/month-input';
 import { ListToolbar } from '@/components/app/list-toolbar';
 
 export const dynamic = 'force-dynamic';
@@ -60,6 +61,7 @@ export default async function HrPage({ searchParams }: { searchParams: Promise<R
             {tab === 'employees' && canHr && (
               <FormModal
                 trigger={<span className="btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition"><Plus className="h-3.5 w-3.5" /> Yangi xodim</span>}
+                defaultOpen={param(sp, 'new') === '1'}
                 title="Yangi xodim"
                 fields={[
                   { name: 'fullName', label: 'F.I.Sh.', required: true, full: true },
@@ -176,7 +178,7 @@ export default async function HrPage({ searchParams }: { searchParams: Promise<R
           <form className="flex items-center gap-2" method="get">
             <input type="hidden" name="tab" value="attendance" />
             <label className="text-xs text-fg-muted">Oy:</label>
-            <input type="month" name="month" defaultValue={month} className="field h-9 rounded-xl px-2.5 text-xs" />
+            <MonthField name="month" defaultValue={month} />
             <button type="submit" className="btn-secondary h-9 rounded-full px-3 text-xs font-medium transition">Ko‘rsatish</button>
           </form>
           <Card className="p-4">

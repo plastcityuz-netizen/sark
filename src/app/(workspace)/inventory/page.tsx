@@ -208,14 +208,16 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                             warehouseName={c.name}
                             initial={own}
                             canManage={canManage}
-                            trigger={<button type="button" className={chip} title="Joylar (stellajlar)">Joylar</button>}
+                            trigger={<span className={chip}>Joylar</span>}
+                            triggerTitle="Joylar (stellajlar)"
                           />
                           <WarehouseModal
                             initial={{ id: c.id, name: c.name, code: c.code, type: c.type, branchId: c.branchId ?? '', address: c.address ?? '', managerEmployeeId: c.managerId ?? '' }}
                             types={typeChoices}
                             branches={branches}
                             managers={managers}
-                            trigger={<button type="button" className="rounded-xl p-2 text-fg-subtle hover:bg-surface-2 hover:text-fg" aria-label={`${c.name} omborini tahrirlash`}><Pencil className="h-3.5 w-3.5" /></button>}
+                            trigger={<span className="rounded-xl p-2 text-fg-subtle hover:bg-surface-2 hover:text-fg"><Pencil className="h-3.5 w-3.5" /></span>}
+                            triggerLabel={`${c.name} omborini tahrirlash`}
                           />
                         </div>
                       )}

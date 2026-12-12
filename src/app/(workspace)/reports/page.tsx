@@ -15,6 +15,7 @@ import { todayISO } from '@/lib/core/dates';
 import { Badge, Card, PageHeader } from '@/components/ui/primitives';
 import { DataTable } from '@/components/ui/data-table';
 import { Tabs } from '@/components/ui/controls';
+import { DateField } from '@/components/ui/date-input';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Hisobotlar' };
@@ -123,9 +124,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <Card className="p-4">
               <form method="get" className="flex flex-wrap items-end gap-3">
                 <input type="hidden" name="report" value={def.id} />
-                <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Dan</span><input type="date" name="from" defaultValue={from} className="field h-9 rounded-xl px-2.5 text-xs" /></label>
-                <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Gacha</span><input type="date" name="to" defaultValue={to} className="field h-9 rounded-xl px-2.5 text-xs" /></label>
-                <label className="block"><span className="mb-1 block text-[11px] text-fg-muted">Holat sanasi</span><input type="date" name="asOf" defaultValue={asOf} className="field h-9 rounded-xl px-2.5 text-xs" /></label>
+                <div><span className="mb-1 block text-[11px] text-fg-muted">Dan</span><DateField name="from" defaultValue={from} ariaLabel="Dan" /></div>
+                <div><span className="mb-1 block text-[11px] text-fg-muted">Gacha</span><DateField name="to" defaultValue={to} ariaLabel="Gacha" /></div>
+                <div><span className="mb-1 block text-[11px] text-fg-muted">Holat sanasi</span><DateField name="asOf" defaultValue={asOf} ariaLabel="Holat sanasi" /></div>
                 {def.needsAccount && (
                   <label className="block min-w-56"><span className="mb-1 block text-[11px] text-fg-muted">Hisob</span>
                     <select name="accountId" defaultValue={accountId} className="field h-9 w-full rounded-xl px-2.5 text-xs pr-8">

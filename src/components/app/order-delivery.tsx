@@ -6,7 +6,7 @@
  */
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, CheckCircle2, Clock, Download, Eye, Loader2, MapPin, Pencil, Trash2, Truck, Upload, X } from 'lucide-react';
+import { Camera, CheckCircle2, Clock, Download, Eye, MapPin, Pencil, Trash2, Truck, Upload } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { dateTimeUz, dateUz } from '@/lib/format';
@@ -14,6 +14,8 @@ import { compressImage, formatSize, toBase64 } from '@/lib/evidence-client';
 import { canModifyLoadingPhoto } from '@/lib/loading-photo';
 import { Badge, Card, CardHeader } from '@/components/ui/primitives';
 import { Button, Input, Select, Textarea, useToast } from '@/components/ui/controls';
+import { DateInput } from '@/components/ui/date-input';
+import { Dialog } from '@/components/ui/dialog';
 import { LoadingPhotoCard, type EvidenceItem } from './loading-photo';
 
 export interface DeliveryData {
@@ -352,10 +354,10 @@ export function OrderDelivery({
               <span className="mb-1 block text-xs text-fg-muted">Avtomobil raqami</span>
               <Input value={form.vehiclePlate} onChange={set('vehiclePlate')} placeholder="01 A 123 BC" />
             </label>
-            <label className="block">
+            <div>
               <span className="mb-1 block text-xs text-fg-muted">Yetkazish sanasi</span>
-              <Input type="date" value={form.deliveryDate} onChange={set('deliveryDate')} />
-            </label>
+              <DateInput value={form.deliveryDate} onChange={(iso) => setForm((v) => ({ ...v, deliveryDate: iso }))} ariaLabel="Yetkazish sanasi" />
+            </div>
             <label className="block">
               <span className="mb-1 block text-xs text-fg-muted">Qabul qiluvchi (imzo)</span>
               <Input value={form.receiverName} onChange={set('receiverName')} placeholder="Kim qabul qildi" />
@@ -513,46 +515,45 @@ export function OrderDelivery({
       </Card>
 
       {/* ── lightbox ── */}
-      {preview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" onClick={() => setPreview(null)}>
-          <div className="popover max-h-full w-full max-w-3xl overflow-hidden rounded-3xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-              <div className="min-w-0">
-                <div className="truncate text-sm font-medium text-fg">{preview.title ?? preview.filename}</div>
-                <div className="text-[11px] text-fg-muted">
-                  {KIND_LABELS[preview.kind] ?? preview.kind} · {formatSize(preview.size)} · {dateTimeUz(preview.taken_at ?? preview.uploaded_at)}
-                  {preview.uploaded_by_name ? ` · ${preview.uploaded_by_name}` : ''}
-                </div>
-              </div>
-              <div className="flex items-center gap-1">
-                <a
-                  href={`/api/evidence/${preview.id}`}
-                  download={preview.filename}
-                  className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-fg"
-                  title="Yuklab olish"
-                >
-                  <Download className="h-4 w-4" />
-                </a>
-                <a href={`/api/evidence/${preview.id}`} target="_blank" rel="noreferrer" className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" title="Yangi oynada ochish">
-                  <Eye className="h-4 w-4" />
-                </a>
-                {canManageEvidence && (
-                  <button onClick={() => void remove(preview.id)} className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-danger" title="O‘chirish">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                )}
-                <button onClick={() => setPreview(null)} className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" aria-label="Yopish">
-                  <X className="h-4 w-4" />
+      <Dialog
+        open={Boolean(preview)}
+        onClose={() => setPreview(null)}
+        title={preview?.title ?? preview?.filename ?? ''}
+        description={
+          preview
+            ? `${KIND_LABELS[preview.kind] ?? preview.kind} · ${formatSize(preview.size)} · ${dateTimeUz(preview.taken_at ?? preview.uploaded_at)}${preview.uploaded_by_name ? ` · ${preview.uploaded_by_name}` : ''}`
+            : undefined
+        }
+        size="3xl"
+      >
+        {preview && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-end gap-1">
+              <a
+                href={`/api/evidence/${preview.id}`}
+                download={preview.filename}
+                className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-fg"
+                title="Yuklab olish"
+                aria-label="Yuklab olish"
+              >
+                <Download className="h-4 w-4" />
+              </a>
+              <a href={`/api/evidence/${preview.id}`} target="_blank" rel="noreferrer" className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-fg" title="Yangi oynada ochish" aria-label="Yangi oynada ochish">
+                <Eye className="h-4 w-4" />
+              </a>
+              {canManageEvidence && (
+                <button type="button" onClick={() => void remove(preview.id)} className="rounded-xl p-2 text-fg-muted hover:bg-surface-2 hover:text-danger" title="O‘chirish" aria-label="O‘chirish">
+                  <Trash2 className="h-4 w-4" />
                 </button>
-              </div>
+              )}
             </div>
-            <div className="flex max-h-[70dvh] items-center justify-center bg-black/40 p-2">
-              <img src={`/api/evidence/${preview.id}`} alt={preview.note ?? preview.filename} className="max-h-[68dvh] w-auto rounded-xl object-contain" />
+            <div className="flex max-h-[70dvh] items-center justify-center rounded-2xl bg-black/40 p-2">
+              <img src={`/api/evidence/${preview.id}`} alt={preview.note ?? preview.filename} className="max-h-[66dvh] w-auto rounded-xl object-contain" />
             </div>
-            {preview.note && <p className="border-t border-border px-4 py-2.5 text-xs text-fg-muted">{preview.note}</p>}
+            {preview.note && <p className="text-xs text-fg-muted">{preview.note}</p>}
           </div>
-        </div>
-      )}
+        )}
+      </Dialog>
     </div>
   );
 }

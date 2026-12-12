@@ -22,10 +22,19 @@ export function persistExchange(db: DB, input: ExchangeInput): string | undefine
     const now = nowISO();
     let conversationId = input.conversationId;
     if (conversationId) {
-      const res = db
-        .prepare('UPDATE ai_conversations SET updated_at=? WHERE id=? AND company_id=? AND user_id=?')
-        .run(now, conversationId, input.companyId, input.userId);
-      if (res.changes === 0) conversationId = undefined;
+      const existing = db.prepare('SELECT company_id, user_id FROM ai_conversations WHERE id=?').get(conversationId) as { company_id: string; user_id: string } | undefined;
+      if (existing) {
+        // never write into somebody else's conversation
+        if (existing.company_id !== input.companyId || existing.user_id !== input.userId) conversationId = undefined;
+        else db.prepare('UPDATE ai_conversations SET updated_at=? WHERE id=?').run(now, conversationId);
+      } else if (/^aic_[a-z0-9]{6,40}$/i.test(conversationId)) {
+        // the client may name a new conversation, so the same id is used on every serverless instance
+        db.prepare('INSERT INTO ai_conversations (id, company_id, user_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+          conversationId, input.companyId, input.userId, input.question.slice(0, 80), now, now,
+        );
+      } else {
+        conversationId = undefined;
+      }
     }
     if (!conversationId) {
       conversationId = newId('aic');

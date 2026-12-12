@@ -1,11 +1,11 @@
 /** Production order detail: stages, materials, cost and shop-floor actions. */
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { ArrowLeft, Ban, CheckCircle2, PackageMinus, Play } from 'lucide-react';
 import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
+import { RecordNotFound } from '@/components/app/record-not-found';
 import { getProductionOrder } from '@/lib/services/production';
 import { PRIORITY_LABELS, PRODUCTION_STATUS_LABELS, STAGE_STATUS_LABELS } from '@/lib/labels';
 import { dateUz, money, num, pct } from '@/lib/format';
@@ -25,7 +25,7 @@ export default async function ProductionDetailPage({ params }: { params: Promise
   try {
     o = getProductionOrder(db, info.company.id, id);
   } catch {
-    notFound();
+    return <RecordNotFound title="Ish buyurtmasi topilmadi" backHref="/manufacturing" />;
   }
   const canManage = info.permissions.includes('production.manage');
   const stages = o.stages as Array<{ id: string; name: string; sequence: number; status: string; planned_start: string | null; planned_end: string | null }>;

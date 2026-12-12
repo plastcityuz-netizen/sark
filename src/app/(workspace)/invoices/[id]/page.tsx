@@ -2,12 +2,12 @@
  * Invoice detail: header, lines, VAT, payments and actions (post, void, return).
  */
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { ArrowLeft, Ban, CheckCircle2, Printer, RotateCcw } from 'lucide-react';
 import { getDb } from '@/lib/db';
 import { getSessionInfo } from '@/lib/auth/session';
 import { canView } from '@/lib/auth/can';
 import { AccessDenied } from '@/components/app/access-denied';
+import { RecordNotFound } from '@/components/app/record-not-found';
 import { getInvoice } from '@/lib/services/invoices';
 import { INVOICE_STATUS_LABELS, INVOICE_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/lib/labels';
 import { dateUz, money, STATUS_TONE } from '@/lib/format';
@@ -27,7 +27,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   try {
     inv = getInvoice(db, info.company.id, id);
   } catch {
-    notFound();
+    return <RecordNotFound title="Hisob-faktura topilmadi" backHref="/invoices" />;
   }
   const canManage = info.permissions.includes(inv.type === 'purchase' ? 'purchases.manage' : 'sales.manage');
   const isSales = inv.type === 'sales';

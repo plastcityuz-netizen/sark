@@ -19,6 +19,7 @@ import {
 } from '@/lib/auth/mailer';
 import { checkRateLimit, pruneRateLimits, resetRateLimit } from '@/lib/auth/rate-limit';
 import { createCompany } from '@/lib/services/settings';
+import { clearSandbox } from '@/lib/demo/sandbox';
 import type { PublicApiHandler, PublicRouteTable, RouteTable } from '@/lib/api/http';
 
 const loginSchema = z.object({ email: z.string().email('Email noto‘g‘ri'), password: z.string().min(1, 'Parolni kiriting') });
@@ -149,13 +150,19 @@ const login: PublicApiHandler = async ({ req, body }) => {
   if (!membership) throw forbidden('Foydalanuvchiga hech qanday kompaniya biriktirilmagan', 'NO_COMPANY');
 
   resetRateLimit(key);
-  const session = createSession(user.id, membership.company_id, isRole(membership.role) ? membership.role : 'employee', {
-    userAgent: req.headers.get('user-agent'),
-    ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
-  });
+  const role = isRole(membership.role) ? membership.role : 'employee';
+  const isDemo = (db.prepare('SELECT is_demo FROM users WHERE id=?').get(user.id) as { is_demo: number }).is_demo === 1;
+  // A demo account gets the same row-less session as the "Demo'ni ko‘rish"
+  // button, so it is valid on every serverless instance and gets its own sandbox.
+  const token = isDemo
+    ? await signSessionToken({ sid: 'demo', uid: user.id, cid: membership.company_id, role })
+    : await createSession(user.id, membership.company_id, role, {
+        userAgent: req.headers.get('user-agent'),
+        ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+      }).token;
   return withSession(
     NextResponse.json({ data: { ok: true, companyId: membership.company_id, emailVerified: user.email_verified_at !== null } }),
-    await session.token,
+    token,
     req,
   );
 };
@@ -165,6 +172,7 @@ const logout: PublicApiHandler = async () => {
   if (info && info.sessionId !== 'demo') destroySession(info.sessionId);
   const res = NextResponse.json({ data: { ok: true } });
   res.cookies.delete(SESSION_COOKIE);
+  clearSandbox(res);
   res.cookies.set(LOGGED_OUT_COOKIE, '1', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
   return res;
 };
