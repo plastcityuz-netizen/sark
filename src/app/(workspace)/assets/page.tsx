@@ -55,7 +55,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
                 { name: 'purchaseValue', label: 'Boshlang‘ich qiymat', type: 'money', required: true },
                 { name: 'salvageValue', label: 'Qoldiq qiymat', type: 'money', defaultValue: 0 },
                 { name: 'usefulLifeMonths', label: 'Xizmat muddati (oy)', type: 'number', defaultValue: 60, required: true },
-                { name: 'offsetAccountCode', label: 'Kredit hisobi', type: 'select', defaultValue: '5010', options: [{ value: '5010', label: '5010 — Ta’minotchilar' }, { value: '3100', label: '3100 — Bank' }, { value: '6010', label: '6010 — Kreditlar' }, { value: '8090', label: '8090 — Kapital' }] },
+                { name: 'offsetAccountCode', label: 'Kredit hisobi', type: 'select', defaultValue: '6010', options: [{ value: '6010', label: '6010 — Ta’minotchilar' }, { value: '5110', label: '5110 — Bank' }, { value: '7810', label: '7810 — Kreditlar' }, { value: '8330', label: '8330 — Kapital' }] },
                 { name: 'location', label: 'Joylashuv' },
                 { name: 'responsibleEmployeeId', label: 'Mas’ul xodim', type: 'select', options: employees },
                 { name: 'notes', label: 'Izoh', full: true },

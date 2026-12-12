@@ -4,6 +4,7 @@ import { newId } from '@/lib/core/ids';
 import { nowISO, isValidDate, startOfMonth, endOfMonth, monthNameUz, todayISO } from '@/lib/core/dates';
 import { round2, sum2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
+import { ACCOUNT_CODES } from './chart';
 
 export interface PeriodRow {
   id: string;
@@ -385,7 +386,7 @@ export function closePeriod(db: DB, companyId: string, periodId: string, userId?
         net -= raw;
       }
     }
-    const retained = accountByCode(db, companyId, '8090');
+    const retained = accountByCode(db, companyId, ACCOUNT_CODES.retainedEarnings);
     const netR = round2(net);
     if (netR > 0) lines.push({ accountId: retained.id, debit: 0, credit: netR, memo: `${period.name} sof foydasi` });
     else if (netR < 0) lines.push({ accountId: retained.id, debit: -netR, credit: 0, memo: `${period.name} zarari` });

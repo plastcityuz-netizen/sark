@@ -7,6 +7,7 @@ import { addDays, diffDays, eachDay, isValidDate, nowISO, todayISO } from '@/lib
 import { round2, sum2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountByCode, assertPeriodOpen, nextNumber, postEntry, reverseEntry } from '@/lib/accounting/engine';
+import { ACCOUNT_CODES as C } from '@/lib/accounting/chart';
 import { cashBalance, cashFlow } from '@/lib/accounting/reports';
 import { recalcInvoiceStatus } from './invoices';
 import { getNumberSetting } from './settings';
@@ -224,24 +225,24 @@ export function postPaymentRecord(db: DB, ctx: Ctx, paymentId: string): void {
   switch (pay.kind) {
     case 'customer_payment':
       lines.push(cashLine(pay.amount, 0));
-      if (allocated > 0.005) lines.push({ accountCode: '4010', debit: 0, credit: allocated, memo: `To‘lov ${pay.number}`, ...cp });
-      if (remainder > 0.005) lines.push({ accountCode: '5020', debit: 0, credit: remainder, memo: `Avans ${pay.number}`, ...cp });
+      if (allocated > 0.005) lines.push({ accountCode: C.receivable, debit: 0, credit: allocated, memo: `To‘lov ${pay.number}`, ...cp });
+      if (remainder > 0.005) lines.push({ accountCode: C.advanceReceived, debit: 0, credit: remainder, memo: `Avans ${pay.number}`, ...cp });
       break;
     case 'advance':
       lines.push(cashLine(pay.amount, 0));
-      lines.push({ accountCode: '5020', debit: 0, credit: pay.amount, memo: `Avans ${pay.number}`, ...cp });
+      lines.push({ accountCode: C.advanceReceived, debit: 0, credit: pay.amount, memo: `Avans ${pay.number}`, ...cp });
       break;
     case 'supplier_payment':
-      if (allocated > 0.005) lines.push({ accountCode: '5010', debit: allocated, credit: 0, memo: `To‘lov ${pay.number}`, ...cp });
-      if (remainder > 0.005) lines.push({ accountCode: '4020', debit: remainder, credit: 0, memo: `Avans ${pay.number}`, ...cp });
+      if (allocated > 0.005) lines.push({ accountCode: C.payable, debit: allocated, credit: 0, memo: `To‘lov ${pay.number}`, ...cp });
+      if (remainder > 0.005) lines.push({ accountCode: C.advanceGiven, debit: remainder, credit: 0, memo: `Avans ${pay.number}`, ...cp });
       lines.push(cashLine(0, pay.amount));
       break;
     case 'expense':
-      lines.push({ accountCode: resolveAccountCode(db, ctx.companyId, pay.expense_account_id, '2610'), debit: pay.amount, credit: 0, memo: pay.description ?? pay.number, projectId: pay.project_id });
+      lines.push({ accountCode: resolveAccountCode(db, ctx.companyId, pay.expense_account_id, C.admin), debit: pay.amount, credit: 0, memo: pay.description ?? pay.number, projectId: pay.project_id });
       lines.push(cashLine(0, pay.amount));
       break;
     case 'tax': {
-      let code = resolveAccountCode(db, ctx.companyId, pay.expense_account_id, '4410');
+      let code = resolveAccountCode(db, ctx.companyId, pay.expense_account_id, C.vat);
       if (pay.tax_period_id) {
         const tp = db.prepare('SELECT tax_type FROM tax_periods WHERE company_id=? AND id=?').get(ctx.companyId, pay.tax_period_id) as { tax_type: string } | undefined;
         if (tp && !pay.expense_account_id) {
@@ -254,7 +255,7 @@ export function postPaymentRecord(db: DB, ctx: Ctx, paymentId: string): void {
       break;
     }
     case 'payroll':
-      lines.push({ accountCode: '5210', debit: pay.amount, credit: 0, memo: pay.description ?? `Ish haqi ${pay.number}` });
+      lines.push({ accountCode: C.payroll, debit: pay.amount, credit: 0, memo: pay.description ?? `Ish haqi ${pay.number}` });
       lines.push(cashLine(0, pay.amount));
       break;
     case 'transfer': {
@@ -266,9 +267,9 @@ export function postPaymentRecord(db: DB, ctx: Ctx, paymentId: string): void {
     default:
       if (pay.direction === 'in') {
         lines.push(cashLine(pay.amount, 0));
-        lines.push({ accountCode: resolveAccountCode(db, ctx.companyId, pay.expense_account_id, '9040'), debit: 0, credit: pay.amount, memo: pay.description ?? pay.number });
+        lines.push({ accountCode: resolveAccountCode(db, ctx.companyId, pay.expense_account_id, C.otherIncome), debit: 0, credit: pay.amount, memo: pay.description ?? pay.number });
       } else {
-        lines.push({ accountCode: resolveAccountCode(db, ctx.companyId, pay.expense_account_id, '2910'), debit: pay.amount, credit: 0, memo: pay.description ?? pay.number, projectId: pay.project_id });
+        lines.push({ accountCode: resolveAccountCode(db, ctx.companyId, pay.expense_account_id, C.otherExpense), debit: pay.amount, credit: 0, memo: pay.description ?? pay.number, projectId: pay.project_id });
         lines.push(cashLine(0, pay.amount));
       }
   }
@@ -394,7 +395,7 @@ export interface CashAccountInput {
 export function createCashAccount(db: DB, ctx: Ctx, input: CashAccountInput) {
   return tx(db, () => {
     if (!input.name?.trim()) throw unprocessable('Hisob nomi kiritilishi kerak', 'NAME_REQUIRED');
-    const defaultCode = input.type === 'cash' ? '3000' : input.type === 'bank' ? '3100' : '3300';
+    const defaultCode = input.type === 'cash' ? C.cash : input.type === 'bank' ? C.bank : C.otherCash;
     const acc = accountByCode(db, ctx.companyId, input.accountCode || defaultCode);
     if (acc.type !== 'asset' || !['cash', 'bank'].includes(acc.subtype ?? '')) {
       throw unprocessable('Tanlangan hisob pul mablag‘lari hisobi emas', 'NOT_CASH_ACCOUNT');

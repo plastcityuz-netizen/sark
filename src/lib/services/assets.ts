@@ -7,16 +7,17 @@ import { isValidDate, lastDayOfMonth, nowISO, todayISO } from '@/lib/core/dates'
 import { round2, sum2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountBalance, accountByCode, assertPeriodOpen, nextNumber, postEntry } from '@/lib/accounting/engine';
+import { ACCOUNT_CODES as C } from '@/lib/accounting/chart';
 import { ASSET_CATEGORY_LABELS } from '@/lib/labels';
 export { ASSET_CATEGORY_LABELS };
 
 const CATEGORY_EXPENSE: Record<string, string> = {
-  building: '2610',
+  building: '9420',
   equipment: '2510',
-  vehicle: '2710',
-  furniture: '2610',
-  it: '2610',
-  other: '2610',
+  vehicle: '9420',
+  furniture: '9420',
+  it: '9420',
+  other: '9420',
 };
 
 export interface AssetInput {
@@ -49,7 +50,7 @@ export function createAsset(db: DB, ctx: Ctx, input: AssetInput) {
     if (!Number.isInteger(life) || life <= 0) throw unprocessable('Foydalanish muddati (oy) noto‘g‘ri', 'INVALID_LIFE');
     assertPeriodOpen(db, ctx.companyId, input.acquisitionDate);
 
-    const expenseCode = input.expenseAccountCode || CATEGORY_EXPENSE[input.category] || '2610';
+    const expenseCode = input.expenseAccountCode || CATEGORY_EXPENSE[input.category] || C.admin;
     const expenseAcc = accountByCode(db, ctx.companyId, expenseCode);
     const id = newId('ast');
     const number = nextNumber(db, ctx.companyId, 'asset', input.acquisitionDate.slice(0, 4));
@@ -61,8 +62,8 @@ export function createAsset(db: DB, ctx: Ctx, input: AssetInput) {
       sourceId: id,
       createdBy: ctx.userId,
       lines: [
-        { accountCode: '0100', debit: value, credit: 0, memo: input.name },
-        { accountCode: input.offsetAccountCode || '5010', debit: 0, credit: value, memo: input.name },
+        { accountCode: C.fixedAssets, debit: value, credit: 0, memo: input.name },
+        { accountCode: input.offsetAccountCode || C.payable, debit: 0, credit: value, memo: input.name },
       ],
     });
 
@@ -126,8 +127,8 @@ export function runDepreciation(db: DB, ctx: Ctx, month: string) {
       accumulated_depreciation: number; expense_account_id: string | null;
     }>;
 
-    const depAcc = accountByCode(db, ctx.companyId, '0110');
-    const adminAcc = accountByCode(db, ctx.companyId, '2610');
+    const depAcc = accountByCode(db, ctx.companyId, C.accumulatedDepreciation);
+    const adminAcc = accountByCode(db, ctx.companyId, C.admin);
     let count = 0;
     let total = 0;
 
@@ -177,20 +178,20 @@ export function disposeAsset(db: DB, ctx: Ctx, assetId: string, input: { date: s
     if (proceeds < 0) throw unprocessable('Sotish summasi manfiy bo‘lmasligi kerak', 'INVALID_AMOUNT');
     const bookValue = round2(a.purchase_value - a.accumulated_depreciation);
     const lines: JournalLineInput[] = [];
-    if (a.accumulated_depreciation > 0.005) lines.push({ accountCode: '0110', debit: a.accumulated_depreciation, credit: 0, memo: 'To‘plangan amortizatsiya' });
+    if (a.accumulated_depreciation > 0.005) lines.push({ accountCode: C.accumulatedDepreciation, debit: a.accumulated_depreciation, credit: 0, memo: 'To‘plangan amortizatsiya' });
     if (proceeds > 0.005) {
       if (input.cashAccountId) {
         const ca = db.prepare('SELECT account_id FROM cash_accounts WHERE company_id=? AND id=?').get(ctx.companyId, input.cashAccountId) as { account_id: string } | undefined;
         if (!ca) throw notFound('Kassa hisobi topilmadi');
         lines.push({ accountId: ca.account_id, debit: proceeds, credit: 0, memo: 'Sotishdan tushum' });
       } else {
-        lines.push({ accountCode: '4010', debit: proceeds, credit: 0, memo: 'Sotishdan tushum (debitorlik)' });
+        lines.push({ accountCode: C.receivable, debit: proceeds, credit: 0, memo: 'Sotishdan tushum (debitorlik)' });
       }
     }
     const diff = round2(bookValue - proceeds);
-    if (diff > 0.005) lines.push({ accountCode: '2910', debit: diff, credit: 0, memo: 'Hisobdan chiqarish zarari' });
-    else if (diff < -0.005) lines.push({ accountCode: '9040', debit: 0, credit: -diff, memo: 'Hisobdan chiqarish foydasi' });
-    lines.push({ accountCode: '0100', debit: 0, credit: a.purchase_value, memo: a.name });
+    if (diff > 0.005) lines.push({ accountCode: C.otherExpense, debit: diff, credit: 0, memo: 'Hisobdan chiqarish zarari' });
+    else if (diff < -0.005) lines.push({ accountCode: C.otherIncome, debit: 0, credit: -diff, memo: 'Hisobdan chiqarish foydasi' });
+    lines.push({ accountCode: C.fixedAssets, debit: 0, credit: a.purchase_value, memo: a.name });
 
     const entry = postEntry(db, ctx.companyId, {
       date: input.date,
@@ -239,7 +240,7 @@ export function addMaintenance(db: DB, ctx: Ctx, assetId: string, input: { date:
     let entryId: string | null = null;
     if (cost > 0.005) {
       assertPeriodOpen(db, ctx.companyId, input.date);
-      const adminAcc = accountByCode(db, ctx.companyId, '2610');
+      const adminAcc = accountByCode(db, ctx.companyId, C.admin);
       const entry = postEntry(db, ctx.companyId, {
         date: input.date,
         description: `Texnik xizmat: ${a.name}`,
@@ -248,7 +249,7 @@ export function addMaintenance(db: DB, ctx: Ctx, assetId: string, input: { date:
         createdBy: ctx.userId,
         lines: [
           { accountId: a.expense_account_id ?? adminAcc.id, debit: cost, credit: 0, memo: input.description ?? 'Texnik xizmat' },
-          { accountCode: input.offsetAccountCode || '5010', debit: 0, credit: cost, memo: a.name },
+          { accountCode: input.offsetAccountCode || C.payable, debit: 0, credit: cost, memo: a.name },
         ],
       });
       entryId = entry.id;
@@ -278,8 +279,8 @@ export function assetReport(db: DB, companyId: string) {
     byCategory.set(a.category, cur);
   }
   const active = assets.filter((a) => a.status !== 'disposed');
-  const glFixed = accountBalance(db, companyId, accountByCode(db, companyId, '0100').id);
-  const glAccum = accountBalance(db, companyId, accountByCode(db, companyId, '0110').id);
+  const glFixed = accountBalance(db, companyId, accountByCode(db, companyId, C.fixedAssets).id);
+  const glAccum = accountBalance(db, companyId, accountByCode(db, companyId, C.accumulatedDepreciation).id);
   const totalPurchase = sum2(active.map((a) => a.purchase_value));
   const totalAccum = sum2(active.map((a) => a.accumulated_depreciation));
   return {

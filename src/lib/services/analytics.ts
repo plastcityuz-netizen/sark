@@ -3,6 +3,7 @@ import { addDays, addMonths, diffDays, eachDay, eachMonth, endOfMonth, isValidDa
 import { growth, round2, sum2 } from '@/lib/core/money';
 import { unprocessable } from '@/lib/core/errors';
 import { balanceSheetFromSnapshot, ledgerSnapshot, profitAndLoss } from '@/lib/accounting/reports';
+import { ACCOUNT_CODES as C, TAX_CODES } from '@/lib/accounting/chart';
 import { inventoryValueFromLedger, lowStockProducts } from './inventory';
 import { PERIOD_LABELS } from '@/lib/labels';
 export { PERIOD_LABELS };
@@ -329,8 +330,6 @@ export function agingBuckets(rows: Array<{ due_date: string; outstanding: number
   return buckets;
 }
 
-const TAX_CODES = ['4410', '5110', '5120', '5130', '5140'];
-
 /** Tax payable: the credit balances of the tax accounts in a ledger snapshot. */
 function taxObligations(balances: Map<string, number>): number {
   let total = 0;
@@ -411,8 +410,8 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
   // cash, bank, tax, inventory and the balance-sheet check all come from one pass over the ledger
   const snapshot = ledgerSnapshot(db, companyId, asOf);
   const balances = snapshot.byCode;
-  const cash = balances.get('3000') ?? 0;
-  const bank = round2((balances.get('3100') ?? 0) + (balances.get('3200') ?? 0) + (balances.get('3300') ?? 0));
+  const cash = balances.get(C.cash) ?? 0;
+  const bank = round2((balances.get(C.bank) ?? 0) + (balances.get(C.fx) ?? 0) + (balances.get(C.otherCash) ?? 0));
   const arRows = outstandingAsOf(db, companyId, 'sales', asOf);
   const apRows = outstandingAsOf(db, companyId, 'purchase', asOf);
   const receivable = sum2(arRows.map((r) => r.outstanding));
@@ -451,7 +450,6 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
   // ── Expense breakdown ──
   const expGroups: Record<string, { label: string; amount: number }> = {
     cogs: { label: 'Sotilgan mahsulot tannarxi', amount: 0 },
-    production_overhead: { label: 'Ishlab chiqarish xarajatlari', amount: 0 },
     admin: { label: 'Ma’muriy xarajatlar', amount: 0 },
     selling: { label: 'Sotuv xarajatlari', amount: 0 },
     other_expense: { label: 'Boshqa xarajatlar', amount: 0 },
@@ -606,7 +604,7 @@ export function dashboard(db: DB, companyId: string, periodKey: string, from?: s
     const kind = balanceKind(r.type, r.subtype, r.code);
     const before = round2((balances.get(r.code) ?? 0) - r.delta);
     if (kind === 'cash') {
-      if (r.code === '3000') prevCash = round2(prevCash + before);
+      if (r.code === C.cash) prevCash = round2(prevCash + before);
       else prevBank = round2(prevBank + before);
     } else if (kind === 'inventory') prevInventory = round2(prevInventory + before);
     else if (before < 0) prevTax = round2(prevTax - before);

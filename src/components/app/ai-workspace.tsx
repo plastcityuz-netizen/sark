@@ -5,15 +5,16 @@
  *
  * The robot fills the stage and answers the question: it listens and thinks in
  * the middle of the page, then walks aside while the statistics panel appears
- * next to it, and only then explains the figures (typed out, and spoken when
- * the question was asked by voice).
+ * next to it, and only then explains the figures (spoken when the question was
+ * asked by voice). The answer panel is opaque: on phones it covers the whole
+ * screen, on wide screens the robot stands beside it.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BarChart3, ChevronDown, Loader2, Maximize2, MessageSquarePlus, Minimize2, Square, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { AlertTriangle, BarChart3, Bot, ChevronDown, Loader2, Maximize2, MessageSquarePlus, Minimize2, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import type { AiBlock, AiChart, AiStat } from '@/lib/ai/engine';
 import { api } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
-import { dateTimeUz, money, moneyShort, num } from '@/lib/format';
+import { dateTimeUz, dateUz, money, moneyShort, num } from '@/lib/format';
 import { Badge, Card } from '@/components/ui/primitives';
 import { Robot3D, ROBOT_STATE_COLORS, ROBOT_STATE_LABELS, robotMood, type RobotAnchor, type RobotPresent } from '@/components/robot';
 import { ActionLink, BLOCK_TONE, ChatComposer, EvidenceTable, useAiChat, useSpeech, type ChatMessage, type VoiceState } from './ai-chat';
@@ -35,8 +36,6 @@ const FALLBACK_ASIDE: Aside = { x: -0.54, y: 0, zoom: 0.9, present: 'right' };
 /** The robot's size on the stage at zoom 1: height and width as a fraction of the stage height. */
 const ROBOT_HEIGHT = 0.82;
 const ROBOT_WIDTH = 0.7;
-/** Characters per second the explanation is typed at. */
-const TYPE_SPEED = 90;
 const SIGNED_PERCENTS = new Set(['growth']);
 
 /**
@@ -198,30 +197,20 @@ export function AiWorkspace({
   const [zoomed, setZoomed] = useState(false);
   const [statsStep, setStatsStep] = useState(0);
   const [explaining, setExplaining] = useState(false);
-  const [typed, setTyped] = useState(0);
   const [blocksStep, setBlocksStep] = useState(0);
   const [aside, setAside] = useState<Aside>(FALLBACK_ASIDE);
   const [more, setMore] = useState(false);
+  /** The answer covers the whole stage (always on phones, optional on wide screens). */
+  const [fullscreen, setFullscreen] = useState(false);
   /** Small screens: the panel shows the figures and the explanation together, the chart and details below. */
   const narrow = useMedia('(max-width: 639px), (max-height: 540px)');
   const stageRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const typedRef = useRef(0);
   const presentedRef = useRef<string | null>(null);
   const pendingSpeech = useRef<string | null>(null);
   const [speechTick, setSpeechTick] = useState(0);
   const instantRef = useRef(false);
-  const explainRef = useRef<HTMLDivElement>(null);
-  const scrollHold = useRef(0);
-  /** Keeps the newest text in view unless the reader has just scrolled the panel themselves. */
-  const reveal = useCallback((el: HTMLElement | null) => {
-    if (!el || Date.now() < scrollHold.current) return;
-    el.scrollIntoView({ block: 'nearest' });
-  }, []);
-  const holdScroll = useCallback(() => {
-    scrollHold.current = Date.now() + 4000;
-  }, []);
   const syncMore = useCallback(() => {
     const el = listRef.current;
     if (el) setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 32);
@@ -257,8 +246,7 @@ export function AiWorkspace({
   const notes = [...(res?.missingData ?? []), ...(res?.providerNote ? [res.providerNote] : [])];
   const statsTotal = stats.length + (chart && !narrow ? 1 : 0);
   const blocksTotal = blocks.length + (evidence.length ? 1 : 0) + (actions.length ? 1 : 0) + (notes.length ? 1 : 0);
-  const typedDone = typed >= explanation.length;
-  const revealed = !!shown && statsStep >= statsTotal && typedDone && blocksStep >= blocksTotal;
+  const revealed = !!shown && statsStep >= statsTotal && explaining && blocksStep >= blocksTotal;
   const panelOpen = !!shown && !zoomed;
   const waiting = !messages.length;
   const pending = messages.find((m) => m.streaming);
@@ -283,6 +271,7 @@ export function AiWorkspace({
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(stage);
+    ro.observe(panel);
     return () => ro.disconnect();
   }, []);
 
@@ -292,15 +281,13 @@ export function AiWorkspace({
     setShownId(id);
     setZoomed(false);
     setStatsStep(instant ? 999 : 0);
-    typedRef.current = instant ? 1e9 : 0;
-    setTyped(instant ? 1e9 : 0);
     setBlocksStep(instant ? 999 : 0);
     setExplaining(instant);
   }, []);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 });
-  }, [shownId]);
+  }, [shownId, statsStep, blocksStep, explaining]);
 
   // a new answer has arrived: the robot steps aside and the statistics come up one by one
   useEffect(() => {
@@ -316,47 +303,27 @@ export function AiWorkspace({
     const first = setTimeout(function tick() {
       n += 1;
       setStatsStep(n);
-      if (n < statsTotal) next = setTimeout(tick, 170);
-    }, 520);
+      if (n < statsTotal) next = setTimeout(tick, 110);
+    }, 260);
     return () => {
       clearTimeout(first);
       clearTimeout(next);
     };
   }, [shownId, statsTotal]);
 
-  // the statistics are on screen: now the robot explains them
+  // the statistics are on screen: the whole explanation appears at once, so it is read from its first line
   useEffect(() => {
     if (!shownId || explaining || statsStep < statsTotal) return;
-    const timer = setTimeout(() => setExplaining(true), statsTotal ? 600 : 380);
+    const timer = setTimeout(() => setExplaining(true), statsTotal ? 240 : 150);
     return () => clearTimeout(timer);
   }, [shownId, explaining, statsStep, statsTotal]);
 
+  // …and the detail cards follow right after it
   useEffect(() => {
-    if (!explaining || !shown) return;
-    let raf = 0;
-    let last = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(100, now - last);
-      last = now;
-      typedRef.current = Math.min(explanation.length, typedRef.current + (dt * TYPE_SPEED) / 1000);
-      setTyped(typedRef.current);
-      if (typedRef.current < explanation.length) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [explaining, explanation, shown]);
-
-  useEffect(() => {
-    if (!explaining || typedDone) return;
-    reveal(explainRef.current);
-  }, [explaining, typed, typedDone, reveal]);
-
-  // …and the detail cards follow the explanation
-  useEffect(() => {
-    if (!explaining || !typedDone || blocksStep >= blocksTotal) return;
-    const timer = setTimeout(() => setBlocksStep((n) => n + 1), 240);
+    if (!explaining || blocksStep >= blocksTotal) return;
+    const timer = setTimeout(() => setBlocksStep((n) => n + 1), 90);
     return () => clearTimeout(timer);
-  }, [explaining, typedDone, blocksStep, blocksTotal]);
+  }, [explaining, blocksStep, blocksTotal]);
 
   // more detail waits under the explanation: offer a way down to it
   useEffect(() => {
@@ -366,7 +333,7 @@ export function AiWorkspace({
     const ro = new ResizeObserver(syncMore);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [panelOpen, shownId, typed, blocksStep, statsStep, syncMore]);
+  }, [panelOpen, shownId, blocksStep, statsStep, syncMore]);
 
   useEffect(() => {
     if (!revealed) return;
@@ -396,8 +363,6 @@ export function AiWorkspace({
     setZoomed(false);
     setExplaining(false);
     setStatsStep(0);
-    typedRef.current = 0;
-    setTyped(0);
     setBlocksStep(0);
     setCelebrate(false);
     pendingSpeech.current = null;
@@ -545,29 +510,52 @@ export function AiWorkspace({
             </button>
           )}
 
-          {/* statistics + explanation, beside the robot */}
+          {/* the answer: the whole screen on phones, beside the robot on wide screens; the background is opaque */}
           <div
             ref={panelRef}
+            data-ai-panel
             aria-hidden={!panelOpen}
             className={cn(
-              'glass absolute inset-x-2 bottom-2 flex h-[54%] flex-col overflow-hidden rounded-3xl shadow-2xl transition-all duration-500 sm:inset-x-auto sm:inset-y-3 sm:right-3 sm:h-auto sm:w-[54%] short:w-[60%]',
+              'fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface-solid transition-all duration-300 sm:absolute sm:z-auto sm:inset-y-3 sm:right-3 sm:left-auto sm:w-[62%] sm:rounded-3xl sm:border sm:border-border-strong sm:shadow-2xl short:w-[66%]',
+              fullscreen && 'sm:inset-3 sm:w-auto',
               panelOpen ? 'translate-x-0 translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0 sm:translate-x-10 sm:translate-y-0',
             )}
           >
             {shown && (
-              <button
-                onClick={() => setZoomed(true)}
-                className="absolute top-1.5 right-1.5 z-10 rounded-full p-1.5 text-fg-subtle hover:bg-surface-2 hover:text-fg"
-                title="Robotni kattalashtirish"
-                aria-label="Robotni kattalashtirish"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-4">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
+                <span className="truncate text-xs font-semibold text-fg">AI CFO javobi</span>
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                  <button
+                    onClick={() => setFullscreen((f) => !f)}
+                    className="hidden rounded-full p-1.5 text-fg-subtle hover:bg-surface-2 hover:text-fg sm:inline-flex"
+                    title={fullscreen ? 'Robotni ko‘rsatish' : 'Javobni to‘liq ekranda ochish'}
+                    aria-label={fullscreen ? 'Robotni ko‘rsatish' : 'Javobni to‘liq ekranda ochish'}
+                  >
+                    {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    onClick={() => setZoomed(true)}
+                    className="hidden rounded-full p-1.5 text-fg-subtle hover:bg-surface-2 hover:text-fg sm:inline-flex"
+                    title="Robotni kattalashtirish"
+                    aria-label="Robotni kattalashtirish"
+                  >
+                    <Bot className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setZoomed(true)}
+                    className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-fg-muted hover:text-fg sm:hidden"
+                    aria-label="Javobni yopish"
+                  >
+                    <X className="h-3.5 w-3.5" /> Yopish
+                  </button>
+                </div>
+              </div>
             )}
             {shown && (
-              <div ref={listRef} onScroll={syncMore} onWheel={holdScroll} onTouchMove={holdScroll} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 sm:space-y-3 sm:p-4">
+              <div ref={listRef} data-ai-list onScroll={syncMore} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-3 sm:space-y-3 sm:p-4">
                 {question && (
-                  <div className="hidden pr-7 sm:block">
+                  <div>
                     <div className="text-[11px] text-fg-subtle">Savol</div>
                     <div className="text-sm font-medium text-fg">{question.content}</div>
                   </div>
@@ -582,7 +570,7 @@ export function AiWorkspace({
                 )}
                 {chart && !narrow && <StatChart chart={chart} shown={statsStep > stats.length} />}
 
-                <div ref={explainRef} className={cn('rounded-2xl border border-brand/30 bg-brand-soft/25 px-3.5 py-3 transition-opacity duration-300 short:px-3 short:py-2', typed > 0 ? 'opacity-100' : 'opacity-0')}>
+                <div className={cn('rounded-2xl border border-brand/30 bg-brand-soft/25 px-3.5 py-3 transition-opacity duration-300 short:px-3 short:py-2', explaining ? 'opacity-100' : 'opacity-0')}>
                   <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold text-brand">
                     <span className="h-1.5 w-1.5 rounded-full bg-brand" />
                     AI CFO izohi
@@ -594,13 +582,10 @@ export function AiWorkspace({
                       {speaking ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />} {speaking ? 'To‘xtatish' : 'Eshitish'}
                     </button>
                   </div>
-                  <p className="text-[13px] leading-5 whitespace-pre-line text-fg sm:text-[14px] sm:leading-6 short:text-[12px] short:leading-4">
-                    {explanation.slice(0, Math.floor(typed))}
-                    {!typedDone && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-brand align-middle" />}
-                  </p>
+                  <p className="text-[13px] leading-5 whitespace-pre-line text-fg sm:text-[14px] sm:leading-6 short:text-[12px] short:leading-4">{explanation}</p>
                 </div>
 
-                {chart && narrow && <StatChart chart={chart} shown={typedDone} limit={3} />}
+                {chart && narrow && <StatChart chart={chart} shown={explaining} limit={3} />}
 
                 {blocks.map((block, i) => (
                   <BlockCard key={`${shown.id}-${i}`} block={block} shown={i < blocksStep} />
@@ -632,7 +617,7 @@ export function AiWorkspace({
 
                 {res?.period && (
                   <div className="text-[10px] text-fg-subtle">
-                    {res.period.label} · {res.mode === 'demo' ? 'hisoblangan tahlil' : res.mode === 'gemini' ? 'Gemini AI javobi' : 'AI model javobi'}
+                    {res.period.label} · {dateUz(res.period.from)} — {dateUz(res.period.to)} · {res.mode === 'demo' ? 'hisoblangan tahlil' : res.mode === 'gemini' ? 'Gemini AI javobi' : 'AI model javobi'}
                   </div>
                 )}
 

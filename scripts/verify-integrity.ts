@@ -10,6 +10,7 @@ import { getDb } from '../src/lib/db';
 import { todayISO, lastDayOfMonth } from '../src/lib/core/dates';
 import { round2 } from '../src/lib/core/money';
 import { accountBalance, accountByCode } from '../src/lib/accounting/engine';
+import { ACCOUNT_CODES as C } from '../src/lib/accounting/chart';
 import { balanceSheet, cashFlow, profitAndLoss, trialBalance } from '../src/lib/accounting/reports';
 import { inventoryValueFromLedger, stockBalance } from '../src/lib/services/inventory';
 import { counterpartyBalance } from '../src/lib/services/invoices';
@@ -83,7 +84,7 @@ for (const c of companies) {
   check(`Yopilgan davrlarda P&L hisoblari nolga teng (${closed.c} davr)`, leftover.length === 0, JSON.stringify(leftover.slice(0, 3)));
 
   // ── 4. Sub-ledger ↔ general ledger ──
-  // 4010 / 5010 also carry warehouse documents that have no invoice behind them
+  // 4010 / 6010 also carry warehouse documents that have no invoice behind them
   // (a goods receipt on credit, a dispatch against a receivable), so the
   // invoice-related part of the account is compared with the invoice sub-ledger.
   const nonInvoicePart = (code: string) =>
@@ -97,8 +98,8 @@ for (const c of companies) {
         .get(c.id, code) as { s: number }
     ).s;
 
-  const arLedger = accountBalance(db, c.id, accountByCode(db, c.id, '4010').id, today);
-  const arOther = nonInvoicePart('4010');
+  const arLedger = accountBalance(db, c.id, accountByCode(db, c.id, C.receivable).id, today);
+  const arOther = nonInvoicePart(C.receivable);
   const arSub = (
     db
       .prepare("SELECT COALESCE(SUM(total - paid_amount), 0) AS s FROM invoices WHERE company_id=? AND type='sales' AND status IN ('posted','partial','paid')")
@@ -106,14 +107,14 @@ for (const c of companies) {
   ).s;
   check('Debitorlik: GL 4010 = hisob-fakturalar qoldig‘i', near(arLedger - arOther, arSub), `${money(arLedger - arOther)} / ${money(arSub)}`);
 
-  const apLedger = accountBalance(db, c.id, accountByCode(db, c.id, '5010').id, today);
-  const apOther = nonInvoicePart('5010');
+  const apLedger = accountBalance(db, c.id, accountByCode(db, c.id, C.payable).id, today);
+  const apOther = nonInvoicePart(C.payable);
   const apSub = -(
     db
       .prepare("SELECT COALESCE(SUM(total - paid_amount), 0) AS s FROM invoices WHERE company_id=? AND type='purchase' AND status IN ('posted','partial','paid')")
       .get(c.id) as { s: number }
   ).s;
-  check('Kreditorlik: GL 5010 = hisob-fakturalar qoldig‘i', near(apLedger - apOther, apSub), `${money(apLedger - apOther)} / ${money(apSub)}`);
+  check('Kreditorlik: GL 6010 = hisob-fakturalar qoldig‘i', near(apLedger - apOther, apSub), `${money(apLedger - apOther)} / ${money(apSub)}`);
 
   const stockSub = (
     db
@@ -180,7 +181,7 @@ for (const c of companies) {
     if (seen.has(key)) continue;
     seen.add(key);
     const sub = counterpartyBalance(db, c.id, row.type as 'sales' | 'purchase', row.id);
-    const acc = row.type === 'sales' ? '4010' : '5010';
+    const acc = row.type === 'sales' ? C.receivable : C.payable;
     const gl = (
       db
         .prepare(
@@ -210,7 +211,7 @@ for (const c of companies) {
 
   // ── 8. Cash flow report ties to the cash balance ──
   const cf = cashFlow(db, c.id, '2000-01-01', today);
-  const cashGl = accountBalance(db, c.id, accountByCode(db, c.id, '3000').id, today) + accountBalance(db, c.id, accountByCode(db, c.id, '3100').id, today) + accountBalance(db, c.id, accountByCode(db, c.id, '3300').id, today);
+  const cashGl = accountBalance(db, c.id, accountByCode(db, c.id, C.cash).id, today) + accountBalance(db, c.id, accountByCode(db, c.id, C.bank).id, today) + accountBalance(db, c.id, accountByCode(db, c.id, C.otherCash).id, today);
   check('Pul oqimi hisoboti = pul qoldig‘i', near(cf.closing, cashGl, 0.05), `${money(cf.closing)} / ${money(cashGl)}`);
 
   // ── 9. Payroll and taxes ──

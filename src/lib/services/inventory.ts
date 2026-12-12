@@ -6,6 +6,7 @@ import { isValidDate, nowISO } from '@/lib/core/dates';
 import { round2, sum2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountByCode, nextNumber, postEntry } from '@/lib/accounting/engine';
+import { ACCOUNT_CODES as C } from '@/lib/accounting/chart';
 import { MOVEMENT_LABELS } from '@/lib/labels';
 export { MOVEMENT_LABELS };
 
@@ -36,11 +37,11 @@ export function inventoryAccountCode(type: ProductRow['type']): string | null {
   switch (type) {
     case 'raw':
     case 'semi':
-      return '1000';
+      return C.materials;
     case 'finished':
-      return '1600';
+      return C.finishedGoods;
     case 'goods':
-      return '1700';
+      return C.goods;
     default:
       return null;
   }
@@ -279,7 +280,7 @@ export function createManualMovement(db: DB, ctx: Ctx, input: ManualMovementInpu
 
     const inv = accountByCode(db, ctx.companyId, invCode);
     const typeLabel = MOVEMENT_LABELS[input.type];
-    const defaultOffset = input.type === 'opening' ? '8010' : '5010';
+    const defaultOffset = input.type === 'opening' ? C.charterCapital : C.payable;
     const lines =
       direction === 1
         ? [
@@ -287,7 +288,7 @@ export function createManualMovement(db: DB, ctx: Ctx, input: ManualMovementInpu
             { accountCode: input.offsetAccountCode ?? defaultOffset, debit: 0, credit: mov.amount, memo: typeLabel },
           ]
         : [
-            { accountCode: input.offsetAccountCode ?? '2910', debit: mov.amount, credit: 0, memo: typeLabel },
+            { accountCode: input.offsetAccountCode ?? C.otherExpense, debit: mov.amount, credit: 0, memo: typeLabel },
             { accountId: inv.id, debit: 0, credit: mov.amount, memo: typeLabel },
           ];
 
@@ -384,8 +385,8 @@ export function createStockCount(db: DB, ctx: Ctx, input: StockCountInput) {
         if (a.net > 0) lines.push({ accountCode: code, debit: a.net, credit: 0, memo: 'Inventarizatsiya: ortiqcha' });
         else lines.push({ accountCode: code, debit: 0, credit: round2(-a.net), memo: 'Inventarizatsiya: kamomad' });
       }
-      if (surplus > 0) lines.push({ accountCode: '9040', debit: 0, credit: surplus, memo: 'Inventarizatsiya: ortiqcha' });
-      if (shortage > 0) lines.push({ accountCode: '2910', debit: shortage, credit: 0, memo: 'Inventarizatsiya: kamomad' });
+      if (surplus > 0) lines.push({ accountCode: C.otherIncome, debit: 0, credit: surplus, memo: 'Inventarizatsiya: ortiqcha' });
+      if (shortage > 0) lines.push({ accountCode: C.otherExpense, debit: shortage, credit: 0, memo: 'Inventarizatsiya: kamomad' });
       if (lines.length >= 2) {
         postEntry(db, ctx.companyId, {
           date: input.date,
@@ -667,7 +668,7 @@ export function createStockOperation(db: DB, ctx: Ctx, input: StockOperationInpu
     }
 
     const total = sum2(movements.map((m) => m.amount));
-    const offset = input.offsetAccountCode || (isReceipt ? '5010' : '2910');
+    const offset = input.offsetAccountCode || (isReceipt ? C.payable : C.otherExpense);
     const entryLines: Array<{ accountCode: string; debit: number; credit: number; memo: string; counterpartyType?: string | null; counterpartyId?: string | null }> = [];
     for (const [code, amount] of byAccount) {
       if (amount <= 0.005) continue;

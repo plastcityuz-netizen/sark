@@ -7,6 +7,7 @@ import { addDays, eachDay, isValidDate, lastDayOfMonth, nowISO, todayISO } from 
 import { round2, sum2 } from '@/lib/core/money';
 import { conflict, notFound, unprocessable } from '@/lib/core/errors';
 import { accountByCode, assertPeriodOpen, nextNumber, postEntry } from '@/lib/accounting/engine';
+import { ACCOUNT_CODES as C } from '@/lib/accounting/chart';
 import { getTaxRate } from './tax-settings';
 import { createPayment } from './finance';
 import { insertApproval } from './approval-core';
@@ -59,7 +60,7 @@ export function createPayrollRun(db: DB, ctx: Ctx, month: string) {
     ).run(runId, ctx.companyId, number, month, periodStart, periodEnd, ctx.userId, now);
 
     const costByAcc = new Map<string, number>();
-    const adminAcc = accountByCode(db, ctx.companyId, '2610');
+    const adminAcc = accountByCode(db, ctx.companyId, C.admin);
     const slipStmt = db.prepare(
       `INSERT INTO payslips (id, run_id, company_id, employee_id, base_salary, standard_days, worked_days, overtime_hours,
         overtime_pay, bonus, allowance, gross, advance, deductions, taxable_income, income_tax_rate, income_tax,
@@ -125,15 +126,15 @@ export function createPayrollRun(db: DB, ctx: Ctx, month: string) {
     for (const [accId, amount] of costByAcc) {
       if (amount > 0.005) lines.push({ accountId: accId, debit: amount, credit: 0, memo: `Ish haqi ${month}` });
     }
-    if (totalGross > 0.005) lines.push({ accountCode: '5210', debit: 0, credit: totalGross, memo: `Ish haqi hisoblandi ${month}` });
-    if (totalSocialTax > 0.005) lines.push({ accountCode: '5130', debit: 0, credit: totalSocialTax, memo: `Ijtimoiy soliq ${month}` });
+    if (totalGross > 0.005) lines.push({ accountCode: C.payroll, debit: 0, credit: totalGross, memo: `Ish haqi hisoblandi ${month}` });
+    if (totalSocialTax > 0.005) lines.push({ accountCode: C.socialTaxPayable, debit: 0, credit: totalSocialTax, memo: `Ijtimoiy soliq ${month}` });
     if (totalIncomeTax > 0.005) {
-      lines.push({ accountCode: '5210', debit: totalIncomeTax, credit: 0, memo: `JShDS ushlindi ${month}` });
-      lines.push({ accountCode: '5120', debit: 0, credit: totalIncomeTax, memo: `JShDS ${month}` });
+      lines.push({ accountCode: C.payroll, debit: totalIncomeTax, credit: 0, memo: `JShDS ushlindi ${month}` });
+      lines.push({ accountCode: C.jshdsPayable, debit: 0, credit: totalIncomeTax, memo: `JShDS ${month}` });
     }
     if (totalDeductions > 0.005) {
-      lines.push({ accountCode: '5210', debit: totalDeductions, credit: 0, memo: `Ushlovlar ${month}` });
-      lines.push({ accountCode: '5300', debit: 0, credit: totalDeductions, memo: `Ushlovlar ${month}` });
+      lines.push({ accountCode: C.payroll, debit: totalDeductions, credit: 0, memo: `Ushlovlar ${month}` });
+      lines.push({ accountCode: C.otherPayables, debit: 0, credit: totalDeductions, memo: `Ushlovlar ${month}` });
     }
 
     const entry = postEntry(db, ctx.companyId, {
